@@ -2,7 +2,7 @@ class_name TileHighlighter3D
 extends Node3D
 
 var tiles := MultiMeshInstance3D.new()
-var path := Node3D.new()
+var path := MultiMeshInstance3D.new()
 var routes: Dictionary = {}
 var _entries: Dictionary = {}
 var _last: Variant
@@ -12,6 +12,12 @@ var _camera: Camera3D
 func _ready() -> void:
 	add_child(tiles)
 	add_child(path)
+	path.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var dots := MultiMesh.new()
+	dots.transform_format = MultiMesh.TRANSFORM_3D
+	dots.use_colors = true
+	dots.mesh = ModelKit.mesh_for(ModelKit.Shape.DRUM, true)
+	path.multimesh = dots
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE
 	var material := ShaderMaterial.new()
@@ -57,8 +63,7 @@ func clear() -> void:
 		child.queue_free()
 	routes = {}
 	_last = null
-	for child: Node in path.get_children():
-		child.queue_free()
+	path.multimesh.visible_instance_count = 0
 
 
 func pick(point: Vector2) -> Variant:
@@ -92,9 +97,11 @@ func preview(destination: Variant) -> int:
 	if typeof(_last) == typeof(destination) and _last == destination:
 		return steps.size()
 	_last = destination
-	for child: Node in path.get_children():
-		child.queue_free()
-	var kit := ModelKit.new()
+	var dots := path.multimesh
+	var count := 4 * steps.size() + 1 if not steps.is_empty() else 0
+	if count > dots.instance_count:
+		dots.instance_count = count
+	dots.visible_instance_count = count
 	for i: int in range(steps.size()):
 		var center := BoardLayout.grid_to_world(steps[i], 0.17)
 		var start := center if i == 0 else center.lerp(BoardLayout.grid_to_world(steps[i - 1], 0.17), 0.5)
@@ -102,8 +109,11 @@ func preview(destination: Variant) -> int:
 		for j: int in range(4):
 			var t := j / 4.0
 			var p := start.lerp(center, t).lerp(center.lerp(end, t), t)
-			kit.disc(p, 0.15, 0.09, Color("#fff7ac"))
+			var index := 4 * i + j
+			dots.set_instance_transform(index, Transform3D(Basis.from_scale(Vector3(0.15, 0.09, 0.15)), p))
+			dots.set_instance_color(index, Color("#fff7ac"))
 	if steps.size() > 0:
-		kit.disc(BoardLayout.grid_to_world(steps.back(), 0.17), 0.4, 0.16, ModelKit.WINE)
-	kit.build(path)
+		var end := BoardLayout.grid_to_world(steps.back(), 0.17)
+		dots.set_instance_transform(count - 1, Transform3D(Basis.from_scale(Vector3(0.4, 0.16, 0.4)), end))
+		dots.set_instance_color(count - 1, ModelKit.WINE)
 	return steps.size()

@@ -17,7 +17,7 @@ func setup(card: CardData) -> void:
 	kit.build(self)
 	add_child(ring)
 	kit.disc(Vector3.UP * 0.024, 0.85, 0.035, Color("#ffdc6f"))
-	kit.build(ring)
+	kit.build(ring, null, false)
 	ring.visible = false
 	var scene: PackedScene = load("res://scenes/characters/%s.tscn" % id)
 	model = scene.instantiate()
@@ -38,7 +38,7 @@ func _process(_delta: float) -> void:
 		var pulse := sin(Time.get_ticks_msec() * 0.004)
 		ring.scale = Vector3.ONE * (1.0 + pulse * 0.09)
 		model.position.y = 0.17 + pulse * 0.03
-	else:
+	elif model.position.y != 0.14:
 		model.position.y = 0.14
 
 

@@ -12,6 +12,8 @@ const GREEN := Color("#14483b")
 var data: RoomData
 var hatch: SecretHatch
 var plaque := Node3D.new()
+var back_wall := Node3D.new()
+static var _cutaway: ShaderMaterial
 var occupants := Node3D.new()
 var caption: Label3D
 var _kit := K.new()
@@ -121,8 +123,9 @@ func _architecture() -> void:
 		light.omni_range = 4.1
 		add_child(light)
 		Atmosphere.halo(self, light.position, Vector2(2.75, 2.25), Color(light.light_color, 0.24))
-	var cutaway := ShaderMaterial.new()
-	cutaway.shader = preload("res://assets/shaders/wall_cutaway.gdshader")
+	if not _cutaway:
+		_cutaway = ShaderMaterial.new()
+		_cutaway.shader = preload("res://assets/shaders/wall_cutaway.gdshader")
 	# Cornijas, pilares e arandelas sobre os painéis da fachada.
 	for i: int in range(data.bounds.size.x + 1):
 		var post := Vector3(i - _x, 0, -_z + 0.29)
@@ -132,10 +135,9 @@ func _architecture() -> void:
 		if i == 1 or i == data.bounds.size.x - 1:
 			rear.box(post + Vector3(0, height * 0.57, 0.12), Vector3(0.22, 0.98, 0.25), K.BRASS)
 			rear.part(K.Shape.LAMP, post + Vector3(0, height * 0.57, 0.18), Vector3(0.17, 0.75, 0.24), K.CREAM)
-	var wall := Node3D.new()
-	wall.name = "BackWall"
-	add_child(wall)
-	rear.build(wall, cutaway)
+	back_wall.name = "BackWall"
+	add_child(back_wall)
+	rear.build(back_wall, _cutaway)
 
 
 func _parapet(p: Vector3, lateral: bool, color: Color) -> void:
@@ -193,7 +195,7 @@ func _sign() -> void:
 	add_child(plaque)
 	_kit.box(Vector3.ZERO, Vector3(width, 0.61, 0.082), K.GOLD)
 	_kit.box(Vector3(0, 0, 0.046), Vector3(width - 0.082, 0.53, 0.04), Color("#221621"))
-	_kit.build(plaque)
+	_kit.build(plaque, null, false)
 	caption = K.label(plaque, data.display_name.to_upper(), Vector3(0, 0, 0.076), 0.447, K.CREAM, 0)
 	occupants.position = Vector3(width * 0.5, 0.33, 0.09)
 	plaque.add_child(occupants)
@@ -214,7 +216,7 @@ func set_badges(ids: Array[StringName], weapons: int) -> void:
 		var p := Vector3(-0.52 - i * 0.36, 0, 0)
 		_kit.disc(p, 0.36, 0.36, K.GOLD, K.Shape.BALL)
 		_kit.disc(p + Vector3(0, 0, 0.065), 0.31, 0.31, AssetRegistry.cards[ids[i]].accent_color, K.Shape.BALL)
-	_kit.build(occupants)
+	_kit.build(occupants, null, false)
 
 
 func _plant(p: Vector3) -> void:

@@ -6,6 +6,7 @@ signal impact(strength: float)
 
 const NORMALS: Array[Vector3] = [Vector3.UP, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.DOWN]
 const SIDE := 0.55
+static var _faces: Array[PlaneMesh] = []
 var bodies: Array[RigidBody3D] = []
 var rolling := false
 var _scene := SubViewport.new()
@@ -76,18 +77,21 @@ func _make_die() -> RigidBody3D:
 	die.contact_monitor = true
 	die.max_contacts_reported = 6
 	die.body_entered.connect(func(_body: Node) -> void: impact.emit(die.linear_velocity.length()))
-	for i: int in range(6):
+	if _faces.is_empty():
+		for i in range(6):
+			var mesh := PlaneMesh.new()
+			mesh.size = Vector2.ONE * SIDE
+			mesh.subdivide_depth = 19
+			mesh.subdivide_width = 19
+			mesh.center_offset = Vector3.UP * SIDE / 2
+			var mat := ShaderMaterial.new()
+			mat.shader = preload("res://assets/shaders/die.gdshader")
+			mat.set_shader_parameter("face", i + 1)
+			mesh.material = mat
+			_faces.append(mesh)
+	for i in range(6):
 		var surface := MeshInstance3D.new()
-		var mesh := PlaneMesh.new()
-		mesh.size = Vector2.ONE * SIDE
-		mesh.subdivide_depth = 19
-		mesh.subdivide_width = 19
-		mesh.center_offset = Vector3.UP * SIDE / 2
-		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://assets/shaders/die.gdshader")
-		mat.set_shader_parameter("face", i + 1)
-		mesh.material = mat
-		surface.mesh = mesh
+		surface.mesh = _faces[i]
 		surface.basis = Basis(Quaternion(Vector3.UP, NORMALS[i]))
 		die.add_child(surface)
 	_scene.add_child(die)

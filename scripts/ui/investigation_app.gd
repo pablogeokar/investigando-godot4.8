@@ -30,6 +30,8 @@ func _ready() -> void:
 	screen.theme = U.THEME
 	U.fill(screen)
 	_build_world()
+	if DisplayServer.get_name() != "headless":
+		add_child(preload("res://scripts/board3d/render_warmup.gd").new())
 	var background := U.shade(screen, Color("#070d16"))
 	var image := U.picture(background, preload("res://assets/images/splash.jpeg"), Vector2.ZERO)
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

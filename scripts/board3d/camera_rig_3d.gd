@@ -13,6 +13,7 @@ var cinematic := false
 var input_enabled := true
 var response := 6.0
 var _fit := true
+var _last_size := Vector2.ZERO
 var _current_yaw := 0.0
 var _current_pitch := 46.0
 var _current_distance := 31.0
@@ -90,9 +91,16 @@ func _process(delta: float) -> void:
 		_pan(direction.normalized() * delta * 10)
 	if is_instance_valid(tracking):
 		focus = tracking.global_position
-	if _fit:
+	if _fit and _last_size != get_viewport().get_visible_rect().size:
+		_last_size = get_viewport().get_visible_rect().size
 		distance = _fit_distance()
+	if position == focus and _current_pitch == pitch and _current_yaw == yaw and _current_distance == distance:
+		return
 	var t := 1.0 - exp(-delta * response)
+	if position.distance_squared_to(focus) < 0.0000001 and absf(pitch - _current_pitch) < 0.0005 \
+			and absf(angle_difference(_current_yaw, yaw)) < 0.00001 and absf(distance - _current_distance) < 0.0005:
+		snap_to_target()
+		return
 	position = position.lerp(focus, t)
 	_current_pitch = lerpf(_current_pitch, pitch, t)
 	_current_yaw = lerp_angle(_current_yaw, yaw, t)

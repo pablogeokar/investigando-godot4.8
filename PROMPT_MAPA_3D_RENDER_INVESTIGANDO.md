@@ -373,3 +373,12 @@ Na Fase 6, `scripts/board3d/atmosphere.gd` reúne os halos radiais e as partícu
 - **Móveis e paredes:** agrupe por cômodo; reutilize materiais compartilhados; *meshes* estáticas limpas com `cast_shadow` apenas onde faz diferença visual.
 - **Cutaway inteligente:** paredes frontais nunca precisam de face interna traseira desnecessária; paredes altas do fundo esmaecem apenas quando o `dot(wall_normal, camera_forward) > 0.35`.
 - **Meta de performance:** ≥ **60 FPS** estável em notebooks intermediários com `GL Compatibility` (1080p) e `Forward+`.
+
+#### Verificação de desempenho em 1080p
+
+- Execute `./tests/run_all.sh` para as seis suítes funcionais. Execute `./tests/run_performance.sh` com a janela visível para medir GL Compatibility e Forward+ em sequência. Defina `GODOT_BIN` se o executável estiver fora do PATH. Se o sistema suspender a renderização quando outra janela cobrir o jogo, use `./tests/run_performance.sh --foreground` para manter a prévia visível durante o teste.
+- O benchmark usa um `SubViewport` de 1920 × 1080, escala 3D de 100%, MSAA 4× e sombras ligadas. A janela de 640 × 360 exibe uma cópia reduzida para que o tamanho útil da tela não altere o alvo. A cena verifica a resolução e o script confere o renderizador efetivamente usado.
+- A medição usa o intervalo real entre sinais `frame_post_draw`, sem `--fixed-fps`, com pedido de desativação de VSync. A apresentação da janela pode continuar limitada pelo sistema. Cada tela descarta 35 quadros de aquecimento e mede os 150 seguintes. As transições incluem carregamento, entrada e saída das 11 salas, medidos separadamente dos quadros com a sala aberta.
+- O teste exige média de pelo menos 60 FPS em cada cenário. A opção `--strict` exige também que 95% dos quadros de cada cenário fiquem dentro do orçamento de 16,67 ms. Consulte também p99 e o máximo para identificar travamentos isolados.
+- Preserve a malha de pontos da rota entre movimentos do ponteiro. Mantenha luzes de porta apagadas fora da interação e materiais individuais onde houver parâmetros mutáveis, como cor do portal e estilo do piso. As formas pequenas podem reduzir segmentos sem alterar posições ou colisões.
+- Na abertura, `render_warmup.gd` desenha amostras dos materiais e luzes em um único quadro de 64 × 64 e libera esse viewport. O custo da primeira compilação pode aparecer na inicialização. A carga das salas continua sob demanda.

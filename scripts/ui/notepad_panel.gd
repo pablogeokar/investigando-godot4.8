@@ -38,15 +38,20 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 		var header := U.label(grid, "J%d" % (opponent.index + 1), 15, U.INK, true)
 		header.mouse_filter = MOUSE_FILTER_STOP
 		header.tooltip_text = opponent.name
+	var empty := StyleBoxEmpty.new()
+	var titles: Array[Label] = []
+	grid.draw.connect(func() -> void:
+		for title: Label in titles:
+			var y := title.position.y + title.size.y - 1
+			grid.draw_line(Vector2(0, y), Vector2(grid.size.x, y), Color("#71503135")))
+	grid.sort_children.connect(grid.queue_redraw)
 	for category: int in range(3):
 		U.label(grid, ["SUSPEITOS", "ARMAS", "LOCAIS"][category], 15, U.RED, true)
 		for j: int in range(players.size() + 1):
 			U.label(grid, "—", 14, U.RED)
 		for id: StringName in _notes.groups[category]:
 			var title := U.label(grid, AssetRegistry.cards[id].display_name, 15, U.INK)
-			title.draw.connect(func() -> void:
-				var y := title.size.y - 1
-				title.draw_line(Vector2(0, y), Vector2(grid.size.x, y), Color("#71503135")))
+			titles.append(title)
 			title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			var personal := U.label(grid, "", 15, U.INK)
 			personal.custom_minimum_size.x = 32
@@ -59,7 +64,7 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 				cell.tooltip_text = "%s • %s" % [opponent.name, title.text]
 				cell.add_theme_font_size_override("font_size", 15)
 				for key: String in ["normal", "pressed", "hover"]:
-					cell.add_theme_stylebox_override(key, StyleBoxEmpty.new())
+					cell.add_theme_stylebox_override(key, empty)
 				cell.pressed.connect(_mark.bind(id, opponent.index))
 				grid.add_child(cell)
 				buttons.append(cell)

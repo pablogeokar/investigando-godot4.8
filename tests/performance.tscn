@@ -1,0 +1,17 @@
+[gd_scene format=3]
+[ext_resource type="PackedScene" path="res://scenes/main/splash.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/tests/performance.gd" id="2"]
+
+[node name="PerformanceTest" type="Node"]
+script = ExtResource("2")
+
+[node name="Display" type="SubViewportContainer" parent="."]
+scale = Vector2(0.75, 0.75)
+
+[node name="Target" type="SubViewport" parent="Display"]
+size = Vector2i(1920, 1080)
+size_2d_override = Vector2i(1600, 900)
+size_2d_override_stretch = true
+render_target_update_mode = 4
+
+[node name="App" parent="Display/Target" instance=ExtResource("1")]

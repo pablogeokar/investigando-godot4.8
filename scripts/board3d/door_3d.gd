@@ -32,7 +32,7 @@ func setup(id: StringName, door: RoomData.Door) -> void:
 	kit.build($HingePivot)
 	kit.disc(Vector3.ZERO, 0.1, 0.1, K.GOLD, K.Shape.BALL)
 	kit.box(Vector3(-0.08, 0, 0.03), Vector3(0.18, 0.04, 0.045), K.GOLD)
-	kit.build($HingePivot/Handle)
+	kit.build($HingePivot/Handle, null, false)
 	arrow = Node3D.new()
 	arrow.name = "Arrow"
 	arrow.position = Vector3(0, 0.015, 0.5)
@@ -44,20 +44,25 @@ func setup(id: StringName, door: RoomData.Door) -> void:
 		kit.box(Vector3(0, y, 0.04), Vector3(width, 0.021, 0.59), color)
 		for side: int in [-1, 1]:
 			kit.box(Vector3(side * 0.126, y, -0.122), Vector3(width, 0.021, 0.43), color, Vector3(0, side * 0.78, 0))
-	kit.build(arrow)
+	kit.build(arrow, null, false)
 	halo = Atmosphere.halo(self, Vector3(0, 0.86, 0.24), Vector2(2.2, 3), Color("#ffb344a0"), 0.12)
 	halo.hide()
+	$WarmLight.hide()
 
 
 func set_open(value: bool, duration: float = 1.0) -> Tween:
 	if _motion and _motion.is_valid():
 		_motion.kill()
 	opened = value
+	if opened:
+		$WarmLight.show()
 	halo.visible = value or _reachable
 	_motion = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_motion.tween_property($HingePivot/Handle, "rotation:z", 0.55 if value else 0.0, duration * 0.2)
 	_motion.tween_property($HingePivot, "rotation:y", PI / 2 if value else 0.0, duration * 0.85).set_delay(duration * 0.15)
 	_motion.tween_property($WarmLight, "light_energy", 2.1 if value else 0.0, duration)
+	if not value:
+		_motion.finished.connect(_update_light)
 	return _motion
 
 
@@ -65,5 +70,10 @@ func highlight(active: bool) -> void:
 	_reachable = active
 	halo.visible = active or opened
 	arrow.scale = Vector3.ONE * (1.2 if active else 1.0)
+	_update_light()
+
+
+func _update_light() -> void:
 	if not opened:
-		$WarmLight.light_energy = 2.5 if active else 0.0
+		$WarmLight.visible = _reachable
+		$WarmLight.light_energy = 2.5 if _reachable else 0.0

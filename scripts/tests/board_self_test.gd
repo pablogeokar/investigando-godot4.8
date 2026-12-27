@@ -28,6 +28,8 @@ func _layout() -> bool:
 	var layout := AssetRegistry.board
 	var batch := board.tiles.multimesh
 	var cells: Dictionary = {}
+	check(board.tiles.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+			"Ladrilhos não precisam projetar sombras.")
 	check(batch.instance_count == 341, "Quantidade de ladrilhos.")
 	for i: int in range(batch.instance_count):
 		var cell := board.corridor_cells[i]
@@ -79,11 +81,16 @@ func _portals() -> bool:
 			room.hatch.open_lid(false, 0.06)
 	for door: Door3D in board.doors.values():
 		var pivot: Node3D = door.get_node("HingePivot")
+		check(door.get_node("WarmLight").visible, "Faltou luz durante a abertura.")
 		check(is_equal_approx(pivot.rotation.y, PI / 2), "Abertura de 90 graus.")
 		check(is_equal_approx(pivot.position.x, -0.44), "Eixo da dobradiça.")
 		door.set_open(false, 0.05)
 	await get_tree().create_timer(0.12).timeout
 	for door: Door3D in board.doors.values():
+		check(not door.get_node("WarmLight").visible, "Luz ociosa após fechar.")
+		door.highlight(true)
+		check(door.get_node("WarmLight").visible, "Destaque sem luz.")
+		door.highlight(false)
 		check(is_zero_approx(door.get_node("HingePivot").rotation.y), "Fechamento.")
 	return true
 

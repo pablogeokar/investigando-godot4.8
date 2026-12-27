@@ -2,7 +2,7 @@ class_name Atmosphere
 extends RefCounted
 
 const AMBER := Color("#ffc277")
-static var _soft_dot: GradientTexture2D
+static var _motes: Dictionary[bool, QuadMesh] = {}
 
 
 static func halo(parent: Node3D, point: Vector3, size: Vector2, tint: Color, pulse := 0.0) -> MeshInstance3D:
@@ -29,7 +29,8 @@ static func particles(parent: Node3D, tag: String, point: Vector3, extent: Vecto
 	dust.position = point
 	dust.amount = count
 	dust.lifetime = lifetime
-	dust.preprocess = lifetime * 0.65
+	# Evita simular 117 passos de poeira de uma só vez na entrada de cada sala.
+	dust.preprocess = minf(0.5, lifetime * 0.65)
 	dust.fixed_fps = 30
 	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	dust.visibility_aabb = AABB(-extent - Vector3.ONE, extent * 2 + Vector3.ONE * 2 + Vector3.UP * rise * lifetime)
@@ -49,28 +50,34 @@ static func particles(parent: Node3D, tag: String, point: Vector3, extent: Vecto
 	motion.color_ramp = GradientTexture1D.new()
 	motion.color_ramp.gradient = fade
 	dust.process_material = motion
+	dust.draw_pass_1 = _mote(tag == "Dust")
+	parent.add_child(dust)
+	return dust
+
+
+static func _mote(fine: bool) -> QuadMesh:
+	if _motes.has(fine):
+		return _motes[fine]
 	var mote := QuadMesh.new()
-	mote.size = Vector2.ONE * (0.041 if tag == "Dust" else 0.073)
+	mote.size = Vector2.ONE * (0.041 if fine else 0.073)
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mat.vertex_color_use_as_albedo = true
-	if not _soft_dot:
-		_soft_dot = GradientTexture2D.new()
-		_soft_dot.width = 32
-		_soft_dot.height = 32
-		_soft_dot.fill = GradientTexture2D.FILL_RADIAL
-		_soft_dot.fill_from = Vector2(0.5, 0.5)
-		_soft_dot.fill_to = Vector2(1, 0.5)
-		_soft_dot.gradient = Gradient.new()
-		_soft_dot.gradient.colors = PackedColorArray([Color.WHITE, Color(Color.WHITE, 0.0)])
-	mat.albedo_texture = _soft_dot
+	var soft_dot := GradientTexture2D.new()
+	soft_dot.width = 32
+	soft_dot.height = 32
+	soft_dot.fill = GradientTexture2D.FILL_RADIAL
+	soft_dot.fill_from = Vector2(0.5, 0.5)
+	soft_dot.fill_to = Vector2(1, 0.5)
+	soft_dot.gradient = Gradient.new()
+	soft_dot.gradient.colors = PackedColorArray([Color.WHITE, Color(Color.WHITE, 0.0)])
+	mat.albedo_texture = soft_dot
 	mote.material = mat
-	dust.draw_pass_1 = mote
-	parent.add_child(dust)
-	return dust
+	_motes[fine] = mote
+	return mote
 
 
 static func fireplace(parent: Node3D, point: Vector3) -> void:

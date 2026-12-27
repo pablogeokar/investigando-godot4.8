@@ -43,11 +43,15 @@ func dice() -> void:
 	var tray := DiceTray3D.new()
 	add_child(tray)
 	var outcomes: Array = []
+	var face_mesh: Mesh
 	tray.settled.connect(func(values: Array[int]) -> void: outcomes.append(values))
 	check(not tray.roll(3), "Quantidade inválida.")
 	for i in range(8):
 		var count := i % 2 + 1
 		check(tray.roll(count) and not tray.roll(1), "Rolagem concorrente.")
+		if not face_mesh:
+			face_mesh = tray.bodies[0].get_child(1).mesh
+		check(tray.bodies.back().get_child(1).mesh == face_mesh, "Malha duplicada na rolagem.")
 		for frame in range(600):
 			await get_tree().physics_frame
 			if not tray.rolling:
@@ -130,6 +134,14 @@ func _ready() -> void:
 	var cell: Vector2i = routes.corridor_paths.keys()[0]
 	var point := app.world.rig.camera.unproject_position(BoardLayout.grid_to_world(cell, 0))
 	check(hud.highlights.pick(point) == cell and hud.highlights.hover(point) > 0, "Projeção e caminho.")
+	var dots := hud.highlights.path.multimesh
+	var count := dots.visible_instance_count
+	check(count == 4 * routes.corridor_paths[cell].size() + 1, "Pontos da rota.")
+	hud.highlights.preview(null)
+	check(dots.visible_instance_count == 0, "Caminho residual.")
+	hud.highlights.preview(cell)
+	check(hud.highlights.path.multimesh == dots and dots.visible_instance_count == count,
+			"Prévia recriou o MultiMesh.")
 	press("Pausa")
 	press("Salvar e voltar ao menu")
 	await frames(3)

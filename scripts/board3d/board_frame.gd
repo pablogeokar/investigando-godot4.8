@@ -15,6 +15,7 @@ func _ready() -> void:
 	wood.shader = WOOD_SHADER
 	mesh.material = wood
 	body.mesh = mesh
+	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.position.y = -0.33
 	add_child(body)
 	var kit := K.new()

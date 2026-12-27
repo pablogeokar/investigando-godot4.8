@@ -10,6 +10,7 @@ var doors: Dictionary[Vector2i, Door3D] = {}
 var pawns: Dictionary[StringName, Pawn3D] = {}
 var medallions: Dictionary[StringName, Node3D] = {}
 var _view: Camera3D
+var _last_view := Transform3D.IDENTITY
 
 
 func build(layout: BoardLayout, camera: Camera3D) -> void:
@@ -39,7 +40,7 @@ func build(layout: BoardLayout, camera: Camera3D) -> void:
 		var kit := K.new()
 		kit.disc(Vector3.UP * 0.008, 0.963, 0.016, K.GOLD)
 		kit.disc(Vector3.UP * 0.018, 0.88, 0.009, card.accent_color)
-		kit.build(base)
+		kit.build(base, null, false)
 		K.label(base, card.display_name.get_slice(" ", 1).left(1), Vector3.UP * 0.027, 0.55)
 		medallions[id] = base
 		var pawn := Pawn3D.new()
@@ -67,6 +68,7 @@ func _corridors(layout: BoardLayout) -> void:
 		batch.set_instance_color(i, Color("#dfd5c0") if (cell.x + cell.y) % 2 else Color("#cec2a8"))
 	tiles.name = "Corridors"
 	tiles.multimesh = batch
+	tiles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tiles)
 
 
@@ -89,8 +91,13 @@ func sync(state: MatchState) -> void:
 
 
 func _process(_delta: float) -> void:
+	var view := _view.global_transform
+	if view == _last_view:
+		return
+	_last_view = view
+	var wall_scale := lerpf(0.35, 1.0, smoothstep(0.72, 0.99, view.basis.z.y))
 	for room: RoomExterior3D in rooms.values():
-		var gap := _view.global_position.distance_to(room.plaque.global_position)
-		room.plaque.global_basis = _view.global_basis.scaled(Vector3.ONE * clampf(gap / 18.0, 0.55, 1.0))
-		var elevation := _view.global_basis.z.y
-		room.get_node("BackWall").scale.y = lerpf(0.35, 1.0, smoothstep(0.72, 0.99, elevation))
+		var gap := view.origin.distance_to(room.plaque.global_position)
+		room.plaque.global_basis = view.basis.scaled(Vector3.ONE * clampf(gap / 18.0, 0.55, 1.0))
+		if not is_equal_approx(room.back_wall.scale.y, wall_scale):
+			room.back_wall.scale.y = wall_scale

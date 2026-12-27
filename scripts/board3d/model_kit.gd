@@ -13,24 +13,27 @@ const GLOW := Color("#ffbb60")
 enum Shape { BOX, DRUM, BALL, CONE, METAL, LAMP, TAPER, CROWN }
 static var _meshes: Dictionary = {}
 static var _font: SystemFont
+static var _shared_materials: Dictionary[Shader, ShaderMaterial] = {}
 var _parts: Dictionary = {}
 
 
-static func mesh_for(kind: Shape) -> PrimitiveMesh:
-	if _meshes.has(kind):
-		return _meshes[kind]
+static func mesh_for(kind: Shape, small := false) -> PrimitiveMesh:
+	# Ornamentos estreitos usam menos segmentos. Peças grandes conservam o perfil original.
+	var key := int(kind) + (Shape.size() if small else 0)
+	if _meshes.has(key):
+		return _meshes[key]
 	var mesh: PrimitiveMesh
 	if kind in [Shape.BOX, Shape.METAL, Shape.LAMP]:
 		mesh = BoxMesh.new()
 	elif kind == Shape.BALL:
 		var sphere := SphereMesh.new()
-		sphere.radial_segments = 16
-		sphere.rings = 8
+		sphere.radial_segments = 10 if small else 16
+		sphere.rings = 5 if small else 8
 		mesh = sphere
 	else:
 		var cylinder := CylinderMesh.new()
 		cylinder.height = 1.0
-		cylinder.radial_segments = 24
+		cylinder.radial_segments = 12 if small else 24
 		cylinder.rings = 1
 		if kind == Shape.CONE:
 			cylinder.top_radius = 0
@@ -49,7 +52,7 @@ static func mesh_for(kind: Shape) -> PrimitiveMesh:
 	elif kind == Shape.LAMP:
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mesh.material = mat
-	_meshes[kind] = mesh
+	_meshes[key] = mesh
 	return mesh
 
 
@@ -74,13 +77,20 @@ func beam(a: Vector3, b: Vector3, width: float, color: Color) -> void:
 	box((a + b) / 2, Vector3(width, axis.length(), width), color, rot)
 
 
-func build(parent: Node3D, material: Material = null) -> void:
+func build(parent: Node3D, material: Material = null, shadows := true) -> void:
 	for kind: int in _parts:
 		var pieces: Array = _parts[kind]
 		var batch := MultiMesh.new()
 		batch.transform_format = MultiMesh.TRANSFORM_3D
 		batch.use_colors = true
-		batch.mesh = mesh_for(kind)
+		var small := kind not in [Shape.BOX, Shape.METAL, Shape.LAMP]
+		if small:
+			for piece: Array in pieces:
+				var basis: Basis = piece[0].basis
+				if maxf(basis.x.length_squared(), basis.z.length_squared()) > 0.36:
+					small = false
+					break
+		batch.mesh = mesh_for(kind, small)
 		batch.instance_count = pieces.size()
 		for i: int in range(pieces.size()):
 			batch.set_instance_transform(i, pieces[i][0])
@@ -89,7 +99,7 @@ func build(parent: Node3D, material: Material = null) -> void:
 		node.name = Shape.keys()[kind]
 		node.multimesh = batch
 		node.material_override = material
-		if kind == Shape.LAMP:
+		if not shadows or kind == Shape.LAMP:
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(node)
 	_parts.clear()
@@ -111,6 +121,7 @@ static func label(parent: Node3D, value: String, pos: Vector3, height: float,
 	text.position = pos
 	text.rotation.x = tilt
 	text.double_sided = false
+	text.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	text.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	parent.add_child(text)
 	return text
@@ -120,8 +131,15 @@ static func surface(parent: Node3D, pos: Vector3, size: Vector2, shader: Shader)
 	var node := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = size
-	var material := ShaderMaterial.new()
-	material.shader = shader
+	# Pisos e portais têm parâmetros individuais. Água e fogo são imutáveis.
+	var shared := shader in [preload("res://assets/shaders/water_caustics.gdshader"),
+			preload("res://assets/shaders/fire_flicker.gdshader")]
+	var material: ShaderMaterial = _shared_materials.get(shader)
+	if not material:
+		material = ShaderMaterial.new()
+		material.shader = shader
+		if shared:
+			_shared_materials[shader] = material
 	plane.material = material
 	node.mesh = plane
 	node.position = pos
