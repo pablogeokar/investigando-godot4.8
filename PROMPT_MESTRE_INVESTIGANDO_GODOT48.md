@@ -112,11 +112,11 @@ O motor de regras (`GameController` / `RulesEngine`) deve ser **puro, determiní
   - 6 jogadores: `4, 4, 4, 4, 4, 4`
   - 7 jogadores: `4, 4, 4, 3, 3, 3, 3`
   - 8 jogadores: `3, 3, 3, 3, 3, 3, 3, 3`
-  - *(Se o usuário quiser jogar sozinho, preencha os demais assentos com IAs — mínimo recomendado: 3 participantes totais, padrão: 6.)*
+  - *(Se o usuário quiser jogar sozinho, preencha os demais assentos com IAs — mínimo obrigatório: 3 participantes totais, padrão: 6.)*
 - **Posicionamento inicial:**
   - Os **8 peões** (mesmo os não controlados por jogadores, para que possam ser convocados em palpites!) começam em seus **8 medalhões de partida** nas bordas dos corredores.
   - As **8 miniaturas de armas** começam distribuídas aleatoriamente em **8 locais distintos** (nenhuma repetida no setup inicial).
-- **Bloco de Notas:** cada jogador inicia com as cartas de sua própria mão automaticamente marcadas como `✓ TENHO`.
+- **Bloco de Notas:** com `auto_mark_notepad` ativo, cada jogador inicia com as cartas da própria mão marcadas como `✓ TENHO`.
 
 #### 3.2 Ordem de Jogo
 - Antes do primeiro turno, todos os jogadores ativos rolam os dados para definir quem começa (maior soma inicia; empates re-rolam apenas entre os empatados). *Opção rápida na configuração: "Ordem clássica / Srta. Rosa começa".*
@@ -136,9 +136,9 @@ Estados obrigatórios:
    - Destaca visualmente as casas válidas no tabuleiro 3D.
    - Clicar/tocar em uma casa move o peão ao longo do menor caminho válido passo a passo.
 6. `MOVING_PAWN` → Animação de caminhada/salto suave ladrilho por ladrilho + SFX de passo por material de piso.
-7. `SUGGESTION_PHASE` → Obrigatório/opcional (jogador escolhe palpitar ou passar) **somente ao entrar em um local** (por porta ou passagem secreta) ou ao usar o direito de suspeito convocado.
+7. `SUGGESTION_PHASE` → Opcional (o jogador escolhe palpitar ou passar) **somente ao entrar em um local** (por porta ou passagem secreta) ou ao usar o direito de suspeito convocado.
    - O **Local** do palpite é **travado automaticamente** no local em que o jogador está.
-   - O jogador escolhe **1 Suspeito** (entre os 8) e **1 Arma** (entre as 8).
+   - O jogador escolhe **1 Suspeito** (entre os suspeitos do modo ativo) e **1 Arma** (entre as 8).
    - O peão do suspeito citado (se estiver em outro lugar) e a miniatura da arma citada são **transportados visualmente** para dentro do local do palpite.
    - *Regra de segurança:* **não** é possível palpitar sobre um local em que o peão não esteja.
 8. `REFUTATION_CYCLE` → Percorre os demais jogadores **estritamente em sentido horário**, a partir do jogador imediatamente à esquerda de quem palpitou:
@@ -149,7 +149,7 @@ Estados obrigatórios:
      - Em modo local (*pass-and-play*): exibe uma **cortina de privacidade** ("Passe o dispositivo para [Nome] — Toque para revelar") antes e depois de exibir a carta.
    - **A contestação para imediatamente no primeiro jogador que mostrar uma carta.** Todos os demais sabem *quem* contestou, mas **não** qual carta foi mostrada.
    - Se **ninguém** contestar: todos os jogadores veem no registro público `"Ninguém contestou o palpite!"` (pista valiosíssima!).
-9. `ACCUSATION_PHASE` → Jogador pode declarar **Acusação Final** no seu turno (mesmo fora de um local — regra clássica flexível; com opção configurável *"Exigir estar no local acusado / Hall Central"*).
+9. `ACCUSATION_PHASE` → Jogador pode declarar **Acusação Final** no seu turno (mesmo fora de um local — regra clássica flexível; com opção configurável *"Exigir presença no Hall Central"*).
    - Jogador escolhe livremente **1 Suspeito + 1 Arma + 1 Local** (não precisa estar no local).
    - O sistema compara contra o `ConfidentialEnvelope`:
      - **Acertou os 3:** **VITÓRIA IMEDIATA!** Animação cinematográfica de abertura do Envelope Confidencial e reconstituição do crime.
@@ -165,17 +165,20 @@ Estados obrigatórios:
 - **Parada obrigatória ao entrar:** entrar em um local **encerra imediatamente** o restante dos passos do dado naquele turno (pontos sobrando são descartados).
 - **Saída de um local:** no turno seguinte, cada saída conta 1 passo para a casa de corredor adjacente à porta (se não estiver ocupada por outro peão).
 - **Múltiplos peões/armas dentro de um local:** peões e armas **podem** compartilhar o mesmo local sem bloqueio; cada sala possui **8 slots `Marker3D` para peões** e **8 slots `Marker3D` para armas** para nunca se sobreporem em 3D.
-- **Bloqueio de porta:** se todas as portas de um local estiverem ocupadas por peões no corredor, o jogador **não** pode sair por porta naquele turno (pode usar passagem secreta se for sala de canto, fazer acusação, ou encerrar o turno). Para minimizar travamentos, os 5 locais de maior fluxo (`Salão de Festas`, `Sala de Música`, `Sala de Jantar`, `Biblioteca`, `Hall Central`) têm **2 entradas**.
+- **Bloqueio de porta:** se todas as portas de um local estiverem ocupadas por peões no corredor, o jogador **não** pode sair por porta naquele turno (pode usar passagem secreta se houver passagem no local, fazer acusação, ou encerrar o turno, respeitando as variantes ativas). Para minimizar travamentos, os 5 locais de maior fluxo (`Salão de Festas`, `Sala de Música`, `Sala de Jantar`, `Biblioteca`, `Hall Central`) têm **2 entradas**.
 - **Proibição de reentrada imediata:** um jogador que saiu de um local **não** pode entrar novamente no mesmo local no **mesmo** turno.
 - **Passar se não houver movimentos:** se o jogador estiver cercado por peões sem casas adjacentes livres nem passagem secreta, o sistema notifica `"Sem movimentos disponíveis"` e permite encerrar o turno ou acusar.
 
 #### 3.5 Variantes Configuráveis na Tela de Nova Partida
 - `dice_count`: `2` (padrão recomendado para `28×28`) ou `1` (clássico estrito).
-- `suspect_count_mode`: `8` (todas as cartas) ou `6` (clássico `arte_conceitual.jpeg`: exclui `Delegado Moura` e `Madame Violeta`).
+- `use_eight_suspects`: `true` (padrão de 27 cartas) ou `false` (clássico, sem Delegado Moura e Madame Violeta). No clássico, use 6 peões, 3 a 6 participantes e 25 cartas. Distribua 22 após separar o envelope. A tabela da seção 3.1 vale para o modo completo.
 - `allow_stay_if_summoned`: `true` (padrão: pode palpitar sem rolar se puxado ao local).
-- `require_room_for_accusation`: `false` (padrão: pode acusar de qualquer lugar) ou `true` (precisa estar no `Hall Central`).
+- `require_hall_for_accusation`: `false` (padrão: pode acusar de qualquer lugar) ou `true` (precisa estar no `Hall Central`).
 - `auto_mark_notepad`: `true` (marca automaticamente cartas vistas e próprias) ou `false` (dedução manual pura).
-- `allow_exact_repeat_suggestion`: `false` (padrão: evita palpites idênticos repetidos pelo mesmo jogador).
+- `prevent_repeat_suggestion`: `true` por padrão. Impede repetir a mesma combinação do último palpite do jogador.
+- `rosa_starts`: `false` por padrão. Quando ativo, exige a Srta. Rosa entre os participantes e dispensa o sorteio inicial.
+- `seed_value`: zero para sorteio aleatório ou inteiro positivo para reprodução de uma partida com as mesmas escolhas.
+- `players`: lista de `PlayerSetup` com nome, suspeito exclusivo, indicador de IA e dificuldade (0 a 2).
 
 ---
 
@@ -242,7 +245,7 @@ res://
 
 ### 5. Roadmap de Implementação em Fases (Ordem Obrigatória)
 
-1. **Fase 1 — Fundação & Dados:** Criar `CardData`, `RoomData`, `MatchConfig`, `AssetRegistry` apontando para os 27 arquivos reais em `res://assets/images/` e `board_layout.json` exatamente conforme o [`PROMPT_MAPA_3D_RENDER_INVESTIGANDO.md`](./PROMPT_MAPA_3D_RENDER_INVESTIGANDO.md).
+1. **Fase 1 — Fundação & Dados:** Carregar os 27 recursos `CardData` e o mapa existente em `data/board/board_layout.json` conforme o [`PROMPT_MAPA_3D_RENDER_INVESTIGANDO.md`](./PROMPT_MAPA_3D_RENDER_INVESTIGANDO.md).
 2. **Fase 2 — Motor de Regras & IA (Headless):** Implementar `BoardGraph` (BFS), `MatchState`, `GameController`, `DeductionNotepad` e `AIDetective`. Validar todas as regras com testes automatizados antes de acoplar visuais complexos.
 3. **Fase 3 — Tabuleiro 3D Externo & Portas Animáveis:** Construir `BoardBuilder3D` com os corredores `28×28`, fachadas/maquetes leves dos 11 locais, **16 portas 3D com dobradiça**, bandeja do Envelope Confidencial, 8 medalhões de partida, *badges* de ocupação, os 8 personagens 3D importados (ou *placeholders* até os `.glb` chegarem) e `CameraRig3D` suave.
 4. **Fase 4 — Streaming de Ambientes & Transição de Porta:** Implementar `RoomTransitionManager` (`load_threaded_request`), `RoomSceneController` padrão, `_room_placeholder.tscn` e a animação completa de **abrir a porta → carregar sala → entrar no ambiente → sair de volta ao tabuleiro** (e transição direta nas passagens secretas!). Depois, substituir cada *placeholder* pelas 11 cenas modeladas no render, uma por uma.
@@ -251,9 +254,22 @@ res://
 
 ---
 
+#### Contrato e verificação da Fase 1
+
+- O autoload `AssetRegistry` publica `cards` por ID e `board` após validar os recursos. Use `get_deck(config.use_eight_suspects)` para obter uma lista independente. As cartas são compartilhadas e devem ser tratadas como somente leitura.
+- `MatchConfig.validate(AssetRegistry.cards)` devolve texto vazio em caso de sucesso ou uma mensagem em português. O motor da Fase 2 deve validar antes de iniciar a partida.
+- `BoardLayout` lê o JSON existente. `board.rooms` contém objetos `RoomData` por ID e `board.spawns` contém posições por suspeito. No modo clássico, use apenas as posições dos suspeitos ativos. As posições das armas são sorteadas na Fase 2.
+- Cada par `[gx, gz]` corresponde a `Vector2i(gx, gz)`. Os limites do JSON são inclusivos. A porta fica dentro da sala e `outside = cell + normal` fica no corredor. Use `BoardLayout.grid_to_world` e `BoardLayout.world_to_grid` para conversão.
+- Na raiz do projeto, execute com a Godot 4.8 disponível no PATH. A cena de teste é independente da futura cena principal.
+
+```sh
+godot --headless --editor --import
+godot --headless tests/foundation.tscn
+```
+
 ### 6. Critérios de Aceitação (Definition of Done)
 
-- [ ] Todos os **27 assets reais** carregam sem erros e com grafia/acentuação correta em PT-BR.
+- [x] Todos os **27 assets reais** carregam sem erros e com grafia/acentuação correta em PT-BR.
 - [ ] É possível jogar uma partida completa **do início ao fim** em modo solo (1 humano + IAs) e local (*pass-and-play* de 3 a 8 humanos).
 - [ ] Tabuleiro 3D exibe **todos os 11 locais** reconhecíveis em relação às cartas, **16 portas exatas**, **8 spawns balanceados** e **2 pares de passagens secretas** funcionais e visualmente óbvios.
 - [ ] Nenhum peão atravessa paredes ou outros peões; entrar em sala para o movimento; palpitar move peão e arma para a sala; contestação respeita sigilo e ordem horária; jogador eliminado continua contestando.

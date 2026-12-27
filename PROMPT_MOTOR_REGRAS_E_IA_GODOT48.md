@@ -31,7 +31,8 @@ Defina `Resource`s / classes tipadas:
   - `allow_stay_if_summoned: bool = true`
   - `require_hall_for_accusation: bool = false`
   - `auto_mark_notepad: bool = true`
-  - `prevent_repeat_suggestion: bool = false`
+  - `prevent_repeat_suggestion: bool = true`
+  - `rosa_starts: bool = false`
   - `seed_value: int = 0` (`0` = semente aleatória real; `> 0` = reproduzível para testes!)
   - `players: Array[PlayerSetup]` (de 3 a 8: `name`, `suspect_id`, `is_ai`, `ai_difficulty`)
 
@@ -61,12 +62,12 @@ Defina `Resource`s / classes tipadas:
 
 ### 2. Grafo do Tabuleiro e BFS (`board_graph.gd`)
 
-Carrega `res://data/board/board_layout.json` (especificado em [`PROMPT_MAPA_3D_RENDER_INVESTIGANDO.md`](./PROMPT_MAPA_3D_RENDER_INVESTIGANDO.md)) e expõe:
+Usa `AssetRegistry.board`, carregado de `res://data/board/board_layout.json` (especificado em [`PROMPT_MAPA_3D_RENDER_INVESTIGANDO.md`](./PROMPT_MAPA_3D_RENDER_INVESTIGANDO.md)) e expõe:
 
 - `is_walkable_corridor(cell: Vector2i) -> bool`
 - `get_room_at(cell: Vector2i) -> StringName` (`&""` se corredor)
 - `get_door_entries(room_id: StringName) -> Array[Dictionary]` (`{ "cell": Vector2i, "outside": Vector2i, "normal": Vector2i }`)
-- `get_secret_target(room_id: StringName) -> StringName` (`&""` se não for sala de canto)
+- `get_secret_target(room_id: StringName) -> StringName` (`&""` se o local não tiver passagem)
 - `compute_reachable_targets(start_room: StringName, start_cell: Vector2i, steps: int, occupied_corridor_cells: Dictionary, forbidden_reenter_room: StringName) -> Dictionary`:
   - Retorna:
     - `"corridor_paths": Dictionary` (`Vector2i -> Array[Vector2i]` com menor caminho ortogonal de comprimento `≤ steps`)

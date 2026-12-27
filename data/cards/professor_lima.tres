@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/core/card_data.gd" id="1_card"]
+[ext_resource type="Texture2D" path="res://assets/images/suspeitos/carta_suspeito_prof_lima.jpeg" id="2_texture"]
+
+[resource]
+script = ExtResource("1_card")
+id = &"professor_lima"
+display_name = "Professor Lima"
+category = 0
+texture = ExtResource("2_texture")
+accent_color = Color(0.54509804, 0.40392157, 0.23921569, 1)
