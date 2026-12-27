@@ -143,3 +143,11 @@ func secret_passage_arc(t: float, a: Vector3, b: Vector3) -> void:
 	if cinematic:
 		focus = a.lerp(b, t)
 		distance = 17.0 + sin(t * PI) * 19.0
+
+
+func snap_to_target() -> void:
+	_current_yaw = yaw
+	_current_pitch = pitch
+	_current_distance = distance
+	position = focus
+	_pose()

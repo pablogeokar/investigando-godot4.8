@@ -103,12 +103,16 @@ func _movement() -> bool:
 	check(board.rooms[state.room()].occupants.get_child_count() > 0, "Ocupação.")
 	var other := state.players[(state.current_index + 1) % state.players.size()].suspect_id
 	check(game.suggest(other, &"faca") and not board.pawns[other].visible, "Convocação.")
+	if world.busy:
+		await world.presentation_finished
 	if state.pending:
 		check(game.step_ai(), "Contestação da IA.")
 	check(game.end_turn() and game.use_secret_passage(), "Atalho pelo motor.")
 	await world.presentation_finished
 	check(state.room() == &"escritorio" and not board.pawns[other].visible, "Transferência.")
 	check(game.skip_suggestion() and game.end_turn(), "Fim do turno.")
+	if world.busy:
+		await world.presentation_finished
 	id = state.active().suspect_id
 	state.place_in_room(id, &"biblioteca")
 	board.sync(state)
@@ -148,7 +152,7 @@ func _full_preview() -> bool:
 	world.toggle_preview()
 	for i: int in range(9000):
 		await get_tree().process_frame
-		if not world.running:
+		if not world.running and not world.busy:
 			break
 	check(world.game.state.phase == GameController.TurnPhase.GAME_OVER, "Simulação sem encerramento.")
 	check(not world.busy, "Animação pendente.")

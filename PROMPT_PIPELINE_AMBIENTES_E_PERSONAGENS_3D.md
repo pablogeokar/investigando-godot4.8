@@ -40,11 +40,17 @@ O mesmo vale para as **8 armas** em `res://scenes/weapons/<weapon_id>.tscn` (`sc
 
 ---
 
-### Integração atual do tabuleiro (Fase 3)
+### Integração do tabuleiro e dos ambientes (Fase 4)
 
 Os oito arquivos em `scenes/characters/` usam miniaturas procedurais provisórias. Ao receber os modelos, substitua o conteúdo de cada cena pelo modelo importado, mantendo o nome do arquivo e o pivô nos pés. O `Pawn3D` aplica a escala de tabuleiro, cria a base e procura os clipes no `AnimationPlayer`. A posição lógica do peão dentro de uma sala é representada por um pino na placa.
 
-`BoardWorld` recebe o caminho de `GameController`. O último ponto de uma entrada é a célula interna da porta. Após a caminhada até a casa externa, `door_approached(room_id, door)` sinaliza o início da abertura. Na Fase 4, inicie o carregamento nesse ponto e coordene a troca com o término da animação. Aguarde `presentation_finished` antes do próximo comando de jogo. A demonstração da Fase 3 permanece no tabuleiro externo.
+`BoardWorld` recebe o caminho de `GameController`. O último ponto de uma entrada é a célula interna da porta. Após a caminhada até a casa externa, `door_approached(room_id, door)` sinaliza o início da abertura. Nesse momento o carregamento em segundo plano já foi solicitado. Aguarde o término da animação e o estado `THREAD_LOAD_LOADED` antes de obter o recurso. Aguarde `presentation_finished` antes do próximo comando de jogo.
+
+As 11 cenas herdam de `_room_base.tscn`. O controlador `RoomSceneController` usa `RoomArchitecture` e `RoomFurnishings` para gerar a geometria em execução. As oito armas em `scenes/weapons/` também usam modelos nativos provisórios. Para instalar arte externa, preserve a raiz, o ID, os marcadores, as câmeras e as dobradiças. Defina `procedural = false` quando a nova cena contiver sua própria geometria e iluminação. Os modelos definitivos continuam seguindo o contrato de exportação abaixo.
+
+O `RoomTransitionManager` resolve os caminhos por ID e permite substituições via `scene_paths`. Um arquivo ausente, uma falha de carregamento, um pedido inválido, uma espera superior a 15 segundos ou uma hierarquia incompatível aciona `_room_placeholder.tscn`. O substituto conserva o ID, a carta, os ocupantes e qualquer passagem definida no mapa. A sala anterior sai de `ActiveRoomContainer` antes da nova instância. A iluminação e a câmera do tabuleiro voltam ao sair. Os ambientes usam `Camera3D.environment` para evitar conflitos entre dois `WorldEnvironment` no mesmo viewport.
+
+Em visita livre, apenas a apresentação muda. Durante uma partida, o motor atualiza o estado antes de emitir o movimento. Ao apresentar uma convocação, mantenha os ocupantes nos marcadores já atribuídos e use os próximos livres. A interface recebe apenas o anúncio público do palpite. Para verificar o fluxo, execute `tests/rooms.tscn` ou `./tests/run_all.sh`.
 
 ### 2. Especificação dos 8 Personagens 3D (`res://scenes/characters/`)
 
@@ -119,7 +125,7 @@ Implemente um gerenciador dedicado **`RoomTransitionManager` (`res://scripts/boa
 1. **Movimento até a porta:** o personagem no tabuleiro caminha até a célula `outside` da porta oficial (`Walk`).
 2. **Início do carregamento em *background* (sem congelar a tela!):**
    ```gdscript
-   var path: String = room_registry.get_scene_path(room_id)
+   var path: String = "res://scenes/rooms/%s.tscn" % room_id
    ResourceLoader.load_threaded_request(path, "PackedScene")
    ```
 3. **Animação simultânea de abertura da porta (~0.9 s – 1.3 s):**
@@ -133,7 +139,7 @@ Implemente um gerenciador dedicado **`RoomTransitionManager` (`res://scripts/boa
    - `var packed: PackedScene = ResourceLoader.load_threaded_get(path)`
    - Instancia em `ActiveRoomContainer` (nó irmão de `BoardRoot`).
    - Desativa visibilidade/processo visual do tabuleiro (`board_root.visible = false`), **mantendo todo o estado lógico e posições intactas** na memória!
-   - Ativa `WorldEnvironment` e `CAM_ENTRY` da sala carregada.
+   - Ativa o ambiente local da câmera e `CAM_ENTRY` da sala carregada.
    - Popula os `SLOT_CHAR_*` com os personagens atualmente dentro daquele cômodo e os `SLOT_WEAPON_*` com as armas atualmente ali.
 6. **Entrada cinematográfica na sala:**
    - *Fade-in* suave revelando o interior 3D + movimento curto de câmera de `CAM_ENTRY` → `CAM_OVERVIEW` + personagem recém-chegado dá 2 passos para dentro e para em `Idle`.
@@ -146,7 +152,7 @@ Implemente um gerenciador dedicado **`RoomTransitionManager` (`res://scripts/boa
 4. Libera a sala anterior (`queue_free()`) e instancia diretamente a **nova sala de destino**, sem precisar voltar ao tabuleiro no meio!
 
 #### C. Saída do Ambiente (Sala Interna → Tabuleiro 3D)
-1. No próximo turno do jogador, ao escolher rolar os dados para sair pela porta (ou ao encerrar a visualização da sala no fim do palpite para passar a vez a outro jogador que está lá fora):
+1. No próximo turno do jogador, após confirmar a saída e o caminho pelo motor (ou ao encerrar a visualização da sala no fim do palpite para passar a vez a outro jogador que está lá fora):
 2. Animação curta na porta interna / *fade* rápido.
 3. Reativa `board_root.visible = true` e a `Camera3D` do tabuleiro (posicionada no peão ou no próximo jogador!).
 4. Libera a cena interna com `active_room.queue_free()` — ou opcionalmente mantém **apenas 1 cena** em cache *LRU* caso seja comum voltar logo em seguida.

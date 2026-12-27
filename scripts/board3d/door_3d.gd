@@ -6,7 +6,7 @@ var room_id: StringName
 var data: RoomData.Door
 var opened: bool = false
 var _motion: Tween
-var arrow := Node3D.new()
+var arrow: Node3D
 
 
 func setup(id: StringName, door: RoomData.Door) -> void:
@@ -31,6 +31,7 @@ func setup(id: StringName, door: RoomData.Door) -> void:
 	kit.disc(Vector3.ZERO, 0.1, 0.1, K.GOLD, K.Shape.BALL)
 	kit.box(Vector3(-0.08, 0, 0.03), Vector3(0.18, 0.04, 0.045), K.GOLD)
 	kit.build($HingePivot/Handle)
+	arrow = Node3D.new()
 	arrow.name = "Arrow"
 	arrow.position = Vector3(0, 0.015, 0.5)
 	add_child(arrow)

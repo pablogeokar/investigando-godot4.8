@@ -14,15 +14,15 @@ O jogador deve sentir que está **debruçado sobre uma luxuosa maquete arquitet�
 
 ---
 
-### Escopo executável da Fase 3
+### Execução das Fases 3 e 4
 
 A cena principal `res://scenes/board3d/board_world.tscn` apresenta a maquete. A geometria é construída em execução com `AssetRegistry.board`. As casas ficam em um único MultiMesh. A orientação local +Z da porta segue a normal externa. A abertura gira o eixo lateral em 90° para dentro. O JSON mantém todas as posições em coordenadas da grade.
 
-- F5 abre a inspeção. Clique numa seta ou porta para abrir e aproximar a câmera. Clique novamente ou use Esc para fechar. Tab alterna as vistas. R restaura o diorama.
+- F5 abre a inspeção. Com a simulação parada, clique em uma seta ou porta para visitar o local. Dentro da sala, arraste com o botão direito para girar a vista, use a roda para aproximar e clique no alçapão para visitar o outro extremo da passagem. Esc volta ao tabuleiro. A visita livre preserva o estado da partida. Tab alterna as vistas. R restaura o diorama.
 - Espaço inicia ou pausa uma demonstração reproduzível com oito IAs e semente 42. A animação atual termina antes da pausa. Não há revelação de cartas privadas no tabuleiro.
 - A distância fixa de 31 m com campo vertical de 36° cortaria a moldura. As três vistas calculam a distância necessária para a janela. A aproximação de porta pode ultrapassar o limite de zoom manual.
-- Os interiores e a troca assíncrona de cena pertencem à Fase 4. Os dados físicos, o destaque completo das rotas, os modais e a revelação das cartas pertencem à interface das etapas posteriores. O áudio e os efeitos finais ficam para a Fase 6.
-- Execute `./tests/run_all.sh` para validar as três fases. Configure `GODOT_BIN` se necessário. Execute também `res://tests/board_3d.tscn` com renderização para verificar as transformações no MultiMesh, indisponíveis no servidor gráfico simulado.
+- Na Fase 4, a demonstração usa os interiores. Ao pausar durante o palpite, é possível escolher o suspeito e a arma ou passar. A passagem secreta só move o peão no início do turno, antes da rolagem. Os dados físicos, o destaque completo das rotas, os modais e a revelação das cartas pertencem à interface das etapas posteriores. Os efeitos de trinco e pedra são provisórios até o tratamento de áudio da Fase 6.
+- Execute `./tests/run_all.sh` para validar as quatro fases. A cena de integração dos interiores é `res://tests/rooms.tscn`. Configure `GODOT_BIN` se necessário. Execute também `res://tests/board_3d.tscn` com renderização para verificar as transformações no MultiMesh, indisponíveis no servidor gráfico simulado.
 
 ### 1. Sistema de Coordenadas e Dimensões Exatas
 

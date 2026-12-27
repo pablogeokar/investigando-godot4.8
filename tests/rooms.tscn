@@ -1,0 +1,9 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/board3d/board_world.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/tests/room_self_test.gd" id="2"]
+
+[node name="RoomSelfTest" type="Node"]
+script = ExtResource("2")
+
+[node name="World" parent="." instance=ExtResource("1")]

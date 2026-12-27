@@ -11,7 +11,7 @@ run_godot() {
         cat "$log"
         exit 1
     fi
-    if grep -E 'ERROR:|SCRIPT ERROR:' "$log"; then
+    if grep -E 'ERROR:|ObjectDB instance.*leaked' "$log"; then
         cat "$log"
         exit 1
     fi
@@ -25,3 +25,5 @@ cat "$log"
 grep -Fq 'Fase 2 aprovada.' "$log"
 run_godot --fixed-fps 60 --quit-after 11000 tests/board_3d.tscn -- --extended
 grep -F 'Fase 3 aprovada.' "$log"
+run_godot --fixed-fps 60 --quit-after 4500 tests/rooms.tscn
+grep -F 'Fase 4 aprovada.' "$log"
