@@ -42,7 +42,7 @@ O mesmo vale para as **8 armas** em `res://scenes/weapons/<weapon_id>.tscn` (`sc
 
 ### Integração do tabuleiro e dos ambientes (Fase 4)
 
-Os oito arquivos em `scenes/characters/` usam miniaturas procedurais provisórias. Ao receber os modelos, substitua o conteúdo de cada cena pelo modelo importado, mantendo o nome do arquivo e o pivô nos pés. O `Pawn3D` aplica a escala de tabuleiro, cria a base e procura os clipes no `AnimationPlayer`. A posição lógica do peão dentro de uma sala é representada por um pino na placa.
+As oito cenas em `scenes/characters/` instanciam os modelos de `assets/models/characters/`. O gerador `tools/blender/suspects.py` usa as cartas originais como textura facial e exporta os GLB com esqueleto, materiais e animações. Para regenerar o conjunto, execute `blender -b -P tools/blender/suspects.py` na raiz com Blender 5.3 e depois `godot --headless --editor --import`. Mantenha os arquivos `.glb.import` para preservar as texturas embutidas e a pose de repouso. O `Pawn3D` aplica a escala de tabuleiro, cria a base e procura os clipes no `AnimationPlayer`. A posição lógica do peão dentro de uma sala é representada por um pino na placa.
 
 `BoardWorld` recebe o caminho de `GameController`. O último ponto de uma entrada é a célula interna da porta. Após a caminhada até a casa externa, `door_approached(room_id, door)` sinaliza o início da abertura. Nesse momento o carregamento em segundo plano já foi solicitado. Aguarde o término da animação e o estado `THREAD_LOAD_LOADED` antes de obter o recurso. Aguarde `presentation_finished` antes do próximo comando de jogo.
 

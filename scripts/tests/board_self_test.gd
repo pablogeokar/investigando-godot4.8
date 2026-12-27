@@ -24,6 +24,36 @@ func _ready() -> void:
 	get_tree().quit(0 if failures == 0 else 1)
 
 
+func _check_character(pawn: Pawn3D) -> void:
+	var model := pawn.model
+	var rig := model.find_children("*", "Skeleton3D", true, false)
+	var meshes := model.find_children("*", "MeshInstance3D", true, false)
+	check(rig.size() == 1 and not meshes.is_empty(), "Modelo incompleto de %s." % pawn.id)
+	if meshes.size() == 1:
+		var body := meshes[0] as MeshInstance3D
+		var bounds := body.mesh.get_aabb()
+		check(absf(bounds.position.y) < 0.005, "Pivô fora dos pés de %s." % pawn.id)
+		check(bounds.size.y > 1.65 and bounds.size.y < 1.85, "Altura de %s." % pawn.id)
+	var player := pawn.player
+	check(player != null, "Sem AnimationPlayer em %s." % pawn.id)
+	if not player:
+		return
+	for clip: StringName in [&"Idle", &"Walk", &"OpenDoor", &"Suggest", &"React", &"Eliminated", &"Celebrate"]:
+		var label := "%s / %s" % [pawn.id, clip]
+		check(player.has_animation(clip), "Clipe ausente em " + label)
+		if not player.has_animation(clip):
+			continue
+		var animation := player.get_animation(clip)
+		var loop: bool = clip in [&"Idle", &"Walk", &"Celebrate"]
+		check((animation.loop_mode != Animation.LOOP_NONE) == loop, "Repetição de " + label)
+		check(animation.get_track_count() > 0 and animation.length > 0.0, "Clipe vazio em " + label)
+		player.play(clip)
+		player.advance(animation.length * 0.5)
+	player.play(&"RESET")
+	player.advance(0.0)
+	pawn.animate(&"Idle")
+
+
 func _layout() -> bool:
 	var layout := AssetRegistry.board
 	var batch := board.tiles.multimesh
@@ -55,6 +85,7 @@ func _layout() -> bool:
 			check(BoardLayout.world_to_grid(mesh.arrow.global_position) == door.outside, "Seta fora da casa.")
 	check(board.pawns.size() == 8 and board.medallions.size() == 8, "Miniaturas.")
 	for id: StringName in layout.spawns:
+		_check_character(board.pawns[id])
 		var start := BoardLayout.grid_to_world(layout.spawns[id])
 		check(board.pawns[id].position == start and board.medallions[id].position == start, str(id))
 		check(is_equal_approx(board.pawns[id].model.scale.x, 0.58), "Escala do peão.")

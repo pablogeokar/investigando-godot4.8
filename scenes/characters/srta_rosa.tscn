@@ -1,7 +1,5 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/board3d/character_proxy.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/characters/srta_rosa.glb" id="1"]
 
-[node name="srta_rosa" type="Node3D"]
-script = ExtResource("1")
-suspect_id = &"srta_rosa"
+[node name="srta_rosa" instance=ExtResource("1")]
