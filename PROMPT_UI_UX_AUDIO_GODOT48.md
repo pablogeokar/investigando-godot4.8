@@ -8,9 +8,17 @@
 
 Construa a interface completa e a direção de áudio de **"Investigando"** na **Godot 4.8** com visual de **mistério vitoriano elegante (*noir* clássico + nogueira + latão envelhecido + pergaminho)**, 100% coerente com `res://assets/images/logo.png`, `res://assets/images/splash.jpeg`, `res://assets/images/arte_conceitual.jpeg` e as molduras das cartas em `res://assets/images/{armas,locais,suspeitos}/`.
 
-**Princípio de ouro:** O **tabuleiro 3D é a estrela!** Mantenha o HUD periférico leve, semitransparente e recolhível para que ≥ 75% da tela mostre sempre a mansão 3D iluminada.
+**Princípio de ouro:** O **tabuleiro 3D é a estrela!** Mantenha o HUD periférico leve, semitransparente e recolhível para que, com gavetas e modais fechados, ≥ 75% da tela mostre a mansão 3D iluminada.
 
 ---
+
+### Execução da Fase 5
+
+- Inicie com F5. Em **Nova partida**, escolha de 3 a 8 participantes, com até 6 no modo clássico. O baralho completo tem 27 cartas e o clássico tem 25. O bloco e os seletores acompanham a escolha.
+- Use **Pausa → Salvar e voltar ao menu** e **Continuar** para retomar uma partida local. Há um arquivo `user://investigando.res`, substituído a cada salvamento. Ele contém as mãos, o envelope e os blocos privados. A cortina protege a exibição na tela. Mantenha o arquivo no dispositivo.
+- Durante a investigação, Tab alterna a vista externa, B alterna o bloco do jogador autorizado, Espaço lança os dados e Esc fecha uma janela ou abre a pausa. As trocas privadas exigem confirmação explícita.
+- Rode `./tests/run_all.sh` com `GODOT_BIN` apontando para o executável da Godot 4.8 quando necessário. A cena `tests/interface.tscn` usa um salvamento temporário próprio.
+- O escopo de áudio da Fase 5 inclui os barramentos, preferências e efeitos de interação provisórios. A seção 3 também descreve o acabamento da Fase 6, incluindo música adaptativa, ambiência, passos e fanfarras.
 
 ### 1. Identidade Visual (`res://data/themes/investigando_theme.tres`)
 
@@ -61,17 +69,17 @@ Construa a interface completa e a direção de áudio de **"Investigando"** na *
 6. **Modal de Palpite (`suggestion_modal.gd`):**
    - Exibido **dentro da cena 3D carregada do ambiente atual** (câmera em `CAM_OVERVIEW` / `CAM_SUGGESTION` destacando os personagens e armas reais no cenário!).
    - Mostra **Local Travado** (a carta `.jpeg` do cômodo atual com selo `"LOCAL ATUAL"`).
-   - Carrossel visual de seleção: **1 Suspeito** (8 cartas reais) + **1 Arma** (8 cartas reais).
+   - Carrossel visual de seleção: **1 Suspeito** (6 ou 8 cartas reais) + **1 Arma** (8 cartas reais).
    - Indicador útil em cada miniatura baseado no **Bloco de Notas** do jogador (mini ícone `✓`, `✗` ou `?` para facilitar escolhas estratégicas sem precisar fechar o modal!).
    - Ao confirmar, transporta visualmente o **personagem 3D citado** e a **arma 3D citada** para os slots internos da sala antes de iniciar a contestação.
    - Botão **"Confirmar Palpite"**.
 7. **Modal de Contestação (`refutation_modal.gd`):**
    - Se o contestador for **humano**: abre atrás da cortina de privacidade mostrando o palpite e destacando as cartas compatíveis da mão dele → ele clica na carta que deseja mostrar em segredo.
-   - Após escolha (ou se IA): abre novamente atrás da cortina para o **autor do palpite**, revelando a carta em animação 3D *flip* + botão `"Registrar e Fechar"`.
+   - Se o autor for humano, após a escolha de uma pessoa ou IA, abra novamente atrás da cortina para o **autor do palpite**, revelando a carta em animação 3D *flip* + botão `"Registrar e Fechar"`.
    - Se ninguém contestou: banner dourado público dramático **"Ninguém contestou o palpite!"** com efeito sonoro de tensão.
 8. **Bloco de Notas Dedutivo (`notepad_panel.gd`):**
    - Gaveta lateral elegante com aparência de **bloco pautado de papel envelhecido** preso com clipe de latão!
-   - Linhas agrupadas em 3 seções: **Suspeitos (8)**, **Armas (8)**, **Locais (11)**.
+   - Linhas agrupadas em 3 seções: **Suspeitos (6 ou 8)**, **Armas (8)**, **Locais (11)**.
    - Colunas: **Carta** | **Status Pessoal** | **Jogadores (`J1..Jn`)**.
    - Clique cicla o marcador na célula: `vazio` → `✗ (não tem)` → `✓ (tem!)` → `? (talvez/em palpite)`.
    - Opção no topo: botão `"Destacar Cartas em Aberto"` e resumo compacto `"Faltam X suspeitos • Y armas • Z locais"`.

@@ -14,15 +14,15 @@ O jogador deve sentir que está **debruçado sobre uma luxuosa maquete arquitet�
 
 ---
 
-### Execução das Fases 3 e 4
+### Execução das Fases 3 a 5
 
-A cena principal `res://scenes/board3d/board_world.tscn` apresenta a maquete. A geometria é construída em execução com `AssetRegistry.board`. As casas ficam em um único MultiMesh. A orientação local +Z da porta segue a normal externa. A abertura gira o eixo lateral em 90° para dentro. O JSON mantém todas as posições em coordenadas da grade.
+F5 inicia `res://scenes/main/splash.tscn`. Escolha **Nova partida** para jogar ou **Explorar mansão** para abrir a inspeção das Fases 3 e 4. A cena `res://scenes/board3d/board_world.tscn` apresenta a maquete. A geometria é construída em execução com `AssetRegistry.board`. As casas ficam em um único MultiMesh. A orientação local +Z da porta segue a normal externa. A abertura gira o eixo lateral em 90° para dentro. O JSON mantém todas as posições em coordenadas da grade.
 
-- F5 abre a inspeção. Com a simulação parada, clique em uma seta ou porta para visitar o local. Dentro da sala, arraste com o botão direito para girar a vista, use a roda para aproximar e clique no alçapão para visitar o outro extremo da passagem. Esc volta ao tabuleiro. A visita livre preserva o estado da partida. Tab alterna as vistas. R restaura o diorama.
-- Espaço inicia ou pausa uma demonstração reproduzível com oito IAs e semente 42. A animação atual termina antes da pausa. Não há revelação de cartas privadas no tabuleiro.
+- Na inspeção, use as portas para visitar o interior. Com a simulação parada, clique em uma seta ou porta para visitar o local. Dentro da sala, arraste com o botão direito para girar a vista, use a roda para aproximar e clique no alçapão para visitar o outro extremo da passagem. Esc volta ao tabuleiro. A visita livre preserva o estado da partida. Tab alterna as vistas. R restaura o diorama.
+- Na inspeção, Espaço inicia ou pausa uma demonstração reproduzível com oito IAs e semente 42. A animação atual termina antes da pausa. Não há revelação de cartas privadas no tabuleiro.
 - A distância fixa de 31 m com campo vertical de 36° cortaria a moldura. As três vistas calculam a distância necessária para a janela. A aproximação de porta pode ultrapassar o limite de zoom manual.
-- Na Fase 4, a demonstração usa os interiores. Ao pausar durante o palpite, é possível escolher o suspeito e a arma ou passar. A passagem secreta só move o peão no início do turno, antes da rolagem. Os dados físicos, o destaque completo das rotas, os modais e a revelação das cartas pertencem à interface das etapas posteriores. Os efeitos de trinco e pedra são provisórios até o tratamento de áudio da Fase 6.
-- Execute `./tests/run_all.sh` para validar as quatro fases. A cena de integração dos interiores é `res://tests/rooms.tscn`. Configure `GODOT_BIN` se necessário. Execute também `res://tests/board_3d.tscn` com renderização para verificar as transformações no MultiMesh, indisponíveis no servidor gráfico simulado.
+- Na Fase 4, a demonstração usa os interiores. Ao pausar durante o palpite, é possível escolher o suspeito e a arma ou passar. A passagem secreta só move o peão no início do turno, antes da rolagem. A partida interativa da Fase 5 usa o mesmo tabuleiro, com controles de jogo e cortina de privacidade. Os efeitos de trinco e pedra são provisórios até o tratamento de áudio da Fase 6.
+- Execute `./tests/run_all.sh` para validar as cinco fases. A cena de integração da interface é `res://tests/interface.tscn`. A cena de integração dos interiores é `res://tests/rooms.tscn`. Configure `GODOT_BIN` se necessário. Execute também `res://tests/board_3d.tscn` com renderização para verificar as transformações no MultiMesh, indisponíveis no servidor gráfico simulado.
 
 ### 1. Sistema de Coordenadas e Dimensões Exatas
 
@@ -320,6 +320,8 @@ Com pedestal fino de latão escuro (para leitura clara mesmo em pisos escuros) b
 - **2 dados** (ou 1 no modo clássico) em marfim envelhecido com quinas arredondadas e pintas rebaixadas em nogueira/dourado (`0.55 m` de lado para ótima legibilidade).
 - Bandeja discreta invisível/elevada acima do lado livre do tabuleiro (ou caixa de veludo lateral acoplada à câmera para **nunca** derrubar ou bater nos peões!).
 - Use `RigidBody3D` com `Jolt Physics` + torque/impulso aleatório → quando velocidade linear/angular cair abaixo do limiar por `0.25 s`, leia a **normal local mais alinhada com `Vector3.UP`** para descobrir a face sorteada (com segurança contra quina: se ficar inclinado, dê um pequeno *nudge*).
+- Na partida sem semente, o HUD atende `physical_roll_requested` numa bandeja com `SubViewport` e mundo próprio. O motor só calcula rotas ao receber `finish_roll` com a quantidade correta e valores de 1 a 6. A ordem inicial, simulações sem bandeja e partidas com semente explícita continuam usando o gerador do motor.
+- `TileHighlighter3D` desenha as rotas fornecidas por `movement_targets()`. Ouro marca corredores e verde indica entradas. Passe o ponteiro para ver o trajeto e clique no destino ou no botão da sala. A validação final pertence a `GameController.move_to`.
 - Opcional: botão/modo rápido que acelera o *tween* de pouso em `0.5 s` após o jogador já ter visto o rolar 3D.
 
 ---

@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/investigation_app.gd" id="1"]
+
+[node name="InvestigationApp" type="Node"]
+script = ExtResource("1")

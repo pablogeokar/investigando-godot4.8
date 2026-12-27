@@ -98,5 +98,17 @@ func _tray(kit: ModelKit) -> void:
 	kit.box(Vector3(-4.22, 0.26, 15.6), Vector3(2.47, 0.04, 0.99), Color("#dfad6d"))
 	for side: int in [-1, 1]:
 		kit.beam(Vector3(-4.22 + side * 1.21, 0.288, 15.13), Vector3(-4.22, 0.288, 15.69), 0.03, K.WOOD)
-	kit.disc(Vector3(-4.22, 0.31, 15.65), 0.48, 0.08, K.WINE)
-	kit.disc(Vector3(-4.22, 0.358, 15.65), 0.32, 0.035, K.GOLD)
+	var seal := Node3D.new()
+	seal.name = "Seal"
+	seal.position = Vector3(-4.22, 0.31, 15.65)
+	add_child(seal)
+	for side: int in [-1, 1]:
+		var half := Node3D.new()
+		seal.add_child(half)
+		var wax := K.new()
+		for i: int in range(12):
+			var x := 0.02 * (i + 0.5)
+			wax.box(Vector3(side * x, 0, 0), Vector3(0.021, 0.08, 2 * sqrt(0.24 ** 2 - x * x)), K.WINE)
+			if x < 0.16:
+				wax.box(Vector3(side * x, 0.05, 0), Vector3(0.021, 0.035, 2 * sqrt(0.16 ** 2 - x * x)), K.GOLD)
+		wax.build(half)

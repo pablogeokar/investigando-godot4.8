@@ -4,6 +4,7 @@ extends Node
 signal match_started(players: Array[PlayerState], initial_weapons: Dictionary)
 signal order_determined(order_indices: Array[int], rolls: Dictionary)
 signal turn_started(player_index: int, available_actions: Dictionary)
+signal physical_roll_requested(count: int)
 signal dice_rolled(player_index: int, values: Array[int], total: int)
 signal reachable_targets_ready(corridor_cells: Array[Vector2i], room_ids: Array[StringName])
 signal no_moves_available(player_index: int)
@@ -114,7 +115,25 @@ func roll_dice() -> bool:
 	if state.phase != TurnPhase.TURN_START or not available_actions().can_roll:
 		return false
 	state.phase = TurnPhase.ROLLING_DICE
-	state.dice = GameRules.roll(state.config.dice_count, _rng)
+	if state.config.seed_value == 0 and physical_roll_requested.has_connections():
+		physical_roll_requested.emit(state.config.dice_count)
+		return true
+	return finish_roll(GameRules.roll(state.config.dice_count, _rng))
+
+
+func movement_targets() -> Dictionary:
+	if state.phase != TurnPhase.SELECTING_MOVE:
+		return {}
+	return _targets.duplicate(true)
+
+
+func finish_roll(values: Array[int]) -> bool:
+	if state.phase != TurnPhase.ROLLING_DICE or values.size() != state.config.dice_count:
+		return false
+	for value: int in values:
+		if value < 1 or value > 6:
+			return false
+	state.dice = values.duplicate()
 	var total: int = GameRules.total(state.dice)
 	dice_rolled.emit(state.current_index, state.dice.duplicate(), total)
 	_targets = _routes(total)

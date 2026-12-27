@@ -73,6 +73,7 @@ func _corridors(layout: BoardLayout) -> void:
 func sync(state: MatchState) -> void:
 	for id: StringName in pawns:
 		var pawn := pawns[id]
+		medallions[id].visible = state.config.use_eight_suspects or AssetRegistry.cards[id].classic_six
 		pawn.visible = state.pawn_cells.has(id)
 		pawn.ring.visible = id == state.active().suspect_id
 		if pawn.visible:

@@ -10,6 +10,8 @@ var rig := CameraRig3D.new()
 var game := GameController.new()
 var transitions := RoomTransitionManager.new()
 var visiting := false
+@export var preview_mode := true
+var reduce_motion := false
 var running := false
 var busy := false
 var animation_speed := 1.0
@@ -35,8 +37,24 @@ func _ready() -> void:
 	game.turn_started.connect(_on_turn)
 	game.reachable_targets_ready.connect(_targets)
 	game.game_over.connect(_on_finish)
-	start_preview()
-	add_child(PreviewControls.new())
+	if preview_mode:
+		start_preview()
+		add_child(PreviewControls.new())
+
+
+func resume_match(saved: MatchState) -> void:
+	game.restore(saved)
+	board.sync(game.state)
+	if game.state.phase == Phase.SELECTING_MOVE:
+		var targets := game.movement_targets()
+		var rooms: Array[StringName] = []
+		rooms.assign(targets.room_entries.keys())
+		_targets([], rooms)
+	elif game.state.room() != &"":
+		busy = true
+		transitions.request(game.state.room())
+		await transitions.enter(game.state, &"", animation_speed)
+		_complete()
 
 
 func start_preview() -> void:
@@ -131,7 +149,7 @@ func _walk(id: StringName, path: Array[Vector2i], entered: StringName) -> void:
 				await pawn.walk(BoardLayout.grid_to_world(path.pop_front()), 0.23 / animation_speed).finished
 				exit_door.set_open(false, 0.42 / animation_speed)
 				break
-	if not _manual_camera:
+	if not _manual_camera and not reduce_motion:
 		rig.follow_pawn(pawn)
 	for cell: Vector2i in path:
 		var point := BoardLayout.grid_to_world(cell)
@@ -168,7 +186,7 @@ func _passage(id: StringName, origin: StringName, target: StringName) -> void:
 	var finish := destination.global_position + Vector3.UP * 0.14
 	pawn.position = start
 	pawn.show()
-	if not _manual_camera:
+	if not _manual_camera and not reduce_motion:
 		rig.follow_pawn(pawn)
 	await source.open_lid(true, 0.6 / animation_speed).finished
 	await create_tween().tween_property(pawn, "position:y", -1.3, 0.39 / animation_speed).finished
@@ -285,6 +303,11 @@ func _inside_input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not preview_mode:
+		if transitions.active and not busy and not event is InputEventKey and not (
+				event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT):
+			_inside_input(event)
+		return
 	if transitions.active or visiting:
 		_inside_input(event)
 		return

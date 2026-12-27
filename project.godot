@@ -11,13 +11,14 @@ config_version=5
 [application]
 
 config/name="Investigando"
-run/main_scene="res://scenes/board3d/board_world.tscn"
+run/main_scene="res://scenes/main/splash.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [autoload]
 
 AssetRegistry="*res://scripts/autoload/asset_registry.gd"
+AudioManager="*res://scripts/autoload/audio_manager.gd"
 
 [display]
 

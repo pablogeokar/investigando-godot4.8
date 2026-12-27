@@ -1,0 +1,6 @@
+[gd_scene format=3]
+[ext_resource type="PackedScene" path="res://scenes/main/splash.tscn" id="1"]
+[ext_resource type="Script" path="res://scripts/tests/interface_self_test.gd" id="2"]
+[node name="InterfaceSelfTest" type="Node"]
+script = ExtResource("2")
+[node name="App" parent="." instance=ExtResource("1")]

@@ -10,6 +10,8 @@ var focus := Vector3(0, 0.3, 3.1)
 var distance := 31.0
 var tracking: Node3D
 var cinematic := false
+var input_enabled := true
+var response := 6.0
 var _fit := true
 var _current_yaw := 0.0
 var _current_pitch := 46.0
@@ -84,13 +86,13 @@ func _process(delta: float) -> void:
 	var direction := Vector2(
 		int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
-	if direction != Vector2.ZERO:
+	if input_enabled and direction != Vector2.ZERO:
 		_pan(direction.normalized() * delta * 10)
 	if is_instance_valid(tracking):
 		focus = tracking.global_position
 	if _fit:
 		distance = _fit_distance()
-	var t := 1.0 - exp(-delta * 6)
+	var t := 1.0 - exp(-delta * response)
 	position = position.lerp(focus, t)
 	_current_pitch = lerpf(_current_pitch, pitch, t)
 	_current_yaw = lerp_angle(_current_yaw, yaw, t)
@@ -116,6 +118,8 @@ func _orbit(delta: Vector2) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not input_enabled:
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_TAB:
 			select_view(((preset + 1) % 3) as View)

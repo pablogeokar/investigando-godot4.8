@@ -45,6 +45,7 @@ func setup(board: BoardBuilder3D, rig: CameraRig3D, lights: Array[Node3D]) -> vo
 	_spinner.hide()
 	_spinner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_audio)
+	_audio.bus = "SFX"
 	_audio.volume_db = -14
 	_latch = _effect(false)
 	_stone = _effect(true)
