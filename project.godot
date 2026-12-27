@@ -11,6 +11,7 @@ config_version=5
 [application]
 
 config/name="Investigando"
+run/main_scene="res://scenes/board3d/board_world.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.svg"
 
@@ -20,6 +21,8 @@ AssetRegistry="*res://scripts/autoload/asset_registry.gd"
 
 [display]
 
+window/size/viewport_width=1440
+window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
@@ -41,3 +44,4 @@ rendering_device/driver.windows="d3d12"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 lights_and_shadows/multi_bounce_occlusion/enabled=true
+anti_aliasing/quality/msaa_3d=2

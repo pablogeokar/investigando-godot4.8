@@ -1,0 +1,130 @@
+class_name ModelKit
+extends RefCounted
+
+# Primitivas unitárias compartilhadas e agrupadas por material em cada maquete.
+const GOLD := Color("#d8aa51")
+const BRASS := Color("#c29b48")
+const WOOD := Color("#3b2618")
+const INK := Color("#1d242b")
+const CREAM := Color("#ffe2ab")
+const WINE := Color("#8b2338")
+const LEAF := Color("#267059")
+const GLOW := Color("#ffbb60")
+enum Shape { BOX, DRUM, BALL, CONE, METAL, LAMP, TAPER, CROWN }
+static var _meshes: Dictionary = {}
+static var _font: SystemFont
+var _parts: Dictionary = {}
+
+
+static func mesh_for(kind: Shape) -> PrimitiveMesh:
+	if _meshes.has(kind):
+		return _meshes[kind]
+	var mesh: PrimitiveMesh
+	if kind in [Shape.BOX, Shape.METAL, Shape.LAMP]:
+		mesh = BoxMesh.new()
+	elif kind == Shape.BALL:
+		var sphere := SphereMesh.new()
+		sphere.radial_segments = 16
+		sphere.rings = 8
+		mesh = sphere
+	else:
+		var cylinder := CylinderMesh.new()
+		cylinder.height = 1.0
+		cylinder.radial_segments = 24
+		cylinder.rings = 1
+		if kind == Shape.CONE:
+			cylinder.top_radius = 0
+		elif kind == Shape.TAPER:
+			cylinder.top_radius = 0.32
+		elif kind == Shape.CROWN:
+			cylinder.bottom_radius = 0.32
+		mesh = cylinder
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.55
+	if kind == Shape.METAL:
+		mat.metallic = 0.85
+		mat.roughness = 0.28
+	elif kind == Shape.LAMP:
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mesh.material = mat
+	_meshes[kind] = mesh
+	return mesh
+
+
+func part(kind: Shape, pos: Vector3, size: Vector3, color: Color, rot := Vector3.ZERO) -> void:
+	if not _parts.has(kind):
+		_parts[kind] = []
+	var basis := Basis.from_euler(rot) * Basis.from_scale(size)
+	_parts[kind].append([Transform3D(basis, pos), color])
+
+
+func box(pos: Vector3, size: Vector3, color: Color, rot := Vector3.ZERO) -> void:
+	part(Shape.BOX, pos, size, color, rot)
+
+
+func disc(pos: Vector3, diameter: float, height: float, color: Color, kind := Shape.DRUM) -> void:
+	part(kind, pos, Vector3(diameter, height, diameter), color)
+
+
+func beam(a: Vector3, b: Vector3, width: float, color: Color) -> void:
+	var axis := b - a
+	var rot := Quaternion(Vector3.UP, axis.normalized()).get_euler()
+	box((a + b) / 2, Vector3(width, axis.length(), width), color, rot)
+
+
+func build(parent: Node3D, material: Material = null) -> void:
+	for kind: int in _parts:
+		var pieces: Array = _parts[kind]
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.use_colors = true
+		batch.mesh = mesh_for(kind)
+		batch.instance_count = pieces.size()
+		for i: int in range(pieces.size()):
+			batch.set_instance_transform(i, pieces[i][0])
+			batch.set_instance_color(i, pieces[i][1])
+		var node := MultiMeshInstance3D.new()
+		node.name = Shape.keys()[kind]
+		node.multimesh = batch
+		node.material_override = material
+		if kind == Shape.LAMP:
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(node)
+	_parts.clear()
+
+
+static func label(parent: Node3D, value: String, pos: Vector3, height: float,
+		color := CREAM, tilt := -PI / 2) -> Label3D:
+	if not _font:
+		_font = SystemFont.new()
+		_font.font_names = PackedStringArray(["Georgia", "Liberation Serif", "DejaVu Serif"])
+		_font.font_weight = 700
+	var text := Label3D.new()
+	text.font = _font
+	text.font_size = 96
+	text.pixel_size = height / 96.0
+	text.outline_size = 5
+	text.modulate = color
+	text.text = value
+	text.position = pos
+	text.rotation.x = tilt
+	text.double_sided = false
+	text.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	parent.add_child(text)
+	return text
+
+
+static func surface(parent: Node3D, pos: Vector3, size: Vector2, shader: Shader) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = size
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	plane.material = material
+	node.mesh = plane
+	node.position = pos
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+	return node

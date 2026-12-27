@@ -14,6 +14,16 @@ O jogador deve sentir que está **debruçado sobre uma luxuosa maquete arquitet�
 
 ---
 
+### Escopo executável da Fase 3
+
+A cena principal `res://scenes/board3d/board_world.tscn` apresenta a maquete. A geometria é construída em execução com `AssetRegistry.board`. As casas ficam em um único MultiMesh. A orientação local +Z da porta segue a normal externa. A abertura gira o eixo lateral em 90° para dentro. O JSON mantém todas as posições em coordenadas da grade.
+
+- F5 abre a inspeção. Clique numa seta ou porta para abrir e aproximar a câmera. Clique novamente ou use Esc para fechar. Tab alterna as vistas. R restaura o diorama.
+- Espaço inicia ou pausa uma demonstração reproduzível com oito IAs e semente 42. A animação atual termina antes da pausa. Não há revelação de cartas privadas no tabuleiro.
+- A distância fixa de 31 m com campo vertical de 36° cortaria a moldura. As três vistas calculam a distância necessária para a janela. A aproximação de porta pode ultrapassar o limite de zoom manual.
+- Os interiores e a troca assíncrona de cena pertencem à Fase 4. Os dados físicos, o destaque completo das rotas, os modais e a revelação das cartas pertencem à interface das etapas posteriores. O áudio e os efeitos finais ficam para a Fase 6.
+- Execute `./tests/run_all.sh` para validar as três fases. Configure `GODOT_BIN` se necessário. Execute também `res://tests/board_3d.tscn` com renderização para verificar as transformações no MultiMesh, indisponíveis no servidor gráfico simulado.
+
 ### 1. Sistema de Coordenadas e Dimensões Exatas
 
 - **Grade lógica:** `28 × 28` células (`gx ∈ [0..27]`, `gz ∈ [0..27]`).
@@ -56,7 +66,7 @@ O jogador deve sentir que está **debruçado sobre uma luxuosa maquete arquitet�
 
 ### 2. Planta Baixa Matemática Verificada (`28 × 28`)
 
-> Esta planta foi validada matematicamente: **0 sobreposições**, **11 locais**, **16 portas oficiais** (5 salas com 2 entradas + 6 salas com 1 entrada), **341 casas de corredor 100% conectadas via BFS** e **8 spawns simétricos** (todos a **4 ou 5 passos** da entrada mais próxima!).
+> Esta planta foi validada matematicamente: **0 sobreposições**, **11 locais**, **16 portas oficiais** (5 salas com 2 entradas + 6 salas com 1 entrada), **341 casas de corredor 100% conectadas via BFS** e **8 posições iniciais nas bordas** (todos a **4 ou 5 passos** da entrada mais próxima!).
 
 #### Legenda ASCII Exata (`x = 0..27`, `z = 0..27`)
 `..` = corredor | `oo` = seta de entrada no corredor | `==` = porta oficial | `**` = spawn de suspeito
@@ -94,7 +104,7 @@ O jogador deve sentir que está **debruçado sobre uma luxuosa maquete arquitet�
 ```
 
 #### Fonte Única de Verdade (`res://data/board/board_layout.json`)
-Gere exatamente esta estrutura em JSON para alimentar simultaneamente o `BoardGraph` (lógica) e o `BoardBuilder3D` (render):
+Leia o arquivo existente. O exemplo abaixo documenta o contrato que alimenta simultaneamente o `BoardGraph` (lógica) e o `BoardBuilder3D` (render):
 
 ```json
 {
@@ -235,13 +245,13 @@ Gere exatamente esta estrutura em JSON para alimentar simultaneamente o `BoardGr
 ### 3. Direção Arquitetônica — Fachada Externa (Tabuleiro) + Interior 3D Separado dos 11 Locais
 
 Com a arquitetura em duas camadas:
-- **No Tabuleiro 3D (`board_world.tscn` — sempre carregado, ultra-leve):** cada local ocupa exatamente seus `bounds` na grade `28×28` como uma **maquete arquitetônica externa fechada/estilizada** (telhado mansarda/vidro/terraço reconhecível, fachada fiel ao estilo da carta, placa de latão com nome, **portas 3D com dobradiça** e *badges* flutuantes discretos mostrando quais suspeitos/armas estão lá dentro).
+- **No Tabuleiro 3D (`board_world.tscn` — sempre carregado, ultra-leve):** cada local ocupa exatamente seus `bounds` na grade `28×28` como uma **maquete externa em corte**, com fachada, elementos arquitetônicos reconhecíveis, placa de latão, **portas 3D com dobradiça**, pinos coloridos para suspeitos e contagem de armas. A tabela de decoração detalhada abaixo se aplica aos interiores separados da Fase 4.
 - **Na Cena Interna Separada (`res://scenes/rooms/<room_id>.tscn` — carregada ao abrir a porta):** como apenas **1 ambiente** fica ativo por vez na GPU, você pode modelar cada sala com **escala real `1:1`, teto completo, iluminação rica, reflexos, sombras suaves e props de alto detalhe** conforme a tabela abaixo!
 
 Regra universal para **toda** cena interna de ambiente:
 - **8 `Marker3D` (`SLOT_CHAR_01..08`)** em áreas livres bem iluminadas (voltados ao centro/câmera) para acomodar os **personagens 3D importados do render** em escala real.
 - **8 `Marker3D` (`SLOT_WEAPON_01..08`)** sobre mesas, aparadores ou chão visível para as **armas 3D**.
-- **Porta interna animável (`DoorExit/HingePivot`)** coerente com a porta do tabuleiro (e **`SecretHatch/HingePivot`** nos 4 cantos!).
+- **Porta interna animável (`DoorExit/HingePivot`)** coerente com a porta do tabuleiro (e **`SecretHatch/HingePivot`** nos quatro locais com passagem definidos no JSON).
 - **Placa identificadora no tabuleiro externo (`Label3D` + moldura chanfrada de nogueira e latão)** na borda frontal (`Y = 0.45` ou acima da entrada), com texto dourado nítido e acentuação perfeita em PT-BR.
 
 | # | Local | Piso & Paredes | Props 3D Obrigatórios (fiel à carta em `locais/`) | Iluminação Local |
@@ -336,12 +346,12 @@ Com pedestal fino de latão escuro (para leitura clara mesmo em pisos escuros) b
 
 ### 7. Sistema de Câmeras Imersivas (`camera_rig_3d.gd`)
 
-1. **Preset Padrão (`BOARD_DIORAMA`):** ângulo elevado `46°` voltado ao centro `(0, 0.3, 0.5)`, distância `~31 m`, `FOV = 36°` (proporção elegante de maquete com pouca distorção!).
+1. **Preset Padrão (`BOARD_DIORAMA`):** ângulo elevado `46°`, `FOV = 36°` e enquadramento ajustado aos cantos da moldura e à proporção da janela (proporção elegante de maquete com pouca distorção!).
 2. **Preset Isométrico 45° (`BOARD_ISOMETRIC`):** gira `yaw = 45°` (recriando exatamente o losango icônico de `tabuleiro_conceitual2.jpg`!), alternável por botão/tecla `Tab`.
 3. **Preset Vista Superior (`BOARD_TOP`):** `pitch = -82°` quase ortográfico para quem prefere contar casas com precisão máxima.
 4. **Controles livres suaves:**
    - Botão direito do mouse (ou 2 dedos no *trackpad*): órbita `yaw` livre (`±180°`) + `pitch` entre `-28°` e `-82°`.
-   - Roda do mouse / pinça: *zoom* suave (`distância 11 m` a `40 m`).
+   - Roda do mouse / pinça: *zoom* suave (`distância de 11 m até o enquadramento completo ou 40 m, o que for maior`).
    - Botão do meio / `WASD` / setas: *pan* limitado à área da moldura.
 5. **Transições Cinematográficas Automáticas (sempre canceláveis ao mover o mouse):**
    - `follow_pawn`: acompanha levemente o peão ativo durante a caminhada.

@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/board3d/door_3d.gd" id="1"]
+
+[node name="Door3D" type="Node3D"]
+script = ExtResource("1")
+
+[node name="HingePivot" type="Node3D" parent="."]
+position = Vector3(-0.44, 0.06, 0)
+
+[node name="Handle" type="Node3D" parent="HingePivot"]
+position = Vector3(0.74, 0.58, 0.08)
+
+[node name="WarmLight" type="OmniLight3D" parent="."]
+position = Vector3(0, 0.68, -0.22)
+light_color = Color(1, 0.61, 0.25, 1)
+light_energy = 0.0
+omni_range = 2.7

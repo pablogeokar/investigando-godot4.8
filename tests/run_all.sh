@@ -23,3 +23,5 @@ grep -F 'Fase 1 aprovada.' "$log"
 run_godot --quit-after 2 tests/rules_self_test.tscn -- --extended
 cat "$log"
 grep -Fq 'Fase 2 aprovada.' "$log"
+run_godot --fixed-fps 60 --quit-after 11000 tests/board_3d.tscn -- --extended
+grep -F 'Fase 3 aprovada.' "$log"

@@ -1,494 +1,494 @@
 {
-    "grid_width": 28,
-    "grid_height": 28,
-    "tile_size": 1.0,
-    "rooms": [
-        {
-            "id": "jardim_de_inverno",
-            "name": "Jardim de Inverno",
-            "bounds": {
-                "x0": 11,
-                "z0": 0,
-                "x1": 16,
-                "z1": 4
-            },
-            "doors": [
-                {
-                    "cell": [
-                        13,
-                        4
-                    ],
-                    "outside": [
-                        13,
-                        5
-                    ],
-                    "normal": [
-                        0,
-                        1
-                    ]
-                }
-            ],
-            "secret_passage": {
-                "target_room": "escritorio",
-                "pair": "A",
-                "color": "#E0A33B",
-                "hatch_cell": [
-                    15,
-                    2
-                ]
-            },
-            "floor_type": "stone_garden",
-            "wall_theme": "iron_conservatory"
-        },
-        {
-            "id": "salao_de_festas",
-            "name": "Salão de Festas",
-            "bounds": {
-                "x0": 0,
-                "z0": 0,
-                "x1": 7,
-                "z1": 5
-            },
-            "doors": [
-                {
-                    "cell": [
-                        7,
-                        3
-                    ],
-                    "outside": [
-                        8,
-                        3
-                    ],
-                    "normal": [
-                        1,
-                        0
-                    ]
-                },
-                {
-                    "cell": [
-                        4,
-                        5
-                    ],
-                    "outside": [
-                        4,
-                        6
-                    ],
-                    "normal": [
-                        0,
-                        1
-                    ]
-                }
-            ],
-            "secret_passage": null,
-            "floor_type": "marble_checker_bw",
-            "wall_theme": "cream_gold_boiserie"
-        },
-        {
-            "id": "sala_de_musica",
-            "name": "Sala de Música",
-            "bounds": {
-                "x0": 20,
-                "z0": 0,
-                "x1": 27,
-                "z1": 5
-            },
-            "doors": [
-                {
-                    "cell": [
-                        20,
-                        3
-                    ],
-                    "outside": [
-                        19,
-                        3
-                    ],
-                    "normal": [
-                        -1,
-                        0
-                    ]
-                },
-                {
-                    "cell": [
-                        23,
-                        5
-                    ],
-                    "outside": [
-                        23,
-                        6
-                    ],
-                    "normal": [
-                        0,
-                        1
-                    ]
-                }
-            ],
-            "secret_passage": null,
-            "floor_type": "parquet_persian_rug",
-            "wall_theme": "walnut_gold_boiserie"
-        },
-        {
-            "id": "area_da_piscina",
-            "name": "Área da Piscina",
-            "bounds": {
-                "x0": 0,
-                "z0": 8,
-                "x1": 5,
-                "z1": 13
-            },
-            "doors": [
-                {
-                    "cell": [
-                        5,
-                        10
-                    ],
-                    "outside": [
-                        6,
-                        10
-                    ],
-                    "normal": [
-                        1,
-                        0
-                    ]
-                }
-            ],
-            "secret_passage": {
-                "target_room": "adega",
-                "pair": "B",
-                "color": "#2EB8A6",
-                "hatch_cell": [
-                    1,
-                    12
-                ]
-            },
-            "floor_type": "travertine_pool",
-            "wall_theme": "twilight_loggia"
-        },
-        {
-            "id": "sala_de_jantar",
-            "name": "Sala de Jantar",
-            "bounds": {
-                "x0": 21,
-                "z0": 8,
-                "x1": 27,
-                "z1": 11
-            },
-            "doors": [
-                {
-                    "cell": [
-                        21,
-                        9
-                    ],
-                    "outside": [
-                        20,
-                        9
-                    ],
-                    "normal": [
-                        -1,
-                        0
-                    ]
-                },
-                {
-                    "cell": [
-                        24,
-                        11
-                    ],
-                    "outside": [
-                        24,
-                        12
-                    ],
-                    "normal": [
-                        0,
-                        1
-                    ]
-                }
-            ],
-            "secret_passage": null,
-            "floor_type": "parquet_persian_rug",
-            "wall_theme": "dark_wood_portraits"
-        },
-        {
-            "id": "adega",
-            "name": "Adega",
-            "bounds": {
-                "x0": 22,
-                "z0": 14,
-                "x1": 27,
-                "z1": 18
-            },
-            "doors": [
-                {
-                    "cell": [
-                        22,
-                        16
-                    ],
-                    "outside": [
-                        21,
-                        16
-                    ],
-                    "normal": [
-                        -1,
-                        0
-                    ]
-                }
-            ],
-            "secret_passage": {
-                "target_room": "area_da_piscina",
-                "pair": "B",
-                "color": "#2EB8A6",
-                "hatch_cell": [
-                    26,
-                    17
-                ]
-            },
-            "floor_type": "cobblestone_cellar",
-            "wall_theme": "vaulted_red_brick"
-        },
-        {
-            "id": "quarto_principal",
-            "name": "Quarto Principal",
-            "bounds": {
-                "x0": 0,
-                "z0": 16,
-                "x1": 6,
-                "z1": 20
-            },
-            "doors": [
-                {
-                    "cell": [
-                        6,
-                        18
-                    ],
-                    "outside": [
-                        7,
-                        18
-                    ],
-                    "normal": [
-                        1,
-                        0
-                    ]
-                }
-            ],
-            "secret_passage": null,
-            "floor_type": "parquet_persian_rug",
-            "wall_theme": "damask_gold_brown"
-        },
-        {
-            "id": "biblioteca",
-            "name": "Biblioteca",
-            "bounds": {
-                "x0": 0,
-                "z0": 23,
-                "x1": 7,
-                "z1": 27
-            },
-            "doors": [
-                {
-                    "cell": [
-                        3,
-                        23
-                    ],
-                    "outside": [
-                        3,
-                        22
-                    ],
-                    "normal": [
-                        0,
-                        -1
-                    ]
-                },
-                {
-                    "cell": [
-                        7,
-                        25
-                    ],
-                    "outside": [
-                        8,
-                        25
-                    ],
-                    "normal": [
-                        1,
-                        0
-                    ]
-                }
-            ],
-            "secret_passage": null,
-            "floor_type": "parquet_persian_rug",
-            "wall_theme": "dark_bookshelves"
-        },
-        {
-            "id": "escritorio",
-            "name": "Escritório",
-            "bounds": {
-                "x0": 11,
-                "z0": 22,
-                "x1": 16,
-                "z1": 27
-            },
-            "doors": [
-                {
-                    "cell": [
-                        13,
-                        22
-                    ],
-                    "outside": [
-                        13,
-                        21
-                    ],
-                    "normal": [
-                        0,
-                        -1
-                    ]
-                }
-            ],
-            "secret_passage": {
-                "target_room": "jardim_de_inverno",
-                "pair": "A",
-                "color": "#E0A33B",
-                "hatch_cell": [
-                    15,
-                    26
-                ]
-            },
-            "floor_type": "parquet_persian_rug",
-            "wall_theme": "dark_study_boiserie"
-        },
-        {
-            "id": "cozinha",
-            "name": "Cozinha",
-            "bounds": {
-                "x0": 20,
-                "z0": 21,
-                "x1": 27,
-                "z1": 27
-            },
-            "doors": [
-                {
-                    "cell": [
-                        20,
-                        24
-                    ],
-                    "outside": [
-                        19,
-                        24
-                    ],
-                    "normal": [
-                        -1,
-                        0
-                    ]
-                }
-            ],
-            "secret_passage": null,
-            "floor_type": "cream_diamond_tile",
-            "wall_theme": "cream_brick_niche"
-        },
-        {
-            "id": "hall_central",
-            "name": "Hall Central",
-            "bounds": {
-                "x0": 10,
-                "z0": 10,
-                "x1": 17,
-                "z1": 16
-            },
-            "doors": [
-                {
-                    "cell": [
-                        10,
-                        13
-                    ],
-                    "outside": [
-                        9,
-                        13
-                    ],
-                    "normal": [
-                        -1,
-                        0
-                    ]
-                },
-                {
-                    "cell": [
-                        17,
-                        13
-                    ],
-                    "outside": [
-                        18,
-                        13
-                    ],
-                    "normal": [
-                        1,
-                        0
-                    ]
-                }
-            ],
-            "secret_passage": null,
-            "floor_type": "marble_mosaic_hall",
-            "wall_theme": "classical_cream_columns"
-        }
-    ],
-    "spawns": [
-        {
-            "suspect_id": "srta_rosa",
-            "cell": [
-                8,
-                0
-            ],
-            "color": "#A62B35"
-        },
-        {
-            "suspect_id": "coronel_brandao",
-            "cell": [
-                19,
-                0
-            ],
-            "color": "#5D633A"
-        },
-        {
-            "suspect_id": "dona_branca",
-            "cell": [
-                0,
-                6
-            ],
-            "color": "#EAE3D2"
-        },
-        {
-            "suspect_id": "sr_marinho",
-            "cell": [
-                27,
-                6
-            ],
-            "color": "#233754"
-        },
-        {
-            "suspect_id": "madame_violeta",
-            "cell": [
-                27,
-                12
-            ],
-            "color": "#5F346B"
-        },
-        {
-            "suspect_id": "delegado_moura",
-            "cell": [
-                18,
-                27
-            ],
-            "color": "#B59461"
-        },
-        {
-            "suspect_id": "professor_lima",
-            "cell": [
-                9,
-                27
-            ],
-            "color": "#8B673D"
-        },
-        {
-            "suspect_id": "dra_verde",
-            "cell": [
-                0,
-                21
-            ],
-            "color": "#1E6B52"
-        }
-    ]
+	"grid_width": 28,
+	"grid_height": 28,
+	"tile_size": 1.0,
+	"rooms": [
+		{
+			"id": "jardim_de_inverno",
+			"name": "Jardim de Inverno",
+			"bounds": {
+				"x0": 11,
+				"z0": 0,
+				"x1": 16,
+				"z1": 4
+			},
+			"doors": [
+				{
+					"cell": [
+						13,
+						4
+					],
+					"outside": [
+						13,
+						5
+					],
+					"normal": [
+						0,
+						1
+					]
+				}
+			],
+			"secret_passage": {
+				"target_room": "escritorio",
+				"pair": "A",
+				"color": "#E0A33B",
+				"hatch_cell": [
+					15,
+					2
+				]
+			},
+			"floor_type": "stone_garden",
+			"wall_theme": "iron_conservatory"
+		},
+		{
+			"id": "salao_de_festas",
+			"name": "Salão de Festas",
+			"bounds": {
+				"x0": 0,
+				"z0": 0,
+				"x1": 7,
+				"z1": 5
+			},
+			"doors": [
+				{
+					"cell": [
+						7,
+						3
+					],
+					"outside": [
+						8,
+						3
+					],
+					"normal": [
+						1,
+						0
+					]
+				},
+				{
+					"cell": [
+						4,
+						5
+					],
+					"outside": [
+						4,
+						6
+					],
+					"normal": [
+						0,
+						1
+					]
+				}
+			],
+			"secret_passage": null,
+			"floor_type": "marble_checker_bw",
+			"wall_theme": "cream_gold_boiserie"
+		},
+		{
+			"id": "sala_de_musica",
+			"name": "Sala de Música",
+			"bounds": {
+				"x0": 20,
+				"z0": 0,
+				"x1": 27,
+				"z1": 5
+			},
+			"doors": [
+				{
+					"cell": [
+						20,
+						3
+					],
+					"outside": [
+						19,
+						3
+					],
+					"normal": [
+						-1,
+						0
+					]
+				},
+				{
+					"cell": [
+						23,
+						5
+					],
+					"outside": [
+						23,
+						6
+					],
+					"normal": [
+						0,
+						1
+					]
+				}
+			],
+			"secret_passage": null,
+			"floor_type": "parquet_persian_rug",
+			"wall_theme": "walnut_gold_boiserie"
+		},
+		{
+			"id": "area_da_piscina",
+			"name": "Área da Piscina",
+			"bounds": {
+				"x0": 0,
+				"z0": 8,
+				"x1": 5,
+				"z1": 13
+			},
+			"doors": [
+				{
+					"cell": [
+						5,
+						10
+					],
+					"outside": [
+						6,
+						10
+					],
+					"normal": [
+						1,
+						0
+					]
+				}
+			],
+			"secret_passage": {
+				"target_room": "adega",
+				"pair": "B",
+				"color": "#2EB8A6",
+				"hatch_cell": [
+					1,
+					12
+				]
+			},
+			"floor_type": "travertine_pool",
+			"wall_theme": "twilight_loggia"
+		},
+		{
+			"id": "sala_de_jantar",
+			"name": "Sala de Jantar",
+			"bounds": {
+				"x0": 21,
+				"z0": 8,
+				"x1": 27,
+				"z1": 11
+			},
+			"doors": [
+				{
+					"cell": [
+						21,
+						9
+					],
+					"outside": [
+						20,
+						9
+					],
+					"normal": [
+						-1,
+						0
+					]
+				},
+				{
+					"cell": [
+						24,
+						11
+					],
+					"outside": [
+						24,
+						12
+					],
+					"normal": [
+						0,
+						1
+					]
+				}
+			],
+			"secret_passage": null,
+			"floor_type": "parquet_persian_rug",
+			"wall_theme": "dark_wood_portraits"
+		},
+		{
+			"id": "adega",
+			"name": "Adega",
+			"bounds": {
+				"x0": 22,
+				"z0": 14,
+				"x1": 27,
+				"z1": 18
+			},
+			"doors": [
+				{
+					"cell": [
+						22,
+						16
+					],
+					"outside": [
+						21,
+						16
+					],
+					"normal": [
+						-1,
+						0
+					]
+				}
+			],
+			"secret_passage": {
+				"target_room": "area_da_piscina",
+				"pair": "B",
+				"color": "#2EB8A6",
+				"hatch_cell": [
+					26,
+					17
+				]
+			},
+			"floor_type": "cobblestone_cellar",
+			"wall_theme": "vaulted_red_brick"
+		},
+		{
+			"id": "quarto_principal",
+			"name": "Quarto Principal",
+			"bounds": {
+				"x0": 0,
+				"z0": 16,
+				"x1": 6,
+				"z1": 20
+			},
+			"doors": [
+				{
+					"cell": [
+						6,
+						18
+					],
+					"outside": [
+						7,
+						18
+					],
+					"normal": [
+						1,
+						0
+					]
+				}
+			],
+			"secret_passage": null,
+			"floor_type": "parquet_persian_rug",
+			"wall_theme": "damask_gold_brown"
+		},
+		{
+			"id": "biblioteca",
+			"name": "Biblioteca",
+			"bounds": {
+				"x0": 0,
+				"z0": 23,
+				"x1": 7,
+				"z1": 27
+			},
+			"doors": [
+				{
+					"cell": [
+						3,
+						23
+					],
+					"outside": [
+						3,
+						22
+					],
+					"normal": [
+						0,
+						-1
+					]
+				},
+				{
+					"cell": [
+						7,
+						25
+					],
+					"outside": [
+						8,
+						25
+					],
+					"normal": [
+						1,
+						0
+					]
+				}
+			],
+			"secret_passage": null,
+			"floor_type": "parquet_persian_rug",
+			"wall_theme": "dark_bookshelves"
+		},
+		{
+			"id": "escritorio",
+			"name": "Escritório",
+			"bounds": {
+				"x0": 11,
+				"z0": 22,
+				"x1": 16,
+				"z1": 27
+			},
+			"doors": [
+				{
+					"cell": [
+						13,
+						22
+					],
+					"outside": [
+						13,
+						21
+					],
+					"normal": [
+						0,
+						-1
+					]
+				}
+			],
+			"secret_passage": {
+				"target_room": "jardim_de_inverno",
+				"pair": "A",
+				"color": "#E0A33B",
+				"hatch_cell": [
+					15,
+					26
+				]
+			},
+			"floor_type": "parquet_persian_rug",
+			"wall_theme": "dark_study_boiserie"
+		},
+		{
+			"id": "cozinha",
+			"name": "Cozinha",
+			"bounds": {
+				"x0": 20,
+				"z0": 21,
+				"x1": 27,
+				"z1": 27
+			},
+			"doors": [
+				{
+					"cell": [
+						20,
+						24
+					],
+					"outside": [
+						19,
+						24
+					],
+					"normal": [
+						-1,
+						0
+					]
+				}
+			],
+			"secret_passage": null,
+			"floor_type": "cream_diamond_tile",
+			"wall_theme": "cream_brick_niche"
+		},
+		{
+			"id": "hall_central",
+			"name": "Hall Central",
+			"bounds": {
+				"x0": 10,
+				"z0": 10,
+				"x1": 17,
+				"z1": 16
+			},
+			"doors": [
+				{
+					"cell": [
+						10,
+						13
+					],
+					"outside": [
+						9,
+						13
+					],
+					"normal": [
+						-1,
+						0
+					]
+				},
+				{
+					"cell": [
+						17,
+						13
+					],
+					"outside": [
+						18,
+						13
+					],
+					"normal": [
+						1,
+						0
+					]
+				}
+			],
+			"secret_passage": null,
+			"floor_type": "marble_mosaic_hall",
+			"wall_theme": "classical_cream_columns"
+		}
+	],
+	"spawns": [
+		{
+			"suspect_id": "srta_rosa",
+			"cell": [
+				8,
+				0
+			],
+			"color": "#A62B35"
+		},
+		{
+			"suspect_id": "coronel_brandao",
+			"cell": [
+				19,
+				0
+			],
+			"color": "#5D633A"
+		},
+		{
+			"suspect_id": "dona_branca",
+			"cell": [
+				0,
+				6
+			],
+			"color": "#EAE3D2"
+		},
+		{
+			"suspect_id": "sr_marinho",
+			"cell": [
+				27,
+				6
+			],
+			"color": "#233754"
+		},
+		{
+			"suspect_id": "madame_violeta",
+			"cell": [
+				27,
+				12
+			],
+			"color": "#5F346B"
+		},
+		{
+			"suspect_id": "delegado_moura",
+			"cell": [
+				18,
+				27
+			],
+			"color": "#B59461"
+		},
+		{
+			"suspect_id": "professor_lima",
+			"cell": [
+				9,
+				27
+			],
+			"color": "#8B673D"
+		},
+		{
+			"suspect_id": "dra_verde",
+			"cell": [
+				0,
+				21
+			],
+			"color": "#1E6B52"
+		}
+	]
 }

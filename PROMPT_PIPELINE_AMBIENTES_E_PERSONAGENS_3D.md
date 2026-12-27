@@ -40,6 +40,12 @@ O mesmo vale para as **8 armas** em `res://scenes/weapons/<weapon_id>.tscn` (`sc
 
 ---
 
+### Integração atual do tabuleiro (Fase 3)
+
+Os oito arquivos em `scenes/characters/` usam miniaturas procedurais provisórias. Ao receber os modelos, substitua o conteúdo de cada cena pelo modelo importado, mantendo o nome do arquivo e o pivô nos pés. O `Pawn3D` aplica a escala de tabuleiro, cria a base e procura os clipes no `AnimationPlayer`. A posição lógica do peão dentro de uma sala é representada por um pino na placa.
+
+`BoardWorld` recebe o caminho de `GameController`. O último ponto de uma entrada é a célula interna da porta. Após a caminhada até a casa externa, `door_approached(room_id, door)` sinaliza o início da abertura. Na Fase 4, inicie o carregamento nesse ponto e coordene a troca com o término da animação. Aguarde `presentation_finished` antes do próximo comando de jogo. A demonstração da Fase 3 permanece no tabuleiro externo.
+
 ### 2. Especificação dos 8 Personagens 3D (`res://scenes/characters/`)
 
 Cada cena `res://scenes/characters/<suspect_id>.tscn` deve conter:
@@ -70,7 +76,7 @@ RoomRoot (Node3D + room_scene_controller.gd)
 ├── Lighting/                  # WorldEnvironment local opcional + luzes quentes/frias
 ├── DoorExit/                  # Porta 3D interna de saída + HingePivot + SFX trigger
 │   └── HingePivot (Node3D)    # Rotaciona Y em -90°..+90° na abertura/fechamento
-├── SecretHatch/               # (Apenas nos 4 cantos!) Alçapão/passagem secreta clicável
+├── SecretHatch/               # (Apenas nos quatro locais com secret_passage) Alçapão/passagem secreta clicável
 │   └── HingePivot (Node3D)
 ├── Cameras/
 │   ├── CAM_ENTRY (Camera3D)      # Enquadramento dramático logo ao entrar pela porta
@@ -101,7 +107,7 @@ RoomRoot (Node3D + room_scene_controller.gd)
 10. `res://scenes/rooms/cozinha.tscn`
 11. `res://scenes/rooms/hall_central.tscn`
 
-*(O `RoomSceneLoader` deve sempre verificar `ResourceLoader.exists(path)`: se o `.tscn` definitivo ainda não existir, instancie automaticamente `res://scenes/rooms/_room_placeholder.tscn` com a carta do local exibida na parede + placa com o nome — permitindo testar o jogo completo desde o dia 1!)*
+*(O `RoomTransitionManager` deve sempre verificar `ResourceLoader.exists(path)`: se o `.tscn` definitivo ainda não existir, instancie automaticamente `res://scenes/rooms/_room_placeholder.tscn` com a carta do local exibida na parede + placa com o nome — permitindo testar o jogo completo desde o dia 1!)*
 
 ---
 
@@ -134,7 +140,7 @@ Implemente um gerenciador dedicado **`RoomTransitionManager` (`res://scripts/boa
    - Abre automaticamente o controle de **Palpite** / inspeção do ambiente!
 
 #### B. Uso de Passagem Secreta (Sala Interna A → Sala Interna B)
-1. Dentro da sala de canto (ou diretamente pelo tabuleiro se preferir atalho), o jogador clica no **`SecretHatch`**.
+1. Dentro de uma sala com passagem definida no JSON (ou diretamente pelo tabuleiro se preferir atalho), o jogador clica no **`SecretHatch`**.
 2. Dispara `ResourceLoader.load_threaded_request(target_room_scene_path)`.
 3. Animação do alçapão/passagem abrindo + som de pedra/túnel + *fade* colorido (Âmbar ou Turquesa).
 4. Libera a sala anterior (`queue_free()`) e instancia diretamente a **nova sala de destino**, sem precisar voltar ao tabuleiro no meio!
