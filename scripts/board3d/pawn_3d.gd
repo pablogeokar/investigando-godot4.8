@@ -53,6 +53,7 @@ func walk(point: Vector3, duration: float) -> Tween:
 	animate(&"Walk")
 	var tween := create_tween().set_trans(Tween.TRANS_SINE)
 	tween.tween_property(self, "position", point, duration)
+	tween.parallel().tween_callback(AudioManager.step).set_delay(duration * 0.8)
 	tween.parallel().tween_property(model, "rotation:x", -0.12, duration * 0.5)
 	tween.tween_property(model, "rotation:x", 0.0, duration * 0.5)
 	return tween

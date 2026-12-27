@@ -26,6 +26,7 @@ func _ready() -> void:
 	board.name = "BoardRoot"
 	add_child(board)
 	board.build(AssetRegistry.board, rig.camera)
+	Atmosphere.particles(board, "Dust", Vector3(0, 1.8, 0), Vector3(14, 1.6, 14), Color("#ffd49599"), 185, 6, 0.19)
 	transitions.name = "RoomTransitionManager"
 	add_child(transitions)
 	transitions.setup(board, rig, [$Moon, $Key])
@@ -244,6 +245,7 @@ func inspect_door(door: Door3D) -> void:
 	else:
 		_demo_door = door
 		rig.door_entry_push(door)
+		AudioManager.door(false)
 		door.set_open(true)
 
 

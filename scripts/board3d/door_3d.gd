@@ -7,6 +7,8 @@ var data: RoomData.Door
 var opened: bool = false
 var _motion: Tween
 var arrow: Node3D
+var halo: MeshInstance3D
+var _reachable := false
 
 
 func setup(id: StringName, door: RoomData.Door) -> void:
@@ -43,12 +45,15 @@ func setup(id: StringName, door: RoomData.Door) -> void:
 		for side: int in [-1, 1]:
 			kit.box(Vector3(side * 0.126, y, -0.122), Vector3(width, 0.021, 0.43), color, Vector3(0, side * 0.78, 0))
 	kit.build(arrow)
+	halo = Atmosphere.halo(self, Vector3(0, 0.86, 0.24), Vector2(2.2, 3), Color("#ffb344a0"), 0.12)
+	halo.hide()
 
 
 func set_open(value: bool, duration: float = 1.0) -> Tween:
 	if _motion and _motion.is_valid():
 		_motion.kill()
 	opened = value
+	halo.visible = value or _reachable
 	_motion = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_motion.tween_property($HingePivot/Handle, "rotation:z", 0.55 if value else 0.0, duration * 0.2)
 	_motion.tween_property($HingePivot, "rotation:y", PI / 2 if value else 0.0, duration * 0.85).set_delay(duration * 0.15)
@@ -57,6 +62,8 @@ func set_open(value: bool, duration: float = 1.0) -> Tween:
 
 
 func highlight(active: bool) -> void:
+	_reachable = active
+	halo.visible = active or opened
 	arrow.scale = Vector3.ONE * (1.2 if active else 1.0)
 	if not opened:
 		$WarmLight.light_energy = 2.5 if active else 0.0

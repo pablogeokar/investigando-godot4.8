@@ -81,6 +81,8 @@ func _build_hatch(room: RoomData) -> void:
 	for x: float in [-0.36, 0.36]:
 		k.box(Vector3(x, 0.178, 0.75), Vector3(0.099, 0.039, 1.23), K.GOLD)
 	k.build(hatch.get_node("HingePivot"))
+	Atmosphere.particles(hatch, "Sparks", Vector3.UP * 0.24, Vector3(0.68, 0.02, 0.68), room.passage_color, 19, 1.6, 0.94)
+	Atmosphere.halo(hatch, Vector3.UP * 0.35, Vector2(3.4, 1.64), Color(room.passage_color, 0.54), 0.13)
 	var ring := K.surface(hatch, Vector3.UP * 0.21, Vector2.ONE * 2.19, preload("res://assets/shaders/secret_portal.gdshader"))
 	ring.mesh.material.set_shader_parameter("tint", room.passage_color)
 	var label := K.label(hatch, "⇄ " + AssetRegistry.board.rooms[room.secret_target].display_name,
@@ -174,6 +176,7 @@ func enter(actor: StringName, secret: bool, speed: float) -> void:
 		for step: int in range(2):
 			walk.tween_property(model, "position", end + Vector3(0, 0.069, -0.72 + 0.48 * step), 0.23 / speed)
 			walk.tween_property(model, "position", end + Vector3(0, 0, -0.48 + 0.48 * step), 0.23 / speed)
+			walk.tween_callback(AudioManager.step.bind(room_id))
 	await _camera_motion.finished
 	overview.make_current()
 	entry.transform = initial
@@ -184,6 +187,7 @@ func enter(actor: StringName, secret: bool, speed: float) -> void:
 
 func present_suggestion(state: MatchState, suspect: StringName, item: StringName, speed: float) -> void:
 	sync(state, suspect, item)
+	AudioManager.door(false)
 	door(true, 0.34 / speed)
 	var speaker := state.active().suspect_id
 	if characters.has(speaker):

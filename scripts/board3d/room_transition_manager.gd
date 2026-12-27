@@ -19,9 +19,6 @@ var _spinner := Label.new()
 var _path: String
 var _id: StringName
 var _start: int
-var _audio := AudioStreamPlayer.new()
-var _latch: AudioStreamWAV
-var _stone: AudioStreamWAV
 
 
 func setup(board: BoardBuilder3D, rig: CameraRig3D, lights: Array[Node3D]) -> void:
@@ -44,47 +41,12 @@ func setup(board: BoardBuilder3D, rig: CameraRig3D, lights: Array[Node3D]) -> vo
 	_spinner.pivot_offset = _spinner.size * 0.5
 	_spinner.hide()
 	_spinner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_audio)
-	_audio.bus = "SFX"
-	_audio.volume_db = -14
-	_latch = _effect(false)
-	_stone = _effect(true)
+	room_changed.connect(AudioManager.location)
 
 
 func _process(delta: float) -> void:
 	if _spinner.visible:
 		_spinner.rotation += delta * 4.0
-
-
-# Ruído filtrado para os efeitos provisórios de trinco e pedra.
-func _effect(stone: bool) -> AudioStreamWAV:
-	var clip := AudioStreamWAV.new()
-	clip.format = AudioStreamWAV.FORMAT_16_BITS
-	clip.mix_rate = 22050
-	var data := PackedByteArray()
-	var length := 19845 if stone else 13500
-	data.resize(length * 2)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 83
-	var low := 0.0
-	for i: int in range(length):
-		var t := float(i) / length
-		var noise := rng.randf_range(-1, 1)
-		low = lerpf(low, noise, 0.042 if stone else 0.18)
-		var value := low * sin(t * PI) * 2.1
-		if not stone:
-			value += noise * (exp(-t * 83) + 0.7 * exp(-absf(t - 0.16) * 98))
-			value += 0.16 * sin(620 * t + 11 * sin(t * 14)) * sin(PI * t)
-		data.encode_s16(i * 2, int(clampf(value, -1, 1) * 24000))
-	clip.data = data
-	return clip
-
-
-func sound(secret: bool) -> void:
-	if DisplayServer.get_name() == "headless":
-		return
-	_audio.stream = _stone if secret else _latch
-	_audio.play()
 
 
 func request(id: StringName, secret := false) -> void:
@@ -93,7 +55,7 @@ func request(id: StringName, secret := false) -> void:
 	_path = scene_paths.get(id, "res://scenes/rooms/%s.tscn" % id)
 	if not ResourceLoader.exists(_path, "PackedScene") or ResourceLoader.load_threaded_request(_path, "PackedScene") != OK:
 		_path = ""
-	sound(secret)
+	AudioManager.door(secret)
 	loading_started.emit(id)
 
 
@@ -153,6 +115,7 @@ func enter(state: MatchState, actor: StringName, speed: float, color := BLACK) -
 	container.add_child(active)
 	active.sync(state, actor)
 	room_changed.emit(_id)
+	AudioManager.play("whoosh", 0.125)
 	_cover(color, 0, 0.35 / speed)
 	await active.enter(actor, color != BLACK, speed)
 	_path = ""
@@ -168,10 +131,11 @@ func passage(target: StringName, state: MatchState, actor: StringName, speed: fl
 func leave(speed: float) -> void:
 	if not active:
 		return
-	sound(false)
+	AudioManager.play("latch", 0.24, 0.83)
 	await active.door(true, 0.39 / speed).finished
 	await _cover(BLACK, 1, 0.19 / speed)
 	_remove_active()
 	_set_board(true)
 	room_changed.emit(&"")
+	AudioManager.play("whoosh", 0.14)
 	await _cover(BLACK, 0, 0.29 / speed)

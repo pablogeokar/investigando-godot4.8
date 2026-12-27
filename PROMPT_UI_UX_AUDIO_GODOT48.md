@@ -12,13 +12,20 @@ Construa a interface completa e a direção de áudio de **"Investigando"** na *
 
 ---
 
-### Execução da Fase 5
+### Execução das Fases 5 e 6
 
 - Inicie com F5. Em **Nova partida**, escolha de 3 a 8 participantes, com até 6 no modo clássico. O baralho completo tem 27 cartas e o clássico tem 25. O bloco e os seletores acompanham a escolha.
 - Use **Pausa → Salvar e voltar ao menu** e **Continuar** para retomar uma partida local. Há um arquivo `user://investigando.res`, substituído a cada salvamento. Ele contém as mãos, o envelope e os blocos privados. A cortina protege a exibição na tela. Mantenha o arquivo no dispositivo.
 - Durante a investigação, Tab alterna a vista externa, B alterna o bloco do jogador autorizado, Espaço lança os dados e Esc fecha uma janela ou abre a pausa. As trocas privadas exigem confirmação explícita.
 - Rode `./tests/run_all.sh` com `GODOT_BIN` apontando para o executável da Godot 4.8 quando necessário. A cena `tests/interface.tscn` usa um salvamento temporário próprio.
-- O escopo de áudio da Fase 5 inclui os barramentos, preferências e efeitos de interação provisórios. A seção 3 também descreve o acabamento da Fase 6, incluindo música adaptativa, ambiência, passos e fanfarras.
+
+#### Áudio da Fase 6
+
+- `scripts/autoload/audio_manager.gd` carrega 20 clipes originais em Ogg Vorbis de `assets/audio/`. Os cinco arquivos em loop são `noir`, `tension`, `rain`, `hearth` e `water`. A importação preserva a repetição e as emendas foram preparadas com transição de volume. Clique, lápis e carimbo são gerados no próprio jogo.
+- O tema toca na abertura e durante a investigação. **Acusar!** troca o tema por cordas de tensão. Cancelar restaura o tema. A abertura do envelope toca a fanfarra ou o violoncelo conforme o resultado. O acorde de suspense marca um palpite sem contestação.
+- Em **Configurações**, ajuste separadamente volume geral, música, ambiente e efeitos. Os valores ficam em `user://preferences.cfg`. Música e ambiente usam reprodutores próprios. Os efeitos admitem até 12 vozes simultâneas.
+- **Explorar mansão** permite ouvir a mudança de ambiente. O Hall tem relógio e fonte. O Jardim de Inverno e a Área da Piscina usam água. A Biblioteca, a Sala de Música, a Sala de Jantar e o Quarto Principal têm lareira. A saída da sala interrompe os sons locais gradualmente.
+- O teste `tests/atmosphere.tscn` valida os clipes, a reprodução, a troca de salas, os passos, a iluminação e as partículas. Com janela, o argumento de usuário `--captures=/caminho/existente` grava capturas opcionais.
 
 ### 1. Identidade Visual (`res://data/themes/investigando_theme.tres`)
 

@@ -18,6 +18,7 @@ func _ready() -> void:
 			kit.beam(Vector3(0.065, 0.1, 0), Vector3(0.31, 0.23, 0), 0.056, K.INK)
 			kit.disc(Vector3(0.07, 0.1, 0), 0.1, 0.1, K.GOLD, K.Shape.BALL)
 		&"castical":
+			Atmosphere.halo(self, Vector3.UP * 0.61, Vector2.ONE * 0.46, Color(Atmosphere.AMBER, 0.67), 0.18)
 			kit.disc(Vector3.UP * 0.035, 0.33, 0.07, K.BRASS, K.Shape.TAPER)
 			kit.disc(Vector3.UP * 0.19, 0.078, 0.3, K.GOLD)
 			for y: float in [0.1, 0.29, 0.35]:

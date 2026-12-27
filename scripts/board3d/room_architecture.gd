@@ -31,6 +31,7 @@ func build(root: Node3D, room: RoomData, placeholder: bool) -> void:
 	_door(root.get_node("DoorExit"))
 	_displays()
 	_lights(room)
+	Atmosphere.particles(lighting, "Dust", Vector3(0, 2.6, 0), Vector3(6, 2.4, 5), Color("#ffe5ab84"), 154, 6.0, 0.17)
 	if placeholder:
 		_portrait(geometry, room.id)
 	else:
@@ -95,6 +96,7 @@ func _window(origin: Vector3, angle: float, width: float) -> void:
 	frame.position = origin
 	frame.rotation.y = angle
 	geometry.add_child(frame)
+	Atmosphere.halo(frame, Vector3(0, 3.4, 0.29), Vector2(width * 2.3, 6), Color("#93bdff35"))
 	var panes := K.new()
 	panes.box(Vector3(0, 3.49, 0), Vector3(width, 3.72, 0.16), trim)
 	for i: int in range(4):

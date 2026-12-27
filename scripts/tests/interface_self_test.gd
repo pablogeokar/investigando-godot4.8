@@ -3,6 +3,7 @@ extends Node
 @onready var app: InvestigationApp = $App
 var hud: GameHud
 var failures := 0
+var heard: Array[String] = []
 
 
 func check(condition: bool, detail: String) -> void:
@@ -65,6 +66,7 @@ func _ready() -> void:
 	# Apenas os comandos da suíte devem avançar a interface, inclusive com janela.
 	get_viewport().gui_disable_input = true
 	app.set_process_unhandled_input(false)
+	AudioManager.cue_played.connect(func(id: String, _bus: String, _gain: float) -> void: heard.append(id))
 	app.save_path = "user://interface_test_%d.res" % OS.get_process_id()
 	app.settings.config.set_value("settings", "reduce", true)
 	app.settings.apply(app.world)
@@ -120,6 +122,7 @@ func _ready() -> void:
 		if not hud.waiting:
 			break
 	await frames(3)
+	check("dice" in heard, "Som da colisão dos dados.")
 	check(state.dice.size() == 2 and hud.highlights.visible, "Destaques.")
 	for i in range(state.dice.size()):
 		check(state.dice[i] == DiceTray3D.top_face(hud.tray.bodies[i].basis), "Motor e bandeja.")
@@ -163,6 +166,7 @@ func _ready() -> void:
 	check(hud.game.suggestion_for(0).shown_card_id == &"" and
 			hud.game.suggestion_for(0, first).shown_card_id != &"", "Sigilo do histórico.")
 	check(hud.overlay.find_children("*", "Sprite3D", true, false).size() == 1, "Prova 3D.")
+	check("flip" in heard and "pencil" in heard, "Prova e anotação.")
 	press("Registrar e fechar")
 	await frames(3)
 	press("Encerrar turno")
@@ -173,6 +177,7 @@ func _ready() -> void:
 	modal = hud.overlay.get_child(0)
 	var truth := state.envelope
 	modal.selected.assign([truth.suspect, truth.weapon, truth.room])
+	check(AudioManager.targets.tension > 0, "Trilha da acusação.")
 	modal._shift(0, 1)
 	press("Revisar acusação")
 	check(not state.players[other].eliminated, "Eliminação prematura.")
@@ -192,6 +197,7 @@ func _ready() -> void:
 	press("Acusar agora")
 	await frames(100)
 	check(hud._finished and state.winner_index == last, "Vitória.")
+	check("stamp" in heard and "victory" in heard, "Eliminação e vitória.")
 	press("Ver bloco final")
 	press("Voltar")
 	press("Menu")
@@ -221,6 +227,7 @@ func _ready() -> void:
 			break
 	check(rolled, "IA precisa lançar um dado físico.")
 	check(hud.game.state.turn_number == 2 or hud.game.state.pending != null, "IA não avançou.")
+	AudioManager.stop()
 	await frames(60)
 	if failures == 0:
 		print("Fase 5 aprovada. Jolt, interface, rotas, restauração, privacidade e revelação.")

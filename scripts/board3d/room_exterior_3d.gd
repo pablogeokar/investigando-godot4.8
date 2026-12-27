@@ -120,6 +120,7 @@ func _architecture() -> void:
 		light.light_energy = 0.55
 		light.omni_range = 4.1
 		add_child(light)
+		Atmosphere.halo(self, light.position, Vector2(2.75, 2.25), Color(light.light_color, 0.24))
 	var cutaway := ShaderMaterial.new()
 	cutaway.shader = preload("res://assets/shaders/wall_cutaway.gdshader")
 	# Cornijas, pilares e arandelas sobre os painéis da fachada.

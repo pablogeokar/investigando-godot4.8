@@ -14,7 +14,14 @@ var orbit := false
 var _splash := true
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
+		AudioManager.quit()
+
+
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
+	AudioManager.start()
 	var layer := CanvasLayer.new()
 	layer.layer = 3
 	add_child(layer)
@@ -54,6 +61,7 @@ func _build_world(preview := false) -> void:
 
 
 func menu() -> void:
+	AudioManager.start()
 	_splash = false
 	U.clear(screen)
 	if world.game.state.phase != GameController.TurnPhase.IDLE:
@@ -92,6 +100,7 @@ func _explore() -> void:
 
 
 func setup() -> void:
+	AudioManager.start()
 	U.clear(screen)
 	if world.game.state.phase != GameController.TurnPhase.IDLE:
 		_build_world()

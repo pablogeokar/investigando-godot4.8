@@ -2,9 +2,10 @@
 
 [ext_resource type="Script" path="res://scripts/board3d/board_world.gd" id="1"]
 
-[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
-sky_top_color = Color(0.051, 0.082, 0.149, 1)
-sky_horizon_color = Color(0.133, 0.196, 0.29, 1)
+[ext_resource type="Shader" path="res://assets/shaders/night_sky.gdshader" id="2"]
+
+[sub_resource type="ShaderMaterial" id="SkyMaterial"]
+shader = ExtResource("2")
 
 [sub_resource type="Sky" id="Sky"]
 sky_material = SubResource("SkyMaterial")
@@ -14,7 +15,7 @@ background_mode = 2
 sky = SubResource("Sky")
 ambient_light_source = 2
 ambient_light_color = Color(0.54, 0.64, 0.83, 1)
-ambient_light_energy = 0.32
+ambient_light_energy = 0.38
 tonemap_mode = 3
 tonemap_exposure = 0.72
 

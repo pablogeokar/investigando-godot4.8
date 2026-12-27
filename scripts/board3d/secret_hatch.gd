@@ -5,6 +5,8 @@ const K = preload("res://scripts/board3d/model_kit.gd")
 var pivot := Node3D.new()
 var portal: ShaderMaterial
 var beam := MeshInstance3D.new()
+var halo: MeshInstance3D
+var _active := false
 var target: StringName
 var motion: Tween
 
@@ -42,28 +44,13 @@ func setup(room: RoomData) -> void:
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam.hide()
 	add_child(beam)
-	var sparks := GPUParticles3D.new()
-	sparks.amount = 12
-	sparks.lifetime = 1.7
-	var process := ParticleProcessMaterial.new()
-	process.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
-	process.emission_ring_axis = Vector3.UP
-	process.emission_ring_radius = 0.51
-	process.emission_ring_inner_radius = 0.4
-	process.gravity = Vector3(0, 0.6, 0)
-	sparks.process_material = process
-	var dot := SphereMesh.new()
-	dot.radius = 0.023
-	dot.height = 0.046
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = room.passage_color
-	dot.material = mat
-	sparks.draw_pass_1 = dot
-	add_child(sparks)
+	halo = Atmosphere.halo(self, Vector3.UP * 0.29, Vector2(2.44, 1.52), Color(room.passage_color, 0.38), 0.13)
+	Atmosphere.particles(self, "Sparks", Vector3.UP * 0.15, Vector3(0.44, 0.02, 0.44), room.passage_color, 12, 1.7, 0.62)
 
 
 func set_active(active: bool) -> void:
+	_active = active
+	halo.visible = active or beam.visible
 	portal.set_shader_parameter("speed", 2.6 if active else 1.0)
 
 
@@ -71,6 +58,7 @@ func open_lid(value: bool, duration := 0.55) -> Tween:
 	if motion and motion.is_valid():
 		motion.kill()
 	beam.visible = value
+	halo.visible = value or _active
 	motion = create_tween().set_trans(Tween.TRANS_SINE)
 	motion.tween_property(pivot, "rotation:x", -1.55 if value else 0.0, duration)
 	return motion

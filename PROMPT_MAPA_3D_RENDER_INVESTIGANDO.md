@@ -14,15 +14,15 @@ O jogador deve sentir que está **debruçado sobre uma luxuosa maquete arquitet�
 
 ---
 
-### Execução das Fases 3 a 5
+### Execução das Fases 3 a 6
 
 F5 inicia `res://scenes/main/splash.tscn`. Escolha **Nova partida** para jogar ou **Explorar mansão** para abrir a inspeção das Fases 3 e 4. A cena `res://scenes/board3d/board_world.tscn` apresenta a maquete. A geometria é construída em execução com `AssetRegistry.board`. As casas ficam em um único MultiMesh. A orientação local +Z da porta segue a normal externa. A abertura gira o eixo lateral em 90° para dentro. O JSON mantém todas as posições em coordenadas da grade.
 
 - Na inspeção, use as portas para visitar o interior. Com a simulação parada, clique em uma seta ou porta para visitar o local. Dentro da sala, arraste com o botão direito para girar a vista, use a roda para aproximar e clique no alçapão para visitar o outro extremo da passagem. Esc volta ao tabuleiro. A visita livre preserva o estado da partida. Tab alterna as vistas. R restaura o diorama.
 - Na inspeção, Espaço inicia ou pausa uma demonstração reproduzível com oito IAs e semente 42. A animação atual termina antes da pausa. Não há revelação de cartas privadas no tabuleiro.
 - A distância fixa de 31 m com campo vertical de 36° cortaria a moldura. As três vistas calculam a distância necessária para a janela. A aproximação de porta pode ultrapassar o limite de zoom manual.
-- Na Fase 4, a demonstração usa os interiores. Ao pausar durante o palpite, é possível escolher o suspeito e a arma ou passar. A passagem secreta só move o peão no início do turno, antes da rolagem. A partida interativa da Fase 5 usa o mesmo tabuleiro, com controles de jogo e cortina de privacidade. Os efeitos de trinco e pedra são provisórios até o tratamento de áudio da Fase 6.
-- Execute `./tests/run_all.sh` para validar as cinco fases. A cena de integração da interface é `res://tests/interface.tscn`. A cena de integração dos interiores é `res://tests/rooms.tscn`. Configure `GODOT_BIN` se necessário. Execute também `res://tests/board_3d.tscn` com renderização para verificar as transformações no MultiMesh, indisponíveis no servidor gráfico simulado.
+- Na Fase 4, a demonstração usa os interiores. Ao pausar durante o palpite, é possível escolher o suspeito e a arma ou passar. A passagem secreta só move o peão no início do turno, antes da rolagem. A partida interativa da Fase 5 usa o mesmo tabuleiro, com controles de jogo e cortina de privacidade. Na Fase 6, o trinco e a dobradiça acompanham a entrada. A passagem toca o arrasto de pedra e preserva a transição direta entre os ambientes.
+- Execute `./tests/run_all.sh` para validar as seis fases. A cena de atmosfera é `res://tests/atmosphere.tscn`. A cena de integração da interface é `res://tests/interface.tscn`. A cena de integração dos interiores é `res://tests/rooms.tscn`. Configure `GODOT_BIN` se necessário. Execute também `res://tests/board_3d.tscn` com renderização para verificar as transformações no MultiMesh, indisponíveis no servidor gráfico simulado.
 
 ### 1. Sistema de Coordenadas e Dimensões Exatas
 
@@ -328,11 +328,13 @@ Com pedestal fino de latão escuro (para leitura clara mesmo em pisos escuros) b
 
 ### 6. Iluminação, Shaders e Atmosfera (`WorldEnvironment`)
 
+Na Fase 6, `scripts/board3d/atmosphere.gd` reúne os halos radiais e as partículas. A poeira do tabuleiro fica em `BoardRoot`. Poeira interna, brasas, luz das lareiras e faíscas dos alçapões pertencem à sala carregada e saem da árvore junto com ela. O céu estrelado usa `night_sky.gdshader`. O brilho local usa `soft_light.gdshader` com mistura aditiva.
+
 1. **Ambiente Noturno:**
    - `Sky` procedural escuro azul-índigo (`#0D1526` no zênite → `#22324A` no horizonte) com pequenas estrelas sutis.
-   - `AmbientLight` suave azul-frio (`#4B648E`, energia `0.38`) para que sombras fiquem legíveis e jamais virem preto chapado!
-   - `DirectionalLight3D` (luar vindo do Noroeste): cor `#9DB8E0`, energia `0.75`, sombras suaves (`directional_shadow_mode = PSSM 2 Splits` ou compatível com `GL Compatibility`).
-   - `Tonemap`: `ACES` (exposição `1.05`).
+   - `AmbientLight` suave azul-frio (`#8AA3D4`, energia `0.38`) para que sombras fiquem legíveis e jamais virem preto chapado!
+   - `DirectionalLight3D` (luar vindo do Noroeste): cor `#9DB8E0`, energia `0.53`, sombras suaves (`directional_shadow_mode = PSSM 2 Splits` ou compatível com `GL Compatibility`).
+   - `Tonemap`: `ACES` (exposição `0.72` no tabuleiro e `0.76` nos interiores para manter detalhes dos pisos claros em GL Compatibility).
    - `Glow` leve (limiar `1.05`, intensidade `0.35`) apenas para lareiras, luminária verde da Biblioteca, piscina, chamas do castiçal e alçapões secretos!
 2. **Shading Inteligente por Renderizador:**
    - **`GL Compatibility` (ativo hoje em `project.godot`):** use `OmniLight3D` estratégicas sem sombras em excesso (limite ≤ 8 luzes ativas com sombra; demais `shadow_enabled = false`), *baked/fake* halo radial em lareiras e janelas, `StandardMaterial3D` PBR com texturas procedurais `NoiseTexture2D`/`GradientTexture2D` (ou *tileable* em `res://assets/textures/`).

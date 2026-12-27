@@ -48,5 +48,5 @@ func reveal(record: SuggestionRecord, owner: String, close: Callable) -> void:
 	sprite.rotation.y = PI / 2
 	view.add_child(sprite)
 	sprite.create_tween().set_trans(Tween.TRANS_SINE).tween_property(sprite, "rotation:y", 0.0, 0.46)
-	AudioManager.play("paper")
+	AudioManager.play("flip", 0.45)
 	U.button(body, "Registrar e fechar", close, U.GOLD)

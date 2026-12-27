@@ -87,7 +87,7 @@ func _announce(record: SuggestionRecord) -> void:
 func _on_refuted(record: SuggestionRecord, _redacted: StringName) -> void:
 	if record.refuter_index == -1:
 		_notice = "Ninguém contestou o palpite!"
-		AudioManager.play("stamp")
+		AudioManager.play("sting", 0.52)
 	elif game.state.active().is_ai:
 		_notice = game.state.players[record.refuter_index].name + " contestou o palpite."
 	else:
@@ -204,6 +204,7 @@ func _resume() -> void:
 
 
 func _dismiss() -> void:
+	AudioManager.accusation(false)
 	U.clear(overlay)
 	locked = false
 	_close = Callable()
@@ -347,6 +348,7 @@ func _zoom(id: StringName) -> void:
 
 
 func _guess(accuse: bool) -> void:
+	AudioManager.accusation(accuse)
 	_dialog(_dismiss)
 	var modal := SuggestionModal.new()
 	overlay.add_child(modal)
@@ -354,6 +356,7 @@ func _guess(accuse: bool) -> void:
 	modal.dismissed.connect(_dismiss)
 	modal.submitted.connect(func(ids: Array[StringName]) -> void:
 		if accuse:
+			AudioManager.accusation(false)
 			_execute(game.accuse.bind(ids[0], ids[1], ids[2]))
 		else:
 			_execute(game.suggest.bind(ids[0], ids[1])))
@@ -440,6 +443,7 @@ func _save() -> void:
 func _ending() -> void:
 	_finished = true
 	_hide_private()
+	AudioManager.ending(game.state.winner_index >= 0)
 	await RevealEnding.present(world)
 	var state := game.state
 	var top := U.panel(hud, 14, U.BLUE)

@@ -34,7 +34,7 @@ func _ready() -> void:
 	U.button(buttons, "Como jogar", _help.bind(0))
 	U.button(buttons, "Explorar mansão", preview.emit)
 	U.button(buttons, "Configurações", preferences.emit)
-	U.button(buttons, "Sair", get_tree().quit)
+	U.button(buttons, "Sair", AudioManager.quit)
 	add_child(dialog)
 	U.fill(dialog)
 	dialog.mouse_filter = MOUSE_FILTER_IGNORE

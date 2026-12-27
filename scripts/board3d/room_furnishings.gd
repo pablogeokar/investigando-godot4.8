@@ -153,6 +153,7 @@ func _pool() -> void:
 				var b := (i + 1) * PI / 12
 				var p := Vector3(x * 1.92 + 0.96, 4.56, -5.24)
 				k.beam(p + Vector3(0.96 * cos(a), sin(a), 0), p + Vector3(0.96 * cos(b), sin(b), 0), 0.17, IVORY)
+	Atmosphere.halo(root, Vector3(0, 0.25, -2.7), Vector2(9, 2.6), Color("#49e4ff44"))
 	K.surface(root, Vector3(0, 0.055, -2.7), Vector2(7.46, 4.13), WATER)
 	for side: int in [-1, 1]:
 		k.box(Vector3(0, 0.07, -2.7 + side * 2.12), Vector3(7.81, 0.14, 0.15), IVORY)
@@ -249,15 +250,22 @@ func _candle(p: Vector3) -> void:
 	var flame := K.surface(root, p + Vector3.UP * 0.54, Vector2(0.19, 0.26),
 			preload("res://assets/shaders/fire_flicker.gdshader"))
 	flame.rotation.x = PI / 2
+	Atmosphere.halo(root, flame.position, Vector2.ONE * 0.64, Color(Atmosphere.AMBER, 0.4), 0.19)
 
 
 func _fireplace(p: Vector3) -> void:
 	k.box(p + Vector3.UP * 0.96, Vector3(2.8, 1.92, 0.9), OAK)
 	k.box(p + Vector3(0, 0.76, 0.46), Vector3(1.91, 1.51, 0.1), IRON)
 	k.box(p + Vector3.UP * 1.92, Vector3(3.05, 0.21, 1.05), IVORY)
-	var fire := K.surface(root, p + Vector3(0, 0.73, 0.58), Vector2(1.89, 1.41),
+	var fire := K.surface(root, p + Vector3(0, 0.95, 0.58), Vector2(1.89, 1.62),
 			preload("res://assets/shaders/fire_flicker.gdshader"))
 	fire.rotation.x = PI / 2
+	for side: int in [-1, 1]:
+		k.box(p + Vector3(0.18 * side, 0.21, 0.64), Vector3(1.25, 0.18, 0.17), DARK, Vector3(0, 0.2 * side, 0.14 * side))
+		var tongue := K.surface(root, p + Vector3(side * 0.39, 0.73, 0.62), Vector2(0.86, 1.13),
+				preload("res://assets/shaders/fire_flicker.gdshader"))
+		tongue.rotation.x = PI / 2
+	Atmosphere.fireplace(root, fire.position + Vector3.BACK * 0.21)
 	for x: int in [-1, 1]:
 		_candle(p + Vector3(x, 2.04, 0))
 
@@ -290,6 +298,7 @@ func _desk(library: bool) -> void:
 	for i: int in range(5):
 		k.box(Vector3(-0.51 + i * 0.15, 1.042 + 0.006 * i, -1.51), Vector3(0.45, 0.005, 0.57), IVORY, Vector3(0, i * 0.33, 0))
 	if library:
+		Atmosphere.halo(root, Vector3(-1.18, 1.72, -1.51), Vector2(1.95, 1.36), Color("#5fffa66b"))
 		k.disc(Vector3(2.91, 0.49, -1.74), 0.16, 0.97, K.GOLD)
 		k.disc(Vector3(2.91, 1.42, -1.74), 1.19, 1.19, BLUE, K.Shape.BALL)
 		k.disc(Vector3(2.91, 1.42, -1.74), 1.21, 0.042, K.GOLD)
