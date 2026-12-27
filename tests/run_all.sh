@@ -1,0 +1,25 @@
+#!/bin/sh
+# GODOT_BIN pode apontar para um executável fora do PATH.
+set -eu
+cd "$(dirname "$0")/.."
+engine=${GODOT_BIN:-godot}
+log=$(mktemp)
+trap 'unlink "$log"' EXIT
+
+run_godot() {
+    if ! "$engine" --headless "$@" >"$log" 2>&1; then
+        cat "$log"
+        exit 1
+    fi
+    if grep -E 'ERROR:|SCRIPT ERROR:' "$log"; then
+        cat "$log"
+        exit 1
+    fi
+}
+
+run_godot --editor --import
+run_godot --quit-after 2 tests/foundation.tscn
+grep -F 'Fase 1 aprovada.' "$log"
+run_godot --quit-after 2 tests/rules_self_test.tscn -- --extended
+cat "$log"
+grep -Fq 'Fase 2 aprovada.' "$log"

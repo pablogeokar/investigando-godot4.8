@@ -34,9 +34,9 @@ Defina `Resource`s / classes tipadas:
   - `prevent_repeat_suggestion: bool = true`
   - `rosa_starts: bool = false`
   - `seed_value: int = 0` (`0` = semente aleatória real; `> 0` = reproduzível para testes!)
-  - `players: Array[PlayerSetup]` (de 3 a 8: `name`, `suspect_id`, `is_ai`, `ai_difficulty`)
+  - `players: Array[PlayerSetup]` (de 3 a 8 no completo ou 3 a 6 no clássico: `name`, `suspect_id`, `is_ai`, `ai_difficulty`)
 
-- **`PlayerState`** (`class_name PlayerState extends RefCounted`):
+- **`PlayerState`** (`class_name PlayerState extends Resource`):
   - `index: int` (ordem na mesa)
   - `name: String`
   - `suspect_id: StringName`
@@ -48,7 +48,7 @@ Defina `Resource`s / classes tipadas:
   - `last_suggestion_key: String = ""` (opcional se `prevent_repeat_suggestion == true`)
   - `notepad: DeductionNotepad`
 
-- **`SuggestionRecord`** (`class_name SuggestionRecord extends RefCounted`):
+- **`SuggestionRecord`** (`class_name SuggestionRecord extends Resource`):
   - `turn_number: int`
   - `suggester_index: int`
   - `suspect_id: StringName`
@@ -98,6 +98,7 @@ enum TurnPhase {
     SUGGESTION_PHASE,
     REFUTATION_WAITING,
     ACCUSATION_PHASE,
+    END_TURN,
     GAME_OVER
 }
 ```
@@ -115,9 +116,19 @@ enum TurnPhase {
 - `suggestion_announced(record: SuggestionRecord)`
 - `refutation_requested(refuter_index: int, matching_cards: Array[StringName], suggester_index: int)`
 - `refutation_step_passed(player_index: int)`
-- `refutation_completed(record: SuggestionRecord, revealed_card_to_suggester: StringName)` *(a UI garante que `revealed_card_to_suggester` só apareça para `suggester_index`!)*
+- `refutation_completed(record: SuggestionRecord, revealed_card_to_suggester: StringName)`
 - `player_eliminated(player_index: int, wrong_accusation: Dictionary)`
 - `game_over(winner_index: int, solution: Dictionary, reason: String)` *(se `winner_index == -1`, todos foram eliminados!)*
+
+- `no_moves_available(player_index: int)`
+
+#### Sigilo e integração
+
+Os sinais são públicos. Em `match_started`, cada jogador é uma cópia sem mão ou bloco. Os parâmetros `matching_cards` e `revealed_card_to_suggester` dos sinais ficam vazios por compatibilidade. Após identificar o jogador local na cortina de privacidade, consulte `matching_cards(index)` para o contestador e `suggestion_for(history_index, viewer)` para o histórico. O valor padrão de `viewer` é -1 (público). A identificação local depende da interface. Nunca entregue o estado privado à IA ou a outros clientes.
+
+O controlador recebe `start_match(config)` e comandos síncronos. Use `roll_dice()`, `move_to(Vector2i ou StringName)`, `use_secret_passage()`, `stay_if_summoned()`, `suggest(suspect, weapon)`, `skip_suggestion()`, `refute(index, card)`, `accuse(suspect, weapon, room)` e `end_turn()`. A sala do palpite vem da posição atual. Chame `step_ai()` para uma única decisão, inclusive quando uma IA contesta o palpite de um humano. Aguarde o retorno do comando antes de iniciar o próximo. O caminho não inclui a origem e termina na célula interna da porta ao entrar.
+
+`MatchState`, `PlayerState`, `SuggestionRecord` e `DeductionNotepad` são recursos serializáveis. Entre comandos, use `snapshot()` e `restore(saved)` para guardar e retomar uma partida privada, incluindo a sequência aleatória. Use apenas arquivos locais confiáveis.
 
 #### Regras de Borda (Não Esqueça Nenhuma!)
 1. **Mover suspeito convocado:** quando A palpita `(B, arma, sala)`, o peão de `B` é movido para `sala` (mesmo que `B` não seja controlado por nenhum jogador humano/IA). Se `B` for um jogador ativo **não eliminado** e **não** estava nessa sala, `B.was_summoned_to_room = sala`.
@@ -145,7 +156,8 @@ A IA deve **jogar de forma inteligente e justa** — ela **nunca** lê o `Confid
 1. Remova de cada cláusula positiva qualquer carta já sabidamente pertencente a outro jogador ou em `eliminated_from_player[owner]`.
 2. Se uma cláusula positiva ficar com **apenas 1 carta `c`**: conclua imediatamente `known_cards[c] = owner`!
 3. Se em alguma categoria (`SUSPECT`, `WEAPON`, ou `ROOM`) **todas as cartas exceto 1** estiverem em `known_cards`: essa última carta está **100% no Envelope Confidencial**!
-4. Além disso, se **ninguém contestou** um palpite `{S, W, R}`, para cada carta que **não** está na mão da própria IA, ela está **100% no Envelope Confidencial**!
+4. Quando ninguém contesta, apenas o autor conhece todas as cartas da própria mão e pode concluir diretamente que as demais cartas do palpite estão no envelope. Para terceiros, o autor ainda pode ter uma ou mais delas. Só conclua que uma carta está no envelope quando todos os possíveis donos tiverem sido excluídos ou por eliminação na categoria.
+5. Descarte cláusulas já satisfeitas antes de reduzir as opções restantes. Nunca atribua a um jogador uma carta já deduzida no envelope.
 
 #### Comportamento por Dificuldade
 - **Novato (`0`):** usa apenas cartas próprias + cartas diretamente reveladas; faz palpites parcialmente aleatórios; acusa apenas quando conhece 3/3 (com pequena chance de erro para parecer humano).
@@ -157,14 +169,19 @@ A IA deve **jogar de forma inteligente e justa** — ela **nunca** lê o `Confid
 ### 5. Checklist de Testes Automatizados (Validação Obrigatória)
 
 Escreva uma cena/script de teste headless (`res://scripts/tests/rules_self_test.gd`) cobrindo:
-- [ ] Invariante do baralho: `3 + sum(hands) == 27` (8 suspeitos) e `25` (6 suspeitos); envelope contém exatamente 1 de cada categoria.
-- [ ] Distribuição justa para `3, 4, 5, 6, 7 e 8` jogadores (diferença máxima de 1 carta entre mãos).
-- [ ] Todas as `341` casas de corredor são mutuamente alcançáveis no `BoardGraph`.
-- [ ] Todas as `16` portas conectam célula interna do cômodo ↔ célula de corredor válida.
-- [ ] BFS bloqueia passagem através de célula ocupada por outro peão.
-- [ ] BFS **para imediatamente** ao entrar em um cômodo (não atravessa cômodo como atalho).
-- [ ] Impede reentrada imediata no cômodo recém-deixado no mesmo turno.
-- [ ] Passagem secreta conecta corretamente `Jardim de Inverno ⇄ Escritório` e `Área da Piscina ⇄ Adega` e falha em outros cômodos.
-- [ ] Ciclo de contestação segue sentido horário e para no **primeiro** jogador que possui ≥1 carta.
-- [ ] Jogador eliminado **não** recebe turno de movimento, mas **continua** contestando palpites.
-- [ ] Simulação de 50 partidas IA vs IA (com sementes determinísticas) termina **sem travamentos / deadlocks / loops infinitos**.
+- [x] Invariante do baralho: `3 + sum(hands) == 27` (8 suspeitos) e `25` (6 suspeitos); envelope contém exatamente 1 de cada categoria.
+- [x] Distribuição justa para `3, 4, 5, 6, 7 e 8` jogadores (diferença máxima de 1 carta entre mãos).
+- [x] Todas as `341` casas de corredor são mutuamente alcançáveis no `BoardGraph`.
+- [x] Todas as `16` portas conectam célula interna do cômodo ↔ célula de corredor válida.
+- [x] BFS bloqueia passagem através de célula ocupada por outro peão.
+- [x] BFS **para imediatamente** ao entrar em um cômodo (não atravessa cômodo como atalho).
+- [x] Impede reentrada imediata no cômodo recém-deixado no mesmo turno.
+- [x] Passagem secreta conecta corretamente `Jardim de Inverno ⇄ Escritório` e `Área da Piscina ⇄ Adega` e falha em outros cômodos.
+- [x] Ciclo de contestação segue sentido horário e para no **primeiro** jogador que possui ≥1 carta.
+- [x] Jogador eliminado **não** recebe turno de movimento, mas **continua** contestando palpites.
+- [x] Simulação de 50 partidas IA vs IA (com sementes determinísticas) termina **sem travamentos / deadlocks / loops infinitos**.
+
+
+### 6. Execução dos testes
+
+Execute `./tests/run_all.sh` na raiz com Godot 4.8 no PATH ou configure `GODOT_BIN` com o caminho do executável. O script importa os recursos, executa a Fase 1 e roda a Fase 2 com 200 partidas determinísticas (50 mistas e 50 por nível). A cena `res://tests/rules_self_test.tscn` executada pelo editor usa as 50 mistas. O limite de 3.000 comandos por partida existe apenas no teste. Atingi-lo sem chegar a `GAME_OVER` é uma falha.
