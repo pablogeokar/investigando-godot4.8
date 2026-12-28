@@ -3,69 +3,99 @@ extends PanelContainer
 
 const U = preload("res://scripts/ui/case_ui.gd")
 const SIGNS := ["·", "✗", "✓", "?"]
-const COLORS := [Color("#856e54"), U.RED, Color("#126546"), U.BLUE]
+const COLORS := [Color("#8a7154"), Color("#8e2026"), Color("#166346"), Color("#234978")]
 var _notes: DeductionNotepad
 var _summary: Label
 var _rows: Dictionary = {}
 var _highlight := false
+var _body_margin_top := 34
 
 
 func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callable) -> void:
 	_notes = player.notepad
-	var style: StyleBoxFlat = U.THEME.get_stylebox("panel", "PanelContainer").duplicate()
-	style.bg_color = Color("#f4e6c8")
-	style.set_content_margin_all(12)
-	style.content_margin_left = 34
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#f3e6ca")
+	style.border_color = Color("#4a301d")
+	style.border_width_left = 8
+	style.border_width_right = 8
+	style.border_width_bottom = 8
+	style.border_width_top = 14
+	style.set_corner_radius_all(10)
+	style.shadow_color = Color(0, 0, 0, 0.56)
+	style.shadow_size = 14
+	style.shadow_offset = Vector2(0, 5)
+	style.content_margin_left = 18
+	style.content_margin_right = 18
+	style.content_margin_top = _body_margin_top
+	style.content_margin_bottom = 10
 	var paper := ShaderMaterial.new()
 	paper.shader = preload("res://assets/shaders/notepad_paper.gdshader")
 	material = paper
 	add_theme_stylebox_override("panel", style)
-	var body := U.box(self, false, 4)
-	var heading := U.box(body, true)
-	U.label(heading, "Bloco de " + player.name, 23, U.INK, true).size_flags_horizontal = SIZE_EXPAND_FILL
-	U.button(heading, "Fechar", close)
-	_summary = U.label(body, "", 16, U.INK)
+
+	var body := U.box(self, false, 3)
+	# Vintage serif heading with magnifying glass icon and antique close button.
+	var heading := U.box(body, true, 10)
+	heading.alignment = BoxContainer.ALIGNMENT_CENTER
+	var title_wrap := U.box(heading, true, 8)
+	title_wrap.size_flags_horizontal = SIZE_EXPAND_FILL
+	title_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
+	U.label(title_wrap, "Bloco de " + player.name, 21, U.INK, true)
+	U.picture(title_wrap, U.sprite("icon_magnifier"), Vector2(24, 24))
+	var close_btn := U.button(heading, "Fechar", close, U.WALNUT)
+	close_btn.add_theme_font_size_override("font_size", 13)
+	U.divider(body, false, 220.0, 14.0)
+
+	_summary = U.label(body, "", 14, U.SEPIA, false)
 	var toggle := U.toggle(body, "Destacar cartas em aberto", false)
-	toggle.add_theme_color_override("font_color", U.CREAM)
-	toggle.add_theme_color_override("font_hover_color", U.GOLD)
+	toggle.add_theme_font_override("font", U.serif_font(false))
+	toggle.add_theme_font_size_override("font_size", 14)
+	toggle.add_theme_color_override("font_color", U.INK)
+	toggle.add_theme_color_override("font_hover_color", U.RED)
+	toggle.add_theme_color_override("font_pressed_color", U.RED)
+	toggle.add_theme_color_override("font_hover_pressed_color", U.RED)
 	toggle.toggled.connect(func(value: bool) -> void:
 		_highlight = value
 		_refresh())
-	# A ordem visual começa pelo dono. As marcas continuam indexadas pelo assento.
+
+	# Visual order starts with the owner ("Eu"), while marks remain indexed by seat.
 	var columns: Array[PlayerState] = [player]
 	for seat: PlayerState in players:
 		if seat.index != _notes.viewer:
 			columns.append(seat)
 	var grid := GridContainer.new()
 	grid.columns = columns.size() + 1
-	grid.add_theme_constant_override("h_separation", 3)
+	grid.add_theme_constant_override("h_separation", 4)
 	grid.add_theme_constant_override("v_separation", 0)
 	body.add_child(grid)
-	U.label(grid, "Carta", 16, U.INK, true).custom_minimum_size.x = 190
-	var own := U.label(grid, "Eu", 16, U.INK, true)
-	own.custom_minimum_size.x = 48
+	U.label(grid, "Carta", 15, U.INK, true).custom_minimum_size.x = 186
+	var own := U.label(grid, "Eu", 15, U.INK, true)
+	own.custom_minimum_size.x = 46
 	own.mouse_filter = MOUSE_FILTER_STOP
 	own.tooltip_text = AssetRegistry.cards[player.suspect_id].display_name
 	var headers: Array[Control] = [own]
 	for seat: PlayerState in columns:
 		if seat.index != _notes.viewer:
 			headers.append(_character_header(grid, seat, columns.size() > 5))
+
 	var empty := StyleBoxEmpty.new()
 	var titles: Array[Label] = []
 	grid.draw.connect(func() -> void:
 		for header: Control in headers:
 			var x := header.position.x - 2
-			grid.draw_line(Vector2(x, 3), Vector2(x, grid.size.y), Color("#80522b32"))
+			grid.draw_line(Vector2(x, 2), Vector2(x, grid.size.y), Color("#7a5a3838"), 1.0)
 		for title: Label in titles:
 			var y := title.position.y + title.size.y - 1
-			grid.draw_line(Vector2(0, y), Vector2(grid.size.x, y), Color("#436b8b55")))
+			grid.draw_line(Vector2(0, y), Vector2(grid.size.x, y), Color("#8f72504a"), 1.0))
 	grid.sort_children.connect(grid.queue_redraw)
+
 	for category: int in range(3):
-		U.label(grid, ["SUSPEITOS", "ARMAS", "LOCAIS"][category], 15, U.RED, true)
+		var cat_lbl := U.label(grid, ["SUSPEITOS", "ARMAS", "LOCAIS"][category], 13, Color("#6b1e1a"), true)
+		cat_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for j: int in range(columns.size()):
-			U.label(grid, "—", 14, U.RED)
+			U.label(grid, "—", 12, Color("#9e7a54"))
 		for id: StringName in _notes.groups[category]:
-			var title := U.label(grid, AssetRegistry.cards[id].display_name, 15, U.INK)
+			var title := U.label(grid, AssetRegistry.cards[id].display_name, 13, U.INK, false)
 			titles.append(title)
 			title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			var buttons: Array[Button] = []
@@ -75,16 +105,17 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 				cell.flat = true
 				cell.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 				cell.focus_mode = FOCUS_NONE
-				cell.custom_minimum_size.x = 35
+				cell.custom_minimum_size.x = 34
 				cell.tooltip_text = "%s • %s" % [_identity(seat), title.text]
-				cell.add_theme_font_size_override("font_size", 15)
+				cell.add_theme_font_size_override("font_size", 13)
 				for key: String in ["normal", "pressed", "hover"]:
 					cell.add_theme_stylebox_override(key, empty)
 				cell.pressed.connect(_mark.bind(id, seat.index))
 				grid.add_child(cell)
 				buttons[seat.index] = cell
 			_rows[id] = [title, category, buttons]
-	U.label(body, "✗ Não tem     ✓ Tem     ? Talvez     · Sem marca", 15, U.INK)
+	var legend := U.label(body, "✗ Não tem     ✓ Tem     ? Talvez     · Sem marca", 13, U.SEPIA)
+	legend.add_theme_font_override("font", U.serif_font(false))
 	_refresh()
 
 
@@ -97,15 +128,15 @@ func _identity(seat: PlayerState) -> String:
 
 func _character_header(grid: GridContainer, seat: PlayerState, compact: bool) -> VBoxContainer:
 	var header := U.box(grid, false, 0) as VBoxContainer
-	header.custom_minimum_size.x = 144 if compact else 160
+	header.custom_minimum_size.x = 136 if compact else 152
 	header.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.mouse_filter = MOUSE_FILTER_STOP
 	header.tooltip_text = _identity(seat)
 	var character := AssetRegistry.cards[seat.suspect_id].display_name
-	var title := U.label(header, character, 14 if compact else 15, U.INK, true)
+	var title := U.label(header, character, 13 if compact else 14, U.INK, true)
 	title.mouse_filter = MOUSE_FILTER_IGNORE
 	if not seat.is_ai:
-		var human := U.label(header, seat.name, 13, Color("#724129"))
+		var human := U.label(header, seat.name, 12, Color("#734227"))
 		human.mouse_filter = MOUSE_FILTER_IGNORE
 		human.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		human.max_lines_visible = 2
@@ -134,18 +165,49 @@ func _refresh() -> void:
 			if marks[i] == DeductionNotepad.Mark.NO and _notes.automatic and i != _notes.viewer and _notes.eliminated_from_player[i].has(id):
 				cell.text = "–"
 			cell.add_theme_color_override("font_color", U.INK if i == _notes.viewer else COLORS[marks[i]])
-			cell.add_theme_color_override("font_hover_color", Color("#b76018"))
+			cell.add_theme_color_override("font_hover_color", Color("#b8621a"))
 	_summary.text = "Em aberto    %d suspeitos   •   %d armas   •   %d locais" % left
 
 
 func _draw() -> void:
-	# Margem pautada, perfurações e espiral de latão.
-	draw_line(Vector2(26, 2), Vector2(26, size.y - 2), Color("#ac414572"), 1.2)
-	for y: int in range(22, int(size.y) - 10, 30):
-		var hole := Vector2(12, y)
-		draw_circle(hole + Vector2.DOWN, 4.8, Color("#fff3d1"), true, -1, true)
-		draw_circle(hole, 4.4, Color("#382316"), true, -1, true)
-		var edge := Vector2(-4, y + 3)
-		draw_line(edge + Vector2.DOWN, hole + Vector2.DOWN, Color("#452d1d"), 4, true)
-		draw_line(edge, hole, Color("#bd8745"), 3, true)
-		draw_line(edge - Vector2.DOWN, hole - Vector2.DOWN, Color("#ffe4a2"), 1, true)
+	var w := size.x
+	var h := size.y
+	# Brass corner protector plates and rivets on the dark leather backing board.
+	for c: Array in [
+		[Vector2(4, h - 4), Vector2(4, h - 22), Vector2(22, h - 4), Vector2(9, h - 9)],
+		[Vector2(w - 4, h - 4), Vector2(w - 4, h - 22), Vector2(w - 22, h - 4), Vector2(w - 9, h - 9)],
+	]:
+		draw_colored_polygon(PackedVector2Array([c[0], c[1], c[2]]), Color("#9c783b"))
+		draw_circle(c[3], 2.2, Color("#f0d386"), true, -1, true)
+		draw_circle(c[3] + Vector2(0, 0.8), 2.2, Color("#4a3316"), false, 0.8, true)
+
+	# Delicate parchment corner flourishes framing the header.
+	var tl := U.sprite("corner_tl")
+	var tr := U.sprite("corner_tr")
+	var f_tint := Color(0.66, 0.49, 0.27, 0.42)
+	draw_texture_rect(tl, Rect2(Vector2(14, 34), Vector2(26, 26)), false, f_tint)
+	draw_texture_rect(tr, Rect2(Vector2(w - 40, 34), Vector2(26, 26)), false, f_tint)
+
+	# Subtle dashed tear perforation line under the spiral rings.
+	var perf_y := 32.0
+	var x := 14.0
+	while x < w - 18.0:
+		draw_line(Vector2(x, perf_y), Vector2(minf(x + 5.0, w - 18.0), perf_y), Color("#8c704c68"), 1.2)
+		x += 10.0
+
+	# Top double-ring antique brass spiral binding.
+	var step := 32.0
+	var sx := 28.0
+	while sx < w - 24.0:
+		var hole := Vector2(sx, 21.0)
+		draw_circle(hole + Vector2(0, 1.0), 4.6, Color("#fff2d3"), true, -1, true)
+		draw_circle(hole, 4.1, Color("#2f1c11"), true, -1, true)
+		# Double brass wire loops wrapping over the top edge.
+		for dx: float in [-2.8, 2.8]:
+			var bx := sx + dx
+			var p0 := Vector2(bx, 22.0)
+			var p1 := Vector2(bx + 1.5, -10.0)
+			draw_line(p0 + Vector2(1.2, 1.0), p1 + Vector2(1.2, 1.0), Color("#3b2414"), 3.2, true)
+			draw_line(p0, p1, Color("#b68740"), 2.6, true)
+			draw_line(p0 + Vector2(-0.6, 0), p1 + Vector2(-0.6, 0), Color("#f6db96"), 1.0, true)
+		sx += step

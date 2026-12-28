@@ -20,12 +20,17 @@ float mottling(vec2 p) {
 }
 
 void fragment() {
-	// Keep the fibres anchored to the page as the drawer moves.
-	float flecks = grain(floor(paper * 1.45)) - 0.5;
-	float fibre = mottling(paper * vec2(0.24, 1.4)) - 0.5;
-	float wash = mottling(paper * 0.04) - 0.5;
-	float binding = 1.0 - smoothstep(0.0, 27.0, paper.x);
-	COLOR.rgb *= 1.0 + 0.048 * flecks + 0.037 * fibre;
-	COLOR.rgb *= vec3(1.0) + vec3(0.04, 0.065, 0.105) * wash
-			- vec3(0.22, 0.27, 0.32) * binding;
+	// Keep fibres and aged parchment mottling anchored to the sheet.
+	float flecks = grain(floor(paper * 1.35)) - 0.5;
+	float fibre = mottling(paper * vec2(0.22, 1.35)) - 0.5;
+	float wash = mottling(paper * 0.032) - 0.5;
+	// Subtle shadow under the top brass spiral binding.
+	float top_binding = 1.0 - smoothstep(0.0, 44.0, paper.y);
+	// Soft antique edge darkening.
+	vec2 edge_d = abs(UV - vec2(0.5)) * 2.0;
+	float border = smoothstep(0.76, 1.0, max(edge_d.x, edge_d.y));
+	COLOR.rgb *= 1.0 + 0.042 * flecks + 0.032 * fibre;
+	COLOR.rgb *= vec3(1.0) + vec3(0.035, 0.058, 0.095) * wash
+			- vec3(0.16, 0.21, 0.27) * top_binding * 0.72
+			- vec3(0.09, 0.13, 0.18) * border * 0.55;
 }

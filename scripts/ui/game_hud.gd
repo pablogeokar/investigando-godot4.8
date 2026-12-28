@@ -33,6 +33,8 @@ var _distance: Label
 var _finished := false
 var _notes_visible := false
 var _human_count := 0
+var _watch_hand: Node2D = null
+var _watch_timer := 0.0
 
 
 func _ready() -> void:
@@ -70,6 +72,7 @@ func _hide_private() -> void:
 	viewer = -1
 	_hand = false
 	_notes_visible = false
+	_watch_hand = null
 	U.clear(hud)
 	U.clear(drawer)
 	U.clear(overlay)
@@ -102,11 +105,15 @@ func _roll(count: int) -> void:
 
 func _settled(values: Array[int]) -> void:
 	var total := GameRules.total(values)
-	var badge := U.panel(hud, 13)
-	U.anchor(badge, PRESET_CENTER, Vector2(0, 190))
-	U.label(badge, "%s   •   %d %s" % [" + ".join(values), total, "passo" if total == 1 else "passos"], 23, U.GOLD, true)
+	var badge := U.ornate_panel(hud, 14, Color("#241710f7"), 20.0)
+	U.anchor(badge, PRESET_CENTER, Vector2(0, 192))
+	var row := U.box(badge, true, 12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	U.picture(row, U.sprite("dice_pair"), Vector2(46, 36))
+	U.label(row, "%s   •   %d %s" % [" + ".join(values), total, "passo" if total == 1 else "passos"], 24, U.BRASS_LIGHT, true)
 	await get_tree().create_timer(0.71).timeout
 	tray.hide()
+	_watch_hand = null
 	U.clear(hud)
 	game.finish_roll(values)
 	if game.state.phase == Phase.SELECTING_MOVE and world.transitions.active:
@@ -116,6 +123,9 @@ func _settled(values: Array[int]) -> void:
 
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_watch_hand):
+		_watch_timer += delta
+		_watch_hand.rotation = floorf(_watch_timer) * (TAU / 60.0)
 	world.rig.input_enabled = not (locked or waiting or world.busy or _finished or world.transitions.active)
 	if locked or waiting or world.busy or _finished:
 		return
@@ -142,6 +152,7 @@ func _execute(action: Callable) -> void:
 	U.clear(overlay)
 	U.clear(drawer)
 	U.clear(hud)
+	_watch_hand = null
 	_notes_visible = false
 	locked = false
 	_close = Callable()
@@ -158,8 +169,11 @@ func _dispatch() -> void:
 		var out := state.players[_eliminated]
 		_eliminated = -1
 		_dialog()
-		var body := U.modal(overlay, "Acusação incorreta", 580)
-		U.label(U.panel(body, 12, U.RED), "ELIMINADO   •   " + out.name, 24, U.CREAM, true)
+		var body := U.modal(overlay, "Acusação incorreta", 590)
+		var stamp_row := U.box(body, true, 12)
+		stamp_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		U.picture(stamp_row, U.sprite("icon_wax_seal"), Vector2(46, 46))
+		U.label(U.panel(stamp_row, 12, U.RED), "ELIMINADO   •   " + out.name, 22, U.CREAM, true)
 		U.label(body, "Você continua contestando os palpites dos demais.")
 		U.button(body, "Continuar", _resume, U.GOLD)
 		AudioManager.play("stamp")
@@ -240,77 +254,178 @@ func _reveal() -> void:
 	_shown = null
 
 
+func _build_turn_banner(state: MatchState, player: PlayerState) -> void:
+	# Concept-matched top-left banner: circular brass portrait + parchment scroll + pocket watch.
+	var banner := Control.new()
+	banner.mouse_filter = MOUSE_FILTER_IGNORE
+	hud.add_child(banner)
+	U.anchor(banner, PRESET_TOP_LEFT, Vector2(18, 16))
+
+	var scroll := PanelContainer.new()
+	var s := U.style_box(U.PARCHMENT, U.BRASS, 2, 6, Color(0, 0, 0, 0.50), 8, 22, 8)
+	s.content_margin_left = 48
+	s.content_margin_right = 44
+	s.border_width_top = 3
+	s.border_width_bottom = 3
+	scroll.add_theme_stylebox_override("panel", s)
+	scroll.draw.connect(func() -> void:
+		var r := Rect2(Vector2(3, 4), scroll.size - Vector2(6, 8))
+		scroll.draw_rect(r, Color(U.BRASS_DARK.r, U.BRASS_DARK.g, U.BRASS_DARK.b, 0.55), false, 1.0)
+		var r2 := Rect2(Vector2(6, 7), scroll.size - Vector2(12, 14))
+		scroll.draw_rect(r2, Color(U.BRASS_DARK.r, U.BRASS_DARK.g, U.BRASS_DARK.b, 0.28), false, 1.0))
+	banner.add_child(scroll)
+	scroll.position = Vector2(46, 13)
+	var info := U.box(scroll, false, 1)
+	var title := U.label(info, "TURNO: %s" % player.name.to_upper(), 20, U.INK, true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var subtitle := U.label(info, "Turno %d  ·  %s  ·  %s" % [state.turn_number, "IA" if player.is_ai else "Humano", PHASES[state.phase]], 13, U.SEPIA)
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+
+	var min_w := maxf(scroll.get_combined_minimum_size().x, 260.0)
+	var min_h := maxf(scroll.get_combined_minimum_size().y, 60.0)
+	scroll.size = Vector2(min_w, min_h)
+
+	# Small top/bottom brass scroll accents along the parchment ribbon.
+	var top_orn := U.picture(banner, U.sprite("divider_top"), Vector2(118, 20))
+	top_orn.size = Vector2(118, 20)
+	top_orn.position = Vector2(46 + (min_w - 118) * 0.5, -2)
+	var bot_orn := U.picture(banner, U.sprite("divider_bottom"), Vector2(118, 20))
+	bot_orn.size = Vector2(118, 20)
+	bot_orn.position = Vector2(46 + (min_w - 118) * 0.5, 13 + min_h - 6)
+
+	# Circular antique brass suspect portrait overlapping the left end.
+	var portrait := U.round_portrait(banner, player.suspect_id, 84.0, AssetRegistry.cards[player.suspect_id].accent_color)
+	portrait.position = Vector2(0, 1)
+
+	# Brass pocket watch overlapping the right end with a subtly ticking second hand.
+	var watch_size := Vector2(74, 94)
+	var watch := U.picture(banner, U.sprite("pocket_watch"), watch_size)
+	watch.size = watch_size
+	watch.position = Vector2(46 + min_w - 30, -13)
+	var hand := Node2D.new()
+	hand.position = watch.position + Vector2(35, 56)
+	hand.draw.connect(func() -> void:
+		hand.draw_line(Vector2(0, 4), Vector2(0, -19), Color("#3b1e10"), 1.6, true)
+		hand.draw_circle(Vector2.ZERO, 2.2, Color("#6e4c1e"), true, -1, true))
+	banner.add_child(hand)
+	_watch_hand = hand
+	banner.custom_minimum_size = Vector2(46 + min_w + 48, 92)
+	banner.size = banner.custom_minimum_size
+
+
+func _build_map_coins(actions: Dictionary) -> void:
+	# Circular brushed-brass camera & zoom medallions matching ui.png / ui_conceitual.jpeg.
+	var cluster := U.box(hud, false, 8)
+	U.anchor(cluster, PRESET_BOTTOM_RIGHT, Vector2(-18, -18))
+	var zoom_row := U.box(cluster, true, 8)
+	zoom_row.alignment = BoxContainer.ALIGNMENT_END
+	U.coin_button(zoom_row, "coin_zoom_in", "Aproximar câmera", func() -> void: world.rig.zoom_step(0.84), 52.0)
+	U.coin_button(zoom_row, "coin_zoom_out", "Afastar câmera", func() -> void: world.rig.zoom_step(1.18), 52.0)
+	var extra_row := U.box(cluster, true, 8)
+	extra_row.alignment = BoxContainer.ALIGNMENT_END
+	if actions.get("can_secret_passage", false) and not _is_ai():
+		var target_name := AssetRegistry.cards[actions.secret_target].display_name
+		U.coin_button(extra_row, "coin_passage", "Passagem secreta → " + target_name,
+				_execute.bind(game.use_secret_passage), 56.0)
+	if not world.transitions.active:
+		U.coin_button(extra_row, "coin_camera", "Alternar vista da câmera", _camera, 52.0)
+
+
 func _draw_hud() -> void:
+	_watch_hand = null
 	U.clear(hud)
 	var state := game.state
 	var player := state.active()
-	var plate := U.panel(hud, 12, Color("#141d2df5"))
-	U.anchor(plate, PRESET_TOP_LEFT, Vector2(20, 19))
-	var row := U.box(plate, true)
-	var badge := U.panel(row, 3, AssetRegistry.cards[player.suspect_id].accent_color)
-	U.portrait(badge, player.suspect_id, 65)
-	var info := U.box(row, false, 3)
-	U.label(info, player.name, 20, U.GOLD, true)
-	U.label(info, "Turno %d  ·  %s  ·  %s" % [state.turn_number, "IA" if player.is_ai else "Humano", PHASES[state.phase]], 15)
-	var nav := U.box(hud, true, 7)
-	U.anchor(nav, PRESET_TOP_RIGHT, Vector2(-20, 19))
+	var actions := game.available_actions()
+	_build_turn_banner(state, player)
+
+	# Top-right dark walnut & brass system buttons with matching icons.
+	var nav := U.box(hud, true, 8)
+	U.anchor(nav, PRESET_TOP_RIGHT, Vector2(-18, 22))
 	if world.transitions.active:
-		U.label(nav, AssetRegistry.cards[state.room()].display_name, 21, U.GOLD, true)
+		var room_badge := U.brass_plaque(nav, AssetRegistry.cards[state.room()].display_name, 18, 20, 7)
+		room_badge.size_flags_vertical = SIZE_SHRINK_CENTER
 	else:
-		U.button(nav, "Vista", _camera)
-	U.button(nav, "Histórico", _history)
+		U.button(nav, "Vista", _camera, U.WALNUT, CaseIcons.texture(CaseIcons.Kind.EYE, 32, U.BRASS_LIGHT), 22)
+	U.button(nav, "Histórico", _history, U.WALNUT, U.sprite("icon_dossier"), 22)
 	if viewer == state.current_index and not player.is_ai:
-		U.button(nav, "Bloco", _notes)
-	U.button(nav, "Pausa", _pause)
-	var lower := U.box(hud, false, 9)
+		U.button(nav, "Bloco", _notes, U.WALNUT, U.sprite("icon_notepad"), 22)
+	U.button(nav, "Pausa", _pause, U.WALNUT, CaseIcons.texture(CaseIcons.Kind.PAUSE, 28, U.BRASS_LIGHT), 18)
+
+	# Bottom-right circular brass map controls.
+	_build_map_coins(actions)
+
+	# Bottom-center notifications, hand tray, and primary action bar.
+	var lower := U.box(hud, false, 8)
 	lower.alignment = BoxContainer.ALIGNMENT_CENTER
 	U.anchor(lower, PRESET_CENTER_BOTTOM, Vector2(0, -16))
 	if not _suggestion.is_empty():
-		U.label(U.panel(lower, 9, U.BLUE), _suggestion, 19, U.CREAM)
+		var sug_panel := U.panel(lower, 9, Color("#1a2433f2"))
+		sug_panel.size_flags_horizontal = SIZE_SHRINK_CENTER
+		U.label(sug_panel, _suggestion, 17, U.CREAM)
 	if not _notice.is_empty():
-		var banner := U.panel(lower, 8, U.BLUE)
-		U.label(banner, _notice, 18, U.GOLD)
+		var banner := U.panel(lower, 8, Color("#1f2836f2"))
+		banner.size_flags_horizontal = SIZE_SHRINK_CENTER
+		U.label(banner, _notice, 17, U.BRASS_LIGHT)
 	if state.phase == Phase.SELECTING_MOVE:
-		var message := U.panel(lower, 9, U.BLUE)
-		_distance = U.label(message, _move_hint(0), 18, U.GOLD)
+		var message := U.panel(lower, 9, Color("#162130f4"))
+		message.size_flags_horizontal = SIZE_SHRINK_CENTER
+		_distance = U.label(message, _move_hint(0), 17, U.BRASS_LIGHT)
 		if not _is_ai():
 			var entries: Dictionary = highlights.routes.room_entries
 			if not entries.is_empty():
 				var destinations := U.box(lower, true, 6)
 				destinations.alignment = BoxContainer.ALIGNMENT_CENTER
 				for id: StringName in entries:
-					var button := U.button(destinations, "Entrar  ·  " + AssetRegistry.cards[id].display_name, _execute.bind(game.move_to.bind(id)), U.JADE)
-					button.mouse_entered.connect(_room_path.bind(id))
+					var btn := U.button(destinations, "Entrar  ·  " + AssetRegistry.cards[id].display_name,
+							_execute.bind(game.move_to.bind(id)), U.JADE)
+					btn.mouse_entered.connect(_room_path.bind(id))
 	if state.phase == Phase.REFUTATION_WAITING:
 		var who := state.players[state.pending.refuter_index]
-		U.label(U.panel(lower, 8), who.name + " está contestando…", 18, U.GOLD)
+		var wait_panel := U.panel(lower, 8, Color("#1a2433f4"))
+		wait_panel.size_flags_horizontal = SIZE_SHRINK_CENTER
+		U.label(wait_panel, who.name + " está contestando…", 17, U.BRASS_LIGHT)
 	if _is_ai():
 		if state.phase == Phase.SUGGESTION_PHASE:
-			U.label(U.panel(lower, 9), "Investigando " + AssetRegistry.cards[state.room()].display_name, 18)
+			var ai_panel := U.panel(lower, 9, Color("#1a2433f4"))
+			ai_panel.size_flags_horizontal = SIZE_SHRINK_CENTER
+			U.label(ai_panel, "Investigando " + AssetRegistry.cards[state.room()].display_name, 17)
 		return
 	if _hand:
+		# Walnut-and-brass player card rack inspired by "HUD DE CARTAS DO JOGADOR".
+		var tray_wrap := U.box(lower, false, 0)
+		tray_wrap.size_flags_horizontal = SIZE_SHRINK_CENTER
+		var rack := U.ornate_panel(tray_wrap, 12, Color("#2a1910e8"), 20.0, U.BRASS)
 		var fan := CardHandFan.new()
-		lower.add_child(fan)
+		rack.add_child(fan)
 		fan.size_flags_horizontal = SIZE_SHRINK_CENTER
 		fan.selected.connect(_zoom)
 		fan.deal(player.hand)
-	var bar := U.box(U.panel(lower, 10), true, 8)
+		var nameplate := U.brass_plaque(tray_wrap, "MINHAS CARTAS", 13, 18, 3)
+		nameplate.size_flags_horizontal = SIZE_SHRINK_CENTER
+	var bar_frame := U.ornate_panel(lower, 10, Color("#25170ef5"), 18.0, U.BRASS)
+	bar_frame.size_flags_horizontal = SIZE_SHRINK_CENTER
+	var bar := U.box(bar_frame, true, 10)
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	U.button(bar, "Ocultar cartas" if _hand else "Ver minhas cartas", _toggle_hand)
-	var actions := game.available_actions()
+	U.button(bar, "Ocultar cartas" if _hand else "Ver minhas cartas", _toggle_hand,
+			U.WALNUT, CaseIcons.texture(CaseIcons.Kind.CARDS, 36, U.BRASS_LIGHT), 26)
 	if actions.can_roll:
-		U.button(bar, "Jogar dados" if state.config.dice_count == 2 else "Jogar dado", _execute.bind(game.roll_dice), U.GOLD)
+		U.button(bar, "Jogar dados" if state.config.dice_count == 2 else "Jogar dado",
+				_execute.bind(game.roll_dice), U.GOLD, U.sprite("dice_pair"), 30)
 	if actions.can_secret_passage:
 		var room := AssetRegistry.board.rooms[state.room()]
 		U.button(bar, "Passagem  →  " + AssetRegistry.cards[actions.secret_target].display_name,
-				_execute.bind(game.use_secret_passage), U.TEAL if room.passage_pair == &"B" else U.GOLD)
+				_execute.bind(game.use_secret_passage), U.TEAL if room.passage_pair == &"B" else U.JADE,
+				U.sprite("coin_passage"), 24)
 	if actions.can_stay_suggest:
-		U.button(bar, "Palpitar aqui", _execute.bind(game.stay_if_summoned), U.JADE)
+		U.button(bar, "Palpitar aqui", _execute.bind(game.stay_if_summoned), U.JADE,
+				U.sprite("icon_magnifier"), 22)
 	if state.phase == Phase.SUGGESTION_PHASE:
-		U.button(bar, "Palpitar aqui", _guess.bind(false), U.GOLD)
-		U.button(bar, "Passar", _execute.bind(game.skip_suggestion))
+		U.button(bar, "Palpitar aqui", _guess.bind(false), U.GOLD, U.sprite("icon_magnifier"), 22)
+		U.button(bar, "Passar", _execute.bind(game.skip_suggestion), U.WALNUT)
 	if actions.can_accuse:
-		U.button(bar, "Acusar!", _guess.bind(true), U.RED)
+		U.button(bar, "Acusar!", _guess.bind(true), U.RED,
+				CaseIcons.texture(CaseIcons.Kind.GAVEL, 36, Color("#f2d07e")), 26)
 	if state.phase == Phase.ACCUSATION_PHASE or (actions.doors_blocked and state.phase == Phase.TURN_START):
 		U.button(bar, "Encerrar turno", _execute.bind(game.end_turn), U.JADE)
 
@@ -390,39 +505,44 @@ func _history() -> void:
 		_close_drawer()
 		return
 	_close_drawer()
-	var panel := U.panel(drawer, 18, Color("#162030fa"))
-	U.anchor(panel, PRESET_TOP_RIGHT, Vector2(-20, 83))
-	var body := U.box(panel)
-	U.label(body, "Registro de investigação", 22, U.GOLD, true)
+	var panel := U.ornate_panel(drawer, 18, Color("#22160ff7"), 22.0)
+	U.anchor(panel, PRESET_TOP_RIGHT, Vector2(-18, 86))
+	var body := U.box(panel, false, 10)
+	var head := U.box(body, true, 8)
+	head.alignment = BoxContainer.ALIGNMENT_CENTER
+	U.picture(head, U.sprite("icon_dossier"), Vector2(28, 28))
+	U.label(head, "Registro de investigação", 21, U.BRASS_LIGHT, true)
+	U.divider(body, false, 260.0, 20.0)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(393, 505)
+	scroll.custom_minimum_size = Vector2(393, 490)
 	body.add_child(scroll)
-	var entries := U.box(scroll)
+	var entries := U.box(scroll, false, 8)
 	entries.custom_minimum_size.x = 363
 	if game.state.history.is_empty():
-		U.label(entries, "Nenhum palpite registrado.")
+		U.label(entries, "Nenhum palpite registrado.", 16, U.CREAM)
 	for i: int in range(game.state.history.size() - 1, -1, -1):
 		var record := game.suggestion_for(i)
 		var names: PackedStringArray = []
 		for id: StringName in record.ids():
 			names.append(AssetRegistry.cards[id].display_name)
-		U.label(entries, "%d   ·   %s" % [record.turn_number, game.state.players[record.suggester_index].name], 17, U.GOLD)
-		U.label(entries, "  •  ".join(names), 16).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		U.label(entries, "%d   ·   %s" % [record.turn_number, game.state.players[record.suggester_index].name], 16, U.BRASS_LIGHT, true)
+		var items := U.label(entries, "  •  ".join(names), 15, U.CREAM)
+		items.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		for index: int in record.passed_player_indices:
-			U.label(entries, game.state.players[index].name + " passou", 15)
+			U.label(entries, game.state.players[index].name + " passou", 14, Color("#c9b99c"))
 		var result := "Ninguém contestou" if record.refuter_index < 0 else game.state.players[record.refuter_index].name + " contestou"
-		U.label(entries, result, 16, U.TEAL)
+		U.label(entries, result, 15, U.TEAL)
 		entries.add_child(HSeparator.new())
-	U.button(body, "Fechar", _close_drawer)
+	U.button(body, "Fechar", _close_drawer, U.WALNUT)
 
 
 func _pause() -> void:
 	_dialog(_dismiss)
-	var body := U.modal(overlay, "Investigação pausada", 474)
+	var body := U.modal(overlay, "Investigação pausada", 480)
 	U.button(body, "Retomar", _dismiss, U.GOLD)
-	U.button(body, "Configurações", _preferences)
-	U.button(body, "Salvar e voltar ao menu", _save)
-	U.button(body, "Sair sem salvar", menu_requested.emit)
+	U.button(body, "Configurações", _preferences, U.WALNUT)
+	U.button(body, "Salvar e voltar ao menu", _save, U.WALNUT)
+	U.button(body, "Sair sem salvar", menu_requested.emit, U.RED)
 
 
 func _preferences() -> void:
@@ -446,22 +566,26 @@ func _ending() -> void:
 	AudioManager.ending(game.state.winner_index >= 0)
 	await RevealEnding.present(world)
 	var state := game.state
-	var top := U.panel(hud, 14, U.BLUE)
+	var top := U.ornate_panel(hud, 16, Color("#241710f5"), 22.0)
 	U.anchor(top, PRESET_CENTER_TOP, Vector2(0, 24))
+	var top_row := U.box(top, true, 12)
+	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	U.picture(top_row, U.sprite("icon_wax_seal" if state.winner_index >= 0 else "icon_skull"), Vector2(36, 36))
 	var result := "O crime ficou sem solução…" if state.winner_index < 0 else "Vitória de " + state.players[state.winner_index].name
 	var turns := "1 turno" if state.turn_number == 1 else "%d turnos" % state.turn_number
-	U.label(top, result + "   •   " + turns, 29, U.GOLD, true)
-	var bottom := U.box(U.panel(hud, 15), false)
-	U.anchor(bottom.get_parent(), PRESET_CENTER_BOTTOM, Vector2(0, -27))
+	U.label(top_row, result + "   •   " + turns, 27, U.BRASS_LIGHT, true)
+	var bottom_frame := U.ornate_panel(hud, 18, Color("#241710f5"), 22.0)
+	U.anchor(bottom_frame, PRESET_CENTER_BOTTOM, Vector2(0, -24))
+	var bottom := U.box(bottom_frame, false, 10)
 	var truth := state.envelope
 	U.label(bottom, "%s   •   %s   •   %s" % [AssetRegistry.cards[truth.suspect].display_name,
-			AssetRegistry.cards[truth.weapon].display_name, AssetRegistry.cards[truth.room].display_name], 21)
-	var row := U.box(bottom, true)
+			AssetRegistry.cards[truth.weapon].display_name, AssetRegistry.cards[truth.room].display_name], 20, U.CREAM, true)
+	var row := U.box(bottom, true, 10)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	if _human_count > 0:
-		U.button(row, "Ver bloco final", _final_notes)
+		U.button(row, "Ver bloco final", _final_notes, U.WALNUT, U.sprite("icon_notepad"), 22)
 	U.button(row, "Nova partida", restart_requested.emit, U.GOLD)
-	U.button(row, "Menu", menu_requested.emit)
+	U.button(row, "Menu", menu_requested.emit, U.WALNUT)
 
 
 func _final_notes() -> void:

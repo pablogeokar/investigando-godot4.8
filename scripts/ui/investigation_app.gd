@@ -36,17 +36,16 @@ func _ready() -> void:
 	var image := U.picture(background, preload("res://assets/images/splash.jpeg"), Vector2.ZERO)
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	U.fill(image)
-	var edition := U.panel(image, 8, Color("#152133"))
-	U.label(edition, "   UM CRIME. OITO SUSPEITOS. UMA VERDADE.   ", 21, U.GOLD, true)
+	var edition := U.brass_plaque(image, "UM CRIME. OITO SUSPEITOS. UMA VERDADE.", 19, 26, 12)
 	var adjust := func() -> void:
 		var scale_factor := minf(image.size.x / 1344, image.size.y / 756)
-		edition.custom_minimum_size = Vector2(582, 77) * scale_factor
+		edition.custom_minimum_size = Vector2(582, 74) * scale_factor
 		edition.size = edition.custom_minimum_size
 		edition.position = image.size / 2 + Vector2(0, 216 * scale_factor) - edition.size / 2
 	image.resized.connect(adjust)
 	adjust.call()
-	var start := U.button(background, "Toque para iniciar", menu, U.GOLD)
-	U.anchor(start, Control.PRESET_CENTER_BOTTOM, Vector2(0, -42))
+	var start := U.button(background, "Toque para iniciar", menu, U.GOLD, U.sprite("icon_magnifier"), 24)
+	U.anchor(start, Control.PRESET_CENTER_BOTTOM, Vector2(0, -40))
 	image.modulate.a = 0
 	image.create_tween().tween_property(image, "modulate:a", 1.0, 1.8)
 
@@ -97,7 +96,7 @@ func _explore() -> void:
 	U.clear(screen)
 	orbit = false
 	_build_world(true)
-	var back := U.button(screen, "Menu principal", menu)
+	var back := U.button(screen, "Menu principal", menu, U.WALNUT)
 	U.anchor(back, Control.PRESET_BOTTOM_LEFT, Vector2(22, -22))
 
 
@@ -140,9 +139,8 @@ func _deal() -> void:
 	screen.add_child(layer)
 	U.fill(layer)
 	var state := world.game.state
-	var plaque := U.panel(layer)
+	var plaque := U.brass_plaque(layer, "%s começa a investigação" % state.active().name, 22, 32, 10)
 	U.anchor(plaque, Control.PRESET_CENTER_TOP, Vector2(0, 30))
-	U.label(plaque, "%s começa a investigação" % state.active().name, 27, U.GOLD, true)
 	if not world.reduce_motion:
 		var order := 0
 		for player: PlayerState in state.players:

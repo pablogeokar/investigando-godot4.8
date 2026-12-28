@@ -42,7 +42,7 @@ func show_panel(parent: Node, done: Callable) -> void:
 
 func _slider(parent: Node, title: String, key: String, low: float, high: float, initial: float) -> void:
 	var row := U.box(parent, true)
-	var name := U.label(row, title)
+	var name := U.label(row, title, 17, U.CREAM)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var slider := HSlider.new()

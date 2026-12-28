@@ -19,39 +19,119 @@ func configure(state: MatchState, accusation: bool) -> void:
 	_notes = state.active().notepad
 	_groups = _notes.groups
 	_previous = state.active().last_suggestion_key if state.config.prevent_repeat_suggestion else ""
-	var body := U.modal(self, "Acusação final" if accusation else "Faça seu palpite", 830)
-	var row := U.box(body, true, 25)
+
+	var layer := U.shade(self, Color("#06090fd0"))
+	# Outer antique-brass + dark marble + walnut modal wrapper (mirrors fazer_acusacao.png).
+	var frame := U.ornate_panel(layer, 26, Color("#2b1c12fa"), 34.0, U.BRASS)
+	frame.custom_minimum_size.x = 890
+	U.anchor(frame, Control.PRESET_CENTER)
+	# Subtle dark marble header strip across the top of the frame.
+	frame.draw.connect(func() -> void:
+		var m_rect := Rect2(Vector2(6, 6), Vector2(frame.size.x - 12, 54))
+		frame.draw_rect(m_rect, Color(0.10, 0.12, 0.14, 0.88))
+		frame.draw_line(Vector2(6, 60), Vector2(frame.size.x - 6, 60), U.BRASS_DARK, 2.0)
+		frame.draw_line(Vector2(6, 62), Vector2(frame.size.x - 6, 62), Color(U.BRASS_LIGHT.r, U.BRASS_LIGHT.g, U.BRASS_LIGHT.b, 0.45), 1.0))
+
+	var body := U.box(frame, false, 14)
+
+	# Top bar with protruding brass title plaque and corner close button.
+	var header := U.box(body, true, 12)
+	header.alignment = BoxContainer.ALIGNMENT_CENTER
+	var spacer_l := Control.new()
+	spacer_l.custom_minimum_size.x = 40
+	header.add_child(spacer_l)
+	var title_stack := U.box(header, false, 2)
+	title_stack.size_flags_horizontal = SIZE_EXPAND_FILL
+	title_stack.alignment = BoxContainer.ALIGNMENT_CENTER
+	var plaque := U.brass_plaque(title_stack, "FAZER ACUSAÇÃO" if accusation else "FAÇA SEU PALPITE", 26, 36, 9)
+	plaque.size_flags_horizontal = SIZE_SHRINK_CENTER
+	var emblem_row := U.box(title_stack, true, 10)
+	emblem_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	U.picture(emblem_row, CaseIcons.texture(CaseIcons.Kind.SCALES if accusation else CaseIcons.Kind.MAGNIFIER, 36, U.BRASS_LIGHT), Vector2(22, 22))
+	if accusation:
+		U.picture(emblem_row, U.sprite("icon_wax_seal"), Vector2(24, 24))
+	var close_btn := U.button(header, "×", dismissed.emit, U.WALNUT)
+	close_btn.custom_minimum_size = Vector2(40, 38)
+	close_btn.add_theme_font_size_override("font_size", 22)
+
+	# Three aged-parchment card selector frames side by side.
+	var row := U.box(body, true, 22)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i: int in range(3):
 		selected.append(state.room() if i == 2 and not accusation else _groups[i][0])
-		_slots.append(U.box(row))
+		var slot := U.box(row, false, 6)
+		_slots.append(slot)
 		_draw_slot(i)
-	_warning = U.label(body, "Se errar, você será eliminado da investigação!" if accusation else "O local corresponde à sala atual.", 17, U.GOLD)
-	var actions := U.box(body, true)
+
+	_warning = U.label(body,
+			"Se errar, você será eliminado da investigação!" if accusation else "O local corresponde à sala atual.",
+			16, U.BRASS_LIGHT, false)
+	var actions := U.box(body, true, 16)
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	U.button(actions, "Cancelar", dismissed.emit)
-	U.button(actions, "Revisar acusação" if accusation else "Confirmar palpite", _confirm, U.RED if accusation else U.GOLD)
+	U.button(actions, "Revisar acusação" if accusation else "Confirmar palpite", _confirm, U.GOLD,
+			CaseIcons.texture(CaseIcons.Kind.CHECK, 32, U.INK), 20)
+	U.button(actions, "Cancelar", dismissed.emit, U.RED,
+			CaseIcons.texture(CaseIcons.Kind.CROSS, 28, U.CREAM), 18)
+
+
+func _round_arrow(parent: Node, icon_kind: CaseIcons.Kind, action: Callable) -> Button:
+	var btn := Button.new()
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.custom_minimum_size = Vector2(36, 36)
+	btn.size_flags_vertical = SIZE_SHRINK_CENTER
+	var n := U.style_box(Color("#1f1b18"), U.BRASS, 2, 18, Color(0, 0, 0, 0.45), 4, 0, 0)
+	var h := U.style_box(Color("#3a2b1d"), U.BRASS_LIGHT, 2, 18, Color(0.95, 0.78, 0.35, 0.48), 8, 0, 0)
+	var p := U.style_box(Color("#14100d"), U.BRASS_DARK, 2, 18, Color.TRANSPARENT, 0, 0, 0)
+	btn.add_theme_stylebox_override("normal", n)
+	btn.add_theme_stylebox_override("hover", h)
+	btn.add_theme_stylebox_override("pressed", p)
+	btn.icon = CaseIcons.texture(icon_kind, 28, U.BRASS_LIGHT)
+	btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	btn.expand_icon = true
+	btn.pressed.connect(action)
+	parent.add_child(btn)
+	return btn
 
 
 func _draw_slot(i: int) -> void:
 	var slot := _slots[i]
 	U.clear(slot)
 	var locked := i == 2 and not _accuse
-	U.label(slot, "LOCAL ATUAL" if locked else ["SUSPEITO", "ARMA", "LOCAL"][i], 16, U.GOLD)
-	var image := U.card(slot, selected[i], 194)
+
+	# Aged parchment card panel with brass corner brackets matching fazer_acusacao.png.
+	var card_frame := U.ornate_panel(slot, 14, U.PARCHMENT, 18.0, U.BRASS_DARK)
+	var inner := U.box(card_frame, false, 6)
+	inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	U.label(inner, "LOCAL ATUAL" if locked else ["SUSPEITO", "ARMA", "LOCAL"][i], 17, U.INK, true)
+	U.divider(inner, false, 128.0, 14.0)
+
+	# Dark inner picture frame with card art flanked by circular ‹ › controls.
+	var mid := U.box(inner, true, 6)
+	mid.alignment = BoxContainer.ALIGNMENT_CENTER
+	if not locked:
+		_round_arrow(mid, CaseIcons.Kind.ARROW_LEFT, _shift.bind(i, -1))
+	var art_well := U.panel(mid, 5, Color("#241911"))
+	var well_style: StyleBoxFlat = art_well.get_theme_stylebox("panel").duplicate()
+	well_style.border_color = U.BRASS
+	well_style.set_border_width_all(2)
+	well_style.set_corner_radius_all(4)
+	art_well.add_theme_stylebox_override("panel", well_style)
+	var image := U.card(art_well, selected[i], 152)
+	if not locked:
+		_round_arrow(mid, CaseIcons.Kind.ARROW_RIGHT, _shift.bind(i, 1))
+
 	var marks: Array = _notes.marks[selected[i]]
 	var hint := "✓ Identificada" if DeductionNotepad.Mark.YES in marks else "? Em aberto"
+	var hint_col := Color("#166346") if DeductionNotepad.Mark.YES in marks else U.SEPIA
 	if DeductionNotepad.Mark.YES not in marks and marks[_notes.viewer] == DeductionNotepad.Mark.NO:
 		hint = "✗ Não tenho"
-	U.label(slot, hint, 16)
+		hint_col = U.RED
+	U.label(inner, hint, 14, hint_col, false)
 	if not locked:
-		var nav := U.box(slot, true)
-		nav.alignment = BoxContainer.ALIGNMENT_CENTER
-		U.button(nav, "‹", _shift.bind(i, -1))
-		U.label(nav, "%d / %d" % [_groups[i].find(selected[i]) + 1, _groups[i].size()], 16)
-		U.button(nav, "›", _shift.bind(i, 1))
-	image.modulate.a = 0.55
-	image.create_tween().tween_property(image, "modulate:a", 1.0, 0.15)
+		U.label(inner, "%d / %d" % [_groups[i].find(selected[i]) + 1, _groups[i].size()], 13, U.SEPIA, true)
+	image.modulate.a = 0.52
+	image.create_tween().tween_property(image, "modulate:a", 1.0, 0.16)
 
 
 func _shift(category: int, amount: int) -> void:
@@ -67,9 +147,17 @@ func _confirm() -> void:
 	if not _accuse:
 		submitted.emit(selected)
 		return
-	var confirm := U.modal(self, "Confirmar acusação?", 640, Color("#101624fa"))
+	var confirm := U.modal(self, "Confirmar acusação?", 620, Color("#0a0d16ee"))
+	var seal_row := U.box(confirm, true, 12)
+	seal_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	U.picture(seal_row, U.sprite("icon_wax_seal"), Vector2(44, 44))
+	var summary := U.panel(confirm, 14, U.PARCHMENT)
+	var list := U.box(summary, false, 6)
 	for id: StringName in selected:
-		U.label(confirm, AssetRegistry.cards[id].display_name, 24)
-	U.label(confirm, "Uma acusação incorreta encerra sua investigação.", 18, U.GOLD)
-	U.button(confirm, "Voltar e revisar", confirm.get_parent().get_parent().queue_free)
-	U.button(confirm, "Acusar agora", submitted.emit.bind(selected), U.RED)
+		U.label(list, AssetRegistry.cards[id].display_name, 22, U.INK, true)
+	U.label(confirm, "Uma acusação incorreta encerra sua investigação.", 17, U.BRASS_LIGHT)
+	var buttons := U.box(confirm, true, 14)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	U.button(buttons, "Voltar e revisar", confirm.get_parent().get_parent().queue_free, U.WALNUT)
+	U.button(buttons, "Acusar agora", submitted.emit.bind(selected), U.RED,
+			CaseIcons.texture(CaseIcons.Kind.GAVEL, 34, U.BRASS_LIGHT), 24)

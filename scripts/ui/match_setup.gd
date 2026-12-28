@@ -20,18 +20,19 @@ func _ready() -> void:
 		if AssetRegistry.cards[id].classic_six:
 			ids.append(id)
 	ids.append_array([&"madame_violeta", &"delegado_moura"])
-	var body := U.modal(self, "Nova partida", 1050)
-	var header := U.box(body, true)
+	var body := U.modal(self, "Nova partida", 1070)
+	var header := U.box(body, true, 12)
 	header.alignment = BoxContainer.ALIGNMENT_CENTER
-	U.label(header, "Participantes", 18, U.GOLD)
+	U.label(header, "Participantes", 17, U.BRASS_LIGHT, true)
 	count = U.option(header, ["3", "4", "5", "6", "7", "8"], 3)
 	full = U.toggle(header, "Oito suspeitos", true)
-	var columns := U.box(body, true, 24)
+	var columns := U.box(body, true, 22)
 	_players = U.box(columns, false, 8)
 	_players.size_flags_horizontal = SIZE_EXPAND_FILL
-	var side := U.panel(columns, 18, U.BLUE)
-	var fields := U.box(side)
-	U.label(fields, "Regras da partida", 23, U.GOLD, true)
+	var side := U.ornate_panel(columns, 18, Color("#18212ef7"), 20.0, U.BRASS)
+	var fields := U.box(side, false, 10)
+	U.label(fields, "Regras da partida", 21, U.BRASS_LIGHT, true)
+	U.divider(fields, false, 180.0, 16.0)
 	dice = U.option(fields, ["1 dado", "2 dados"], 1)
 	for rule: Array in [
 		["allow_stay_if_summoned", "Permanecer se convocado", true],
@@ -40,23 +41,23 @@ func _ready() -> void:
 		["prevent_repeat_suggestion", "Evitar palpite repetido", true],
 		["rosa_starts", "Srta. Rosa começa", false]]:
 		rules[rule[0]] = U.toggle(fields, rule[1], rule[2])
-	U.button(header, "Regras", func() -> void: side.visible = not side.visible)
+	U.button(header, "Regras", func() -> void: side.visible = not side.visible, U.WALNUT)
 	for i: int in range(8):
 		_seat(i)
 	count.item_selected.connect(func(_i: int) -> void: _refresh())
 	full.toggled.connect(func(_on: bool) -> void: _refresh())
-	error = U.label(body, "", 17, U.GOLD)
-	var actions := U.box(body, true)
+	error = U.label(body, "", 16, U.BRASS_LIGHT, true)
+	var actions := U.box(body, true, 14)
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	U.button(actions, "Voltar", back_requested.emit)
-	U.button(actions, "Iniciar investigação", _submit, U.GOLD)
+	U.button(actions, "Voltar", back_requested.emit, U.WALNUT)
+	U.button(actions, "Iniciar investigação", _submit, U.GOLD, U.sprite("icon_magnifier"), 22)
 	_refresh()
 
 
 func _seat(i: int) -> void:
 	var row := U.box(_players, true, 9)
-	U.label(row, str(i + 1), 16, U.GOLD)
-	var portrait := U.portrait(row, ids[i], 51)
+	U.label(row, str(i + 1), 16, U.BRASS_LIGHT, true).custom_minimum_size.x = 22
+	var portrait := U.portrait(row, ids[i], 50)
 	var names: Array[String] = []
 	for id: StringName in ids:
 		names.append(AssetRegistry.cards[id].display_name)

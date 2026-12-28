@@ -119,6 +119,10 @@ func _zoom(factor: float) -> void:
 	distance = clampf(distance * factor, 11, maxf(40.0, _fit_distance()))
 
 
+func zoom_step(factor: float) -> void:
+	_zoom(factor)
+
+
 func _orbit(delta: Vector2) -> void:
 	cancel()
 	yaw = wrapf(yaw - delta.x * 0.006, -PI, PI)
