@@ -34,13 +34,13 @@ func setup(room: RoomData) -> void:
 	match room.id:
 		&"hall_central":
 			_stairs()
-			_fountain(Vector3(0, 0, 0.52), 1.0)
+			K.fountain(self, Vector3(0, 0, 0.52), Vector3(0.74, 0.67, 0.74))
 			for i: int in range(24):
 				var angle := TAU * i / 24
 				var pos := Vector3(sin(angle) * 1.56, 0.083, 0.52 + cos(angle) * 1.56)
 				_kit.box(pos, Vector3(0.37, 0.025, 0.35), RED if i % 2 else K.GOLD, Vector3(0, angle, 0))
 		&"jardim_de_inverno":
-			_fountain(Vector3.ZERO, 0.78)
+			K.fountain(self, Vector3.ZERO, Vector3(0.74, 0.67, 0.74) * 0.78)
 			for i: int in range(7):
 				var p := Vector3(i - 3, 1.01, -_z + 0.22)
 				_kit.beam(p, Vector3(p.x * 0.7, 1.58, -_z + 0.92), 0.07, GREEN)
@@ -220,28 +220,7 @@ func set_badges(ids: Array[StringName], weapons: int) -> void:
 
 
 func _plant(p: Vector3) -> void:
-	_kit.disc(p + Vector3.UP * 0.24, 0.52, 0.48, K.BRASS, K.Shape.CROWN)
-	for i: int in range(8):
-		var a := TAU * i / 8
-		_kit.part(K.Shape.BALL, p + Vector3(sin(a) * 0.21, 0.77, cos(a) * 0.21),
-				Vector3(0.21, 0.92, 0.15), GREEN if i % 2 else K.LEAF, Vector3(0.71, a, 0))
-
-
-func _fountain(p: Vector3, s: float) -> void:
-	for i: int in range(3):
-		var y := 0.18 + i * 0.49
-		var diameter := [2.48, 1.49, 0.79][i] as float
-		_kit.disc(p + Vector3.UP * y * s, diameter * s, 0.26 * s, IVORY, K.Shape.CROWN)
-		_kit.disc(p + Vector3.UP * (y + 0.13) * s, diameter * s, 0.06 * s, K.GOLD)
-		var water := K.surface(self, p + Vector3.UP * (y + 0.17) * s, Vector2.ONE, WATER)
-		var basin := CylinderMesh.new()
-		basin.top_radius = (diameter - 0.18) * s / 2
-		basin.bottom_radius = basin.top_radius
-		basin.height = 0.014
-		basin.material = water.mesh.material
-		water.mesh = basin
-		_kit.disc(p + Vector3.UP * (y + 0.28) * s, 0.27 * s, 0.46 * s, IVORY)
-	_kit.disc(p + Vector3.UP * 1.72 * s, 0.33 * s, 0.33 * s, K.GOLD, K.Shape.BALL)
+	K.decor(self, preload("res://assets/models/scenery/palmeira.glb"), p, Vector3.ONE * 0.59)
 
 
 func _stairs() -> void:
@@ -264,10 +243,8 @@ func _stairs() -> void:
 				_kit.disc(p + Vector3.UP * y, 0.58, 0.21, K.GOLD)
 		_plant(Vector3(2.6 * side, 0.1, 1.78))
 	_kit.box(Vector3(0, 0.75, -2.87), Vector3(2.4, 1.5, 0.81), K.WOOD)
-	_kit.box(Vector3(0, 2.21, -2.93), Vector3(0.87, 1.54, 0.48), OAK)
-	_kit.part(K.Shape.DRUM, Vector3(0, 2.52, -2.66), Vector3(0.7, 0.08, 0.7), IVORY, Vector3(PI / 2, 0, 0))
-	_kit.beam(Vector3(0, 2.52, -2.6), Vector3(0.19, 2.65, -2.6), 0.045, K.WOOD)
-	_kit.beam(Vector3(0, 2.52, -2.6), Vector3(0, 2.81, -2.6), 0.04, K.WOOD)
+	K.decor(self, preload("res://assets/models/scenery/relogio.glb"), Vector3(0, 1.5, -2.93),
+			Vector3(0.67, 0.56, 0.67))
 
 
 func _pool() -> void:

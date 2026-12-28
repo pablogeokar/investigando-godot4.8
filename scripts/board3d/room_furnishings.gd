@@ -23,7 +23,7 @@ func build(parent: Node3D, id: StringName) -> void:
 				var a := i * PI / 16
 				k.box(Vector3(1.94 * sin(a), 0.029, -1.8 + 1.94 * cos(a)), Vector3(0.35, 0.05, 0.47),
 						RED if i % 2 else K.GOLD, Vector3(0, a, 0))
-			_fountain(Vector3(0, 0, -1.8))
+			K.fountain(root, Vector3(0, 0, -1.8))
 		&"jardim_de_inverno":
 			_garden()
 		&"area_da_piscina":
@@ -45,58 +45,18 @@ func build(parent: Node3D, id: StringName) -> void:
 		&"adega":
 			_cellar()
 	if id not in [&"area_da_piscina", &"jardim_de_inverno", &"adega", &"cozinha"]:
-		_chandelier(Vector3(0, 4.35, -1.62))
+		K.decor(root, preload("res://assets/models/scenery/lustre.glb"), Vector3(0, 4.96, -1.62), Vector3(1, 0.73, 1))
 	k.build(parent)
 
 
-func _chandelier(p: Vector3) -> void:
-	k.disc(p + Vector3.UP * 1.01, 0.087, 2.1, K.BRASS)
-	k.disc(p, 0.44, 0.67, K.GOLD, K.Shape.BALL)
-	for i: int in range(10):
-		var a := i * TAU / 10
-		var arm := p + Vector3(sin(a), 0, cos(a)) * 1.12
-		k.beam(p, arm, 0.052, K.BRASS)
-		k.beam(p + Vector3.UP * 0.8, arm, 0.026, K.GOLD)
-		k.disc(arm, 0.24, 0.14, K.GOLD, K.Shape.CROWN)
-		k.part(K.Shape.LAMP, arm + Vector3.UP * 0.18, Vector3(0.095, 0.29, 0.095), K.CREAM)
-		k.disc(arm - Vector3.UP * 0.19, 0.084, 0.28, IVORY, K.Shape.CONE)
-
-
 func _plant(p: Vector3, s := 1.0) -> void:
-	k.disc(p + Vector3.UP * 0.39 * s, 0.78 * s, 0.78 * s, OAK, K.Shape.CROWN)
-	k.disc(p + Vector3.UP * 0.76 * s, 0.84 * s, 0.12 * s, K.BRASS)
-	for i: int in range(12):
-		var a := i * TAU / 12
-		var offset := Vector3(sin(a) * 0.28, 1.27 + 0.18 * (i % 2), cos(a) * 0.28)
-		k.part(K.Shape.BALL, p + s * offset, Vector3(0.22, 1.6, 0.28) * s,
-				GREEN if i % 2 else K.LEAF.lightened(0.12), Vector3(0.57 + 0.26 * (i % 3), a, 0))
-
-
-func _fountain(p: Vector3) -> void:
-	for i: int in range(3):
-		var size := 3.3 - i * 1.08
-		var center := p + Vector3.UP * (0.28 + 0.73 * i)
-		k.disc(center, size, 0.49, IVORY, K.Shape.CROWN)
-		k.disc(center + Vector3.UP * 0.23, size + 0.04, 0.078, K.GOLD)
-		k.disc(center + Vector3.UP * 0.44, 0.36, 0.69, IVORY, K.Shape.TAPER)
-		var water := K.surface(root, center + Vector3.UP * 0.28, Vector2.ONE, WATER)
-		var surface := CylinderMesh.new()
-		surface.top_radius = (size - 0.14) / 2
-		surface.bottom_radius = surface.top_radius
-		surface.height = 0.023
-		surface.material = water.mesh.material
-		water.mesh = surface
-	k.disc(p + Vector3.UP * 2.53, 0.42, 0.42, K.GOLD, K.Shape.BALL)
+	K.decor(root, preload("res://assets/models/scenery/palmeira.glb"), p, Vector3.ONE * s)
 
 
 func _stairs() -> void:
 	k.box(Vector3(0, 1.07, -5.05), Vector3(4.62, 2.14, 1.21), DARK)
 	k.box(Vector3(0, 2.1, -5.05), Vector3(4.78, 0.14, 1.27), K.BRASS)
-	k.box(Vector3(0, 3.46, -4.98), Vector3(1.18, 2.58, 0.68), OAK)
-	k.part(K.Shape.DRUM, Vector3(0, 4.06, -4.58), Vector3(1, 0.09, 1), IVORY, Vector3(PI / 2, 0, 0))
-	k.beam(Vector3(0, 4.06, -4.5), Vector3(-0.25, 4.19, -4.5), 0.048, DARK)
-	k.beam(Vector3(0, 4.06, -4.5), Vector3(0, 4.47, -4.5), 0.048, DARK)
-	k.disc(Vector3(0, 2.75, -4.53), 0.37, 0.37, K.BRASS, K.Shape.BALL)
+	K.decor(root, preload("res://assets/models/scenery/relogio.glb"), Vector3(0, 2.17, -4.98))
 	for side: int in [-1, 1]:
 		var prev := Vector3.ZERO
 		for i: int in range(12):
@@ -117,7 +77,7 @@ func _stairs() -> void:
 
 
 func _garden() -> void:
-	_fountain(Vector3(0, 0, -2.55))
+	K.fountain(root, Vector3(0, 0, -2.55))
 	for i: int in range(15):
 		var angle := i * TAU / 15
 		k.disc(Vector3(2.19 * sin(angle), 0.032, -2.55 + 2.19 * cos(angle)), 0.76, 0.064, Color("#958471"))
@@ -135,12 +95,11 @@ func _garden() -> void:
 					Vector3(6.8 * cos(b), 3.42 + 2.81 * sin(b), z), 0.117, K.INK)
 	for side: int in [-1, 1]:
 		for i: int in range(6):
-			_plant(Vector3(side * (5.92 - (i % 2) * 0.36), 0, -4.82 + i * 0.97), 0.87 + (i % 3) * 0.36)
+			var size := 0.79 if i >= 4 else 0.87 + (i % 3) * 0.36
+			var x := 6.21 if i >= 4 else 5.92 - (i % 2) * 0.36
+			_plant(Vector3(side * x, 0, -4.82 + i * 0.97), size)
 		for z: float in [-3.95, -1.54]:
 			_chair(Vector3(side * 2.84, 0, z), IVORY)
-		for i: int in range(12):
-			k.disc(Vector3(side * (5.43 + sin(i) * 0.29), 1.55 + sin(i * 1.68) * 0.26, -4.9 + i * 0.47),
-					0.28, 0.29, RED if i % 2 else K.GOLD, K.Shape.BALL)
 
 
 func _pool() -> void:
@@ -175,12 +134,14 @@ func _table(p: Vector3, width: float, depth: float, color: Color) -> void:
 			k.disc(p + Vector3(x * (width / 2 - 0.18), 0.47, z * (depth / 2 - 0.18)), 0.16, 0.94, DARK, K.Shape.CROWN)
 
 
-func _chair(p: Vector3, color: Color, side := -1) -> void:
-	k.box(p + Vector3.UP * 0.48, Vector3(0.84, 0.19, 0.77), color)
-	k.box(p + Vector3(0, 0.97, side * 0.37), Vector3(0.84, 0.99, 0.16), color)
-	for x: int in [-1, 1]:
-		k.box(p + Vector3(x * 0.39, 0.68, side * 0.37), Vector3(0.073, 1.36, 0.1), OAK)
-		k.box(p + Vector3(x * 0.39, 0.25, -side * 0.35), Vector3(0.073, 0.49, 0.1), OAK)
+func _chair(p: Vector3, color: Color, side := -1) -> Node3D:
+	var model := preload("res://assets/models/scenery/cadeira_marfim.glb")
+	if color == RED:
+		model = preload("res://assets/models/scenery/cadeira_vinho.glb")
+	var chair := K.decor(root, model, p)
+	if side > 0:
+		chair.rotation.y = PI
+	return chair
 
 
 func _dining(formal: bool) -> void:
@@ -197,15 +158,8 @@ func _dining(formal: bool) -> void:
 		_piano(Vector3(-2.58, 0, -4.69))
 		_table(Vector3(4.54, 0, -3.87), 2.97, 1.09, OAK)
 		_plant(Vector3(4.51, 1.03, -3.87), 0.61)
-		var chair := Node3D.new()
-		root.add_child(chair)
-		chair.position = Vector3(3.78, 0.46, -1.33)
+		var chair := _chair(Vector3(3.78, 0.46, -1.33), RED)
 		chair.rotation.z = PI / 2
-		var original := k
-		k = K.new()
-		_chair(Vector3.ZERO, RED)
-		k.build(chair)
-		k = original
 	else:
 		for i: int in range(3):
 			var portrait := Sprite3D.new()

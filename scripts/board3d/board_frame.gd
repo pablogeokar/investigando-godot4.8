@@ -30,12 +30,7 @@ func _ready() -> void:
 		for z: int in [-1, 1]:
 			var center := Vector3(15.05 * x, 0.09, 15.6 * z)
 			kit.box(center, Vector3(1.3, 0.14, 1.55), K.BRASS)
-			kit.disc(center + Vector3.UP * 0.08, 1.1, 0.05, K.WOOD)
-			for i: int in range(8):
-				var angle := i * PI / 4
-				var offset := Vector3(sin(angle), 0, cos(angle)) * 0.29
-				kit.box(center + Vector3.UP * 0.11 + offset, Vector3(0.12, 0.05, 0.39), K.GOLD, Vector3(0, angle, 0))
-			kit.disc(center + Vector3.UP * 0.13, 0.39, 0.15, K.GOLD, K.Shape.BALL)
+			K.decor(self, preload("res://assets/models/scenery/rosa_dos_ventos.glb"), center + Vector3.UP * 0.07)
 		for i: int in range(1, 11):
 			var point := Vector3(x * (5.1 + 0.85 * i), 0.04, -15.45)
 			kit.box(point, Vector3(0.22, 0.08, 0.22), K.BRASS, Vector3(0, PI / 4, 0))

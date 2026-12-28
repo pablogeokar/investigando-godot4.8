@@ -83,12 +83,10 @@ func _shell(room: RoomData) -> void:
 		kit.box(Vector3(0, y, -5.77), Vector3(14, 0.17, 0.34), trim)
 		kit.box(Vector3(0, y, -5.585), Vector3(14, 0.049, 0.04), K.BRASS)
 	if style == 0:
-		for i: int in range(5):
-			var colors := [K.BRASS, WALNUT, K.WINE, IVORY, Color("#792435")]
-			kit.box(Vector3(0, 0.004 + i * 0.003, -1.0), Vector3(8.1 - 0.19 * i, 0.003, 6.24 - 0.19 * i), colors[i])
-		for side: int in [-1, 1]:
-			for i: int in range(-9, 10):
-				kit.box(Vector3(i * 0.37, 0.021, -1 + side * 2.57), Vector3(0.14, 0.004, 0.14), K.GOLD, Vector3(0, PI / 4, 0))
+		var rug := K.surface(geometry, Vector3(0, 0.018, -1), Vector2(8.1, 6.24),
+				preload("res://assets/shaders/room_rug.gdshader"))
+		if room.id in [&"biblioteca", &"escritorio"]:
+			rug.mesh.material.set_shader_parameter("field", scheme.darkened(0.18))
 
 
 func _window(origin: Vector3, angle: float, width: float) -> void:
@@ -106,11 +104,9 @@ func _window(origin: Vector3, angle: float, width: float) -> void:
 					Vector3(width * 0.406, 0.8, 0.04), color)
 	for side: int in [-1, 1]:
 		panes.box(Vector3(side * width * 0.49, 3.49, 0.11), Vector3(0.043, 3.77, 0.05), K.BRASS)
-		if not garden:
-			for j: int in range(3):
-				panes.disc(Vector3(side * (width * 0.47 - j * 0.078), 3.49, 0.18 + j * 0.037),
-						0.19, 3.81, K.WINE.lightened(0.06 * j), K.Shape.CROWN)
-			panes.disc(Vector3(side * (width * 0.47 - 0.08), 2.96, 0.21), 0.36, 0.1, K.BRASS)
+	if not garden:
+		K.decor(frame, preload("res://assets/models/scenery/cortina.glb"), Vector3.ZERO,
+				Vector3(width / 1.69, 1, 1))
 	panes.box(Vector3(0, 1.6, 0.09), Vector3(width + 0.14, 0.16, 0.37), IVORY)
 	panes.build(frame)
 
@@ -133,12 +129,7 @@ func _door(root: Node3D) -> void:
 
 func _displays() -> void:
 	for side: int in [-1, 1]:
-		var p := Vector3(side * 2.76, 0, 2.8)
-		kit.box(p + Vector3.UP * 0.697, Vector3(3, 0.098, 0.81), WALNUT)
-		kit.box(p + Vector3.UP * 0.751, Vector3(3.04, 0.026, 0.84), K.BRASS)
-		kit.box(p + Vector3.UP * 0.768, Vector3(2.96, 0.008, 0.76), Color("#472135"))
-		for leg: int in [-1, 1]:
-			kit.disc(p + Vector3(leg * 1.19, 0.34, 0), 0.142, 0.68, OAK, K.Shape.TAPER)
+		K.decor(geometry, preload("res://assets/models/scenery/aparador.glb"), Vector3(side * 2.76, 0, 2.8))
 
 
 func _lights(room: RoomData) -> void:

@@ -146,3 +146,26 @@ static func surface(parent: Node3D, pos: Vector3, size: Vector2, shader: Shader)
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(node)
 	return node
+
+
+# Os GLB da mansão usam a origem da peça como ponto de encaixe.
+static func decor(parent: Node3D, scene: PackedScene, point: Vector3, size := Vector3.ONE) -> Node3D:
+	var piece := scene.instantiate() as Node3D
+	piece.position = point
+	piece.scale = size
+	parent.add_child(piece)
+	return piece
+
+
+# As três lâminas de água acompanham a escala da fonte no tabuleiro e nas salas.
+static func fountain(parent: Node3D, point: Vector3, size := Vector3.ONE) -> void:
+	var fixture := decor(parent, preload("res://assets/models/scenery/fonte.glb"), point, size)
+	for level: int in range(3):
+		var center := Vector3.UP * (0.56 + level * 0.73)
+		var water := surface(fixture, center, Vector2.ONE, preload("res://assets/shaders/water_caustics.gdshader"))
+		var basin := CylinderMesh.new()
+		basin.top_radius = 1.58 - level * 0.54
+		basin.bottom_radius = basin.top_radius
+		basin.height = 0.023
+		basin.material = water.mesh.material
+		water.mesh = basin
