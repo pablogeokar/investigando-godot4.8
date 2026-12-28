@@ -13,6 +13,8 @@ func _ready() -> void:
 	mesh.size = Vector3(31.6, 0.54, 33.2)
 	var wood := ShaderMaterial.new()
 	wood.shader = WOOD_SHADER
+	wood.set_shader_parameter("wood", preload("res://assets/textures/board/wood_table_001.jpg"))
+	K.decor(self, preload("res://assets/models/board/moldura.glb"), Vector3.ZERO)
 	mesh.material = wood
 	body.mesh = mesh
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -28,19 +30,9 @@ func _ready() -> void:
 	_border(kit, Vector2(15.47, 16.21), 0.05, 0.09, K.BRASS)
 	for x: int in [-1, 1]:
 		for z: int in [-1, 1]:
-			var center := Vector3(15.05 * x, 0.09, 15.6 * z)
-			kit.box(center, Vector3(1.3, 0.14, 1.55), K.BRASS)
-			K.decor(self, preload("res://assets/models/scenery/rosa_dos_ventos.glb"), center + Vector3.UP * 0.07)
-		for i: int in range(1, 11):
-			var point := Vector3(x * (5.1 + 0.85 * i), 0.04, -15.45)
-			kit.box(point, Vector3(0.22, 0.08, 0.22), K.BRASS, Vector3(0, PI / 4, 0))
-	kit.box(Vector3(0, 0.75, -15.47), Vector3(10.52, 1.61, 1.28), K.WOOD)
-	for side: int in [-1, 1]:
-		kit.disc(Vector3(5.31 * side, 0.88, -15.47), 0.46, 1.82, K.BRASS)
-		kit.disc(Vector3(5.31 * side, 1.81, -15.47), 0.52, 0.49, K.GOLD, K.Shape.BALL)
-	kit.box(Vector3(0, 1.62, -15.47), Vector3(10.7, 0.18, 1.46), K.BRASS)
-	kit.box(Vector3(0, 1.72, -15.47), Vector3(10.49, 0.08, 1.27), K.INK)
-	K.label(self, "INVESTIGANDO", Vector3(0, 1.78, -15.47), 1.02, K.GOLD)
+			var center := Vector3(15.04 * x, 0.145, 15.54 * z)
+			K.decor(self, preload("res://assets/models/scenery/rosa_dos_ventos.glb"), center)
+	K.label(self, "INVESTIGANDO", Vector3(0, 0.34, -15.44), 1.02, K.GOLD)
 	_trail(kit, &"jardim_de_inverno", 14.25, true)
 	_trail(kit, &"area_da_piscina", 14.44, false)
 	_tray(kit)

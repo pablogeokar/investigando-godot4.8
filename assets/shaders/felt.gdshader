@@ -10,6 +10,6 @@ void fragment() {
 	float edge = smoothstep(0.0, 2.8, length(d));
 	float grain = fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.00584))));
 	float vignette = clamp(length(SCREEN_UV - vec2(0.5)) * 1.2, 0.0, 1.0);
-	vec3 night = mix(vec3(0.095, 0.157, 0.197), vec3(0.023, 0.033, 0.071), vignette);
-	ALBEDO = night * (0.35 + 0.65 * edge) + (grain - 0.5) * 0.016;
+	vec3 night = mix(vec3(0.12, 0.29, 0.29), vec3(0.035, 0.115, 0.14), vignette);
+	ALBEDO = night * (0.35 + 0.65 * edge) + (grain - 0.5) * 0.033;
 }

@@ -59,13 +59,19 @@ func _corridors(layout: BoardLayout) -> void:
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.use_colors = true
-	batch.mesh = K.mesh_for(K.Shape.BOX)
+	var tile := preload("res://assets/models/board/ladrilho.glb").instantiate()
+	var stone := ShaderMaterial.new()
+	stone.shader = preload("res://assets/shaders/board_stone.gdshader")
+	stone.set_shader_parameter("marble", preload("res://assets/textures/board/marble_01.jpg"))
+	batch.mesh = (tile.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
+	tiles.material_override = stone
+	tile.free()
 	batch.instance_count = corridor_cells.size()
 	for i: int in range(corridor_cells.size()):
 		var cell := corridor_cells[i]
 		var point := BoardLayout.grid_to_world(cell, -0.04)
-		batch.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(0.96, 0.08, 0.96)), point))
-		batch.set_instance_color(i, Color("#dfd5c0") if (cell.x + cell.y) % 2 else Color("#cec2a8"))
+		batch.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(0.982, 0.08, 0.982)), point))
+		batch.set_instance_color(i, Color.WHITE if (cell.x + cell.y) % 2 else Color(0.85, 0.83, 0.81))
 	tiles.name = "Corridors"
 	tiles.multimesh = batch
 	tiles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
