@@ -100,6 +100,17 @@ func _occupancy() -> bool:
 	await manager.enter(state, state.active().suspect_id, world.animation_speed)
 	var room := manager.active
 	check(room.characters.size() == 8 and room.weapons.size() == 8, "Lotação máxima.")
+	for weapon: StringName in room.weapons:
+		var prop := room.weapons[weapon]
+		var mesh := prop.get_child(0).find_children("*", "MeshInstance3D", true, false)
+		check(prop.get_child(0).scene_file_path == "res://assets/models/weapons/%s.glb" % weapon,
+				"Modelo incorreto de " + weapon)
+		check(mesh.size() == 1, "Malha da arma " + weapon)
+		if mesh.size() == 1:
+			var bounds: AABB = mesh[0].get_aabb()
+			check(is_zero_approx(bounds.position.y) and bounds.size.x < 0.72
+					and maxf(absf(bounds.position.z), absf(bounds.end.z)) < 0.385,
+					"Arma fora do aparador " + weapon)
 	var positions: Dictionary = {}
 	for group: Dictionary in [room.characters, room.weapons]:
 		for model: Node3D in group.values():
