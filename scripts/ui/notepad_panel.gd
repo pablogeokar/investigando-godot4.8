@@ -42,15 +42,20 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 	grid.add_theme_constant_override("v_separation", 0)
 	body.add_child(grid)
 	U.label(grid, "Carta", 16, U.INK, true).custom_minimum_size.x = 190
+	var own := U.label(grid, "Eu", 16, U.INK, true)
+	own.custom_minimum_size.x = 48
+	own.mouse_filter = MOUSE_FILTER_STOP
+	own.tooltip_text = AssetRegistry.cards[player.suspect_id].display_name
+	var headers: Array[Control] = [own]
 	for seat: PlayerState in columns:
-		var nameplate := "Eu" if seat.index == _notes.viewer else "J%d" % (seat.index + 1)
-		var header := U.label(grid, nameplate, 15, U.INK, true)
-		header.size_flags_horizontal = SIZE_EXPAND_FILL
-		header.mouse_filter = MOUSE_FILTER_STOP
-		header.tooltip_text = seat.name
+		if seat.index != _notes.viewer:
+			headers.append(_character_header(grid, seat, columns.size() > 5))
 	var empty := StyleBoxEmpty.new()
 	var titles: Array[Label] = []
 	grid.draw.connect(func() -> void:
+		for header: Control in headers:
+			var x := header.position.x - 2
+			grid.draw_line(Vector2(x, 3), Vector2(x, grid.size.y), Color("#80522b32"))
 		for title: Label in titles:
 			var y := title.position.y + title.size.y - 1
 			grid.draw_line(Vector2(0, y), Vector2(grid.size.x, y), Color("#436b8b55")))
@@ -71,7 +76,7 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 				cell.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 				cell.focus_mode = FOCUS_NONE
 				cell.custom_minimum_size.x = 35
-				cell.tooltip_text = "%s • %s" % [seat.name, title.text]
+				cell.tooltip_text = "%s • %s" % [_identity(seat), title.text]
 				cell.add_theme_font_size_override("font_size", 15)
 				for key: String in ["normal", "pressed", "hover"]:
 					cell.add_theme_stylebox_override(key, empty)
@@ -81,6 +86,31 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 			_rows[id] = [title, category, buttons]
 	U.label(body, "✗ Não tem     ✓ Tem     ? Talvez     · Sem marca", 15, U.INK)
 	_refresh()
+
+
+func _identity(seat: PlayerState) -> String:
+	var character := AssetRegistry.cards[seat.suspect_id].display_name
+	if seat.is_ai or seat.name == character:
+		return character
+	return "%s (%s)" % [character, seat.name]
+
+
+func _character_header(grid: GridContainer, seat: PlayerState, compact: bool) -> VBoxContainer:
+	var header := U.box(grid, false, 0) as VBoxContainer
+	header.custom_minimum_size.x = 144 if compact else 160
+	header.size_flags_horizontal = SIZE_EXPAND_FILL
+	header.mouse_filter = MOUSE_FILTER_STOP
+	header.tooltip_text = _identity(seat)
+	var character := AssetRegistry.cards[seat.suspect_id].display_name
+	var title := U.label(header, character, 14 if compact else 15, U.INK, true)
+	title.mouse_filter = MOUSE_FILTER_IGNORE
+	if not seat.is_ai:
+		var human := U.label(header, seat.name, 13, Color("#724129"))
+		human.mouse_filter = MOUSE_FILTER_IGNORE
+		human.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		human.max_lines_visible = 2
+		human.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return header
 
 
 func _mark(id: StringName, index: int) -> void:

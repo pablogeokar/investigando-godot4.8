@@ -40,19 +40,28 @@ func check_notepad_columns(players: Array[PlayerState]) -> void:
 		var panel := NotepadPanel.new()
 		panel.draw_notes(owner, players, panel.queue_free)
 		var grid := panel.find_children("*", "GridContainer", true, false)[0] as GridContainer
-		var expected := ["Carta", "Eu"]
+		check(grid.columns == players.size() + 1, "Uma coluna por jogador.")
+		check(grid.get_child(0).text == "Carta" and grid.get_child(1).text == "Eu",
+				"Colunas fixas do bloco.")
+		var positions := {owner.index: 1}
 		for seat: PlayerState in players:
-			if seat.index != owner.index:
-				expected.append("J%d" % (seat.index + 1))
-		check(grid.columns == expected.size(), "Uma coluna por jogador.")
-		for i: int in range(expected.size()):
-			check(grid.get_child(i).text == expected[i], "Cabeçalho do bloco de " + owner.name)
+			if seat.index == owner.index:
+				continue
+			var position := positions.size() + 1
+			positions[seat.index] = position
+			var header := grid.get_child(position)
+			check(header.get_child(0).text == AssetRegistry.cards[seat.suspect_id].display_name,
+					"Personagem no cabeçalho de " + seat.name)
+			check(header.get_child_count() == (1 if seat.is_ai else 2),
+					"Somente humanos têm uma segunda linha.")
+			if not seat.is_ai:
+				check(header.get_child(1).text == seat.name, "Nome do jogador sob o personagem.")
 		for id: StringName in panel._rows:
 			var row: Array = panel._rows[id]
 			var start: int = row[0].get_index()
 			check(start % grid.columns == 0, "Alinhamento das cartas no bloco.")
 			for seat: PlayerState in players:
-				var column := expected.find("Eu" if seat == owner else "J%d" % (seat.index + 1))
+				var column: int = positions[seat.index]
 				var cell: Button = row[2][seat.index]
 				check(cell.get_index() == start + column, "Posição das marcas de " + seat.name)
 				check(cell.text == NotepadPanel.SIGNS[owner.notepad.marks[id][seat.index]],
@@ -112,6 +121,15 @@ func _ready() -> void:
 	setup._refresh()
 	setup._choose(7, 0)
 	check(setup.configuration().players.size() == 8 and setup.configuration().validate(AssetRegistry.cards).is_empty(), "Oito assentos.")
+	var full_game := GameController.new()
+	var config := setup.configuration()
+	config.players[0].name = "Maria Clara de Almeida"
+	config.players[5].is_ai = false
+	config.players[5].name = "Carlos"
+	config.players[2].name = "Nome oculto da IA"
+	check(full_game.start_match(config).is_empty(), "Partida mista de oito jogadores.")
+	check_notepad_columns(full_game.state.players)
+	full_game.free()
 	setup.full.button_pressed = false
 	check(setup.configuration().players.size() == 6 and setup.configuration().validate(AssetRegistry.cards).is_empty(), "Limite clássico.")
 	setup.full.button_pressed = true
