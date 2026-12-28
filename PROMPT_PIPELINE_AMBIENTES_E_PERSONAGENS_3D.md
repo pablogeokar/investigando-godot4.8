@@ -42,7 +42,11 @@ O mesmo vale para as **8 armas** em `res://scenes/weapons/<weapon_id>.tscn` (`sc
 
 ### Integração do tabuleiro e dos ambientes (Fase 4)
 
+Abra [Personagens.blend](tools/blender/Personagens.blend) no Blender 5.3 para editar os oito suspeitos, com texturas e animações incorporadas. O Godot usa os GLB exportados em `assets/models/characters/`. Ao editar manualmente o arquivo Blender, exporte os modelos alterados e versione o `.blend` junto com os GLB. O gerador `suspects.py` recria os GLB a partir do código e pode sobrescrever ajustes manuais.
+
 As oito cenas em `scenes/characters/` instanciam os modelos de `assets/models/characters/`. O gerador `tools/blender/suspects.py` usa as cartas originais como textura facial e exporta os GLB com esqueleto, materiais e animações. Para regenerar o conjunto, execute `blender -b -P tools/blender/suspects.py` na raiz com Blender 5.3 e depois `godot --headless --editor --import`. Mantenha os arquivos `.glb.import` para preservar as texturas embutidas e a pose de repouso. O `Pawn3D` aplica a escala de tabuleiro, cria a base e procura os clipes no `AnimationPlayer`. A posição lógica do peão dentro de uma sala é representada por um pino na placa.
+
+Para verificar a modelagem após a exportação, execute `blender -b --factory-startup --python-exit-code 1 -P tools/blender/check_deformation.py`. O teste reimporta os oito GLB, confere a continuidade entre o tronco e os antebraços, verifica os pesos dos dedos e mede o estiramento da malha em 13 instantes de cada uma das sete animações. Revise também as poses no Godot para conferir o contato entre mãos e acessórios.
 
 `BoardWorld` recebe o caminho de `GameController`. O último ponto de uma entrada é a célula interna da porta. Após a caminhada até a casa externa, `door_approached(room_id, door)` sinaliza o início da abertura. Nesse momento o carregamento em segundo plano já foi solicitado. Aguarde o término da animação e o estado `THREAD_LOAD_LOADED` antes de obter o recurso. Aguarde `presentation_finished` antes do próximo comando de jogo.
 

@@ -9,15 +9,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/models/characters"
-# Height, tailoring, hair, complexion, nose x, eyes y, portrait silhouette
+# Height, tailoring, hair, complexion, eyes y, portrait silhouette
 # measured on a 345 x 460 reference grid. The final point is the chin.
 CARDS = {
     "coronel_brandao": (
         1800,
         "665537",
         "736556",
-        "c28963",
-        162,
+        "b98769",
         162,
         [
             (104, 161, 181),
@@ -34,8 +33,7 @@ CARDS = {
         1780,
         "ac865a",
         "37261d",
-        "bb7b55",
-        186,
+        "ab7455",
         157,
         [
             (126, 157, 196),
@@ -51,8 +49,7 @@ CARDS = {
         1700,
         "ecd9b6",
         "c6b7a4",
-        "daa27d",
-        163,
+        "e3b396",
         161,
         [
             (102, 159, 180),
@@ -70,8 +67,7 @@ CARDS = {
         1720,
         "215237",
         "291b19",
-        "d29973",
-        182,
+        "d7a17e",
         140,
         [
             (91, 165, 183),
@@ -88,8 +84,7 @@ CARDS = {
         1740,
         "512046",
         "251623",
-        "d29573",
-        184,
+        "dfaa86",
         165,
         [
             (116, 157, 179),
@@ -106,8 +101,7 @@ CARDS = {
         1770,
         "754c32",
         "3c281e",
-        "c58b64",
-        188,
+        "c69473",
         143,
         [
             (82, 162, 191),
@@ -124,8 +118,7 @@ CARDS = {
         1790,
         "202e49",
         "a69b8d",
-        "c78b65",
-        165,
+        "c49476",
         133,
         [
             (87, 161, 178),
@@ -142,8 +135,7 @@ CARDS = {
         1710,
         "8e1d22",
         "311c17",
-        "da976c",
-        188,
+        "e0ab89",
         175,
         [
             (118, 161, 180),
@@ -164,9 +156,20 @@ def tint(c, scale=1):
     return tuple(min(1, (int(c[i : i + 2], 16) / 255) ** 1.78 * scale) for i in (0, 2, 4)) + (1,)
 
 
+def section(rows, z):
+    """Interpolate a profile stored as (height, ...values) rows."""
+    for a, b in zip(rows, rows[1:]):
+        if z <= b[0]:
+            f = max(0, (z - a[0]) / (b[0] - a[0]))
+            return tuple(x + f * (y - x) for x, y in zip(a[1:], b[1:]))
+    return rows[-1][1:]
+
+
 class Figure:
     def __init__(self, name):
         self.name = name
+        complexion = CARDS[name][3]
+        self.skin = tuple(v**0.81 for v in tint(complexion))
         self.links = {}
         self.axes = {}
         self.blends = {}
@@ -199,7 +202,7 @@ class Figure:
     def point(self, v, color, uv=(0, 0)):
         x, y, z = v
         if self.bone == "head":
-            z = 1465 + (z - 1500) * 1.08
+            z = 1474 + (z - 1500) * 1.04
             y += 10
         self.vertices.append((-x * 0.001, y * 0.001, z * self.height_scale * 0.001))
         self.uv.append(uv)
@@ -268,81 +271,152 @@ class Figure:
 
     def portrait(self):
         self.bone = "head"
-        _, _, hair, skin, nose, eyes, outline = CARDS[self.name]
-        # Landmarks on the card, followed by widths and projection in millimeters.
-        tip, mouth, width, projection, jaw = {
-            "srta_rosa": (193, 205, 76, 20, 0.79),
-            "madame_violeta": (179, 189, 75, 21, 0.80),
-            "dona_branca": (179, 191, 78, 22, 0.88),
-            "dra_verde": (155, 164, 73, 21, 0.80),
-            "sr_marinho": (150, 162, 79, 26, 0.92),
-            "professor_lima": (164, 175, 76, 29, 0.87),
-            "delegado_moura": (172, 183, 80, 30, 0.91),
-            "coronel_brandao": (181, 196, 82, 29, 0.96),
+        _, _, hair, _, eyes, outline = CARDS[self.name]
+        # Each feature has its own axis on the three-quarter portraits. Preserve
+        # the interocular distance and lip width independently of the silhouette.
+        # left and right pupils, nose (u,v), mouth (u,v), chin, half-width, jaw ratio
+        left, right, tip, lip, chin, width, jaw = {
+            "srta_rosa": (173, 201, (189, 193), (185, 205), (183, 221), 73, 0.82),
+            "madame_violeta": (173, 195, (185, 179), (182, 189), (180, 203), 74, 0.86),
+            "dona_branca": (149, 177, (162, 178), (164, 191), (165, 209), 75, 0.90),
+            "dra_verde": (172, 195, (183, 155), (181, 164), (180, 179), 73, 0.84),
+            "sr_marinho": (155, 176, (164, 149), (165, 161), (166, 178), 77, 0.94),
+            "professor_lima": (173, 201, (189, 163), (185, 175), (183, 195), 76, 0.91),
+            "delegado_moura": (175, 196, (186, 172), (184, 183), (183, 199), 80, 0.98),
+            "coronel_brandao": (150, 178, (162, 180), (163, 195), (164, 216), 81, 0.99),
         }[self.name]
-        chin = outline[-1][0]
-        scale = (246 if not self.detective else 209) / (chin - outline[0][0])
-        skin = tuple(value**0.72 for value in tint(skin))
-        ear_z = 1500 + (chin - eyes) * scale - 14
-        # Contours from chin to crown. Move the hinge of the jaw upward
-        # towards the ear and roll the portrait around both cheekbones.
-        steps = 60
-        for i in range(55):
-            f = i / 54
-            y = chin - f * (chin - outline[0][0])
-            a, b = next((a, b) for a, b in zip(outline, outline[1:]) if a[0] <= y <= b[0])
-            u = (y - a[0]) / (b[0] - a[0])
-            l, r = [a[j] * (1 - u) + b[j] * u for j in (1, 2)]
-            # Remove painted ears before adding the sculpted outer ear.
-            if self.professor or self.detective or self.rosa or self.doctor:
-                l += (9 if self.professor else 5) * exp(-(((y - eyes - 3) * scale / 36) ** 2))
-            elif self.colonel or self.marine:
-                r -= 5 * exp(-(((y - eyes - 3) * scale / 36) ** 2))
-            offset = (nose - (l + r) / 2) * min(1, f * 7) * min(1, (1 - f) * 4)
+        eye_x = (left + right) / 2
+        forehead = outline[0][0]
+        # Longitudinal stations (rise from chin, width, front, back).
+        # Keep the jaw hinge higher than the chin. No flat shelf below the ears.
+        profile = [
+            (0, 0.22, 75, 49),
+            (4, 0.46, 85, 29),
+            (11, 0.61, 89, 1),
+            (19, 0.72, 89, -18),
+            (32, 0.79, 88, -35),
+            (48, 0.86, 90, -50),
+            (67, 0.92, 89, -66),
+            (90, 0.98, 90, -83),
+            (110, 1, 89, -98),
+            (131, 1, 92, -105),
+            (151, 1, 91, -109),
+            (169, 0.98, 87, -108),
+            (187, 0.93, 78, -101),
+            (204, 0.83, 65, -91),
+            (219, 0.66, 47, -74),
+            (231, 0.44, 26, -53),
+            (240, 0.08, -6, -20),
+        ]
+        photo = [
+            (0, *chin, 0.41),
+            (15, chin[0], chin[1] - (chin[1] - lip[1]) * 0.34, 0.77),
+            (43, *lip, 0.95),
+            (70, *tip, 1.0),
+            (111, eye_x, eyes, 1.0),
+            (146, eye_x, eyes - (eyes - forehead) * 0.26, 1.02),
+            (190, eye_x, eyes - (eyes - forehead) * 0.57, 1.04),
+            (240, (outline[0][1] + outline[0][2]) * 0.5, forehead + 2, 1.0),
+        ]
+        skin = self.skin
+        ear_z = 1599
+        n = 64
+        for i in range(61):
+            h = i * 4
+            w, front, back = section(profile, h)
+            w *= width * (1 - (1 - jaw) * max(0, 1 - h / 108))
+            cu, cy, k = section(photo, h)
+            # Shrink only the last few pixels next to the painted ears. The
+            # central face stays on an undistorted grid all the way to the brow.
+            l, r = section(outline, cy)
+            if self.rosa or self.violet or self.professor or self.doctor or self.detective:
+                l += 4 * exp(-(((h - 103) / 37) ** 2))
+            else:
+                r -= 3 * exp(-(((h - 103) / 37) ** 2))
+            if self.colonel:
+                # Exclude the painted ear from the cheek next to the modelled ear.
+                r -= 3.5 * exp(-(((h - 86) / 19) ** 2))
+            if h < 85:
+                l += 3 * max(0, 1 - abs(h - 42) / 44)
+                r -= 1.8 * max(0, 1 - abs(h - 42) / 44)
             ring = []
-            for j in range(steps):
-                t = 2 * pi * j / steps
-                front = max(0, cos(t))
-                sx = sin(t)
-                # The reference is turned slightly. Recenter the nose without
-                # mirroring the asymmetric hairline or the mouth.
-                tx = (l + r) / 2 + (r - l) * 0.5 * sx + offset * (1 - sx * sx) * 0.68
-                z = 1500 + f * scale * (chin - outline[0][0])
-                z += max(0, 1 - f / 0.43) ** 2 * (1 - cos(t)) * 12
-                x = (
-                    width
-                    * sx
-                    * min(1, (0.075 + f * 3.75) ** 0.5)
-                    * min(1, (0.03 + (1 - f) * 3.9) ** 0.5)
+            for j in range(n):
+                angle = 2 * pi * j / n
+                a, b = sin(angle), cos(angle)
+                x = w * a
+                depth = (front - back) * 0.5
+                y = back + depth * (1 + b)
+                z = 1500 + h + (1 - b) * max(0, 1 - h / 91) ** 2 * 6
+                if b > 0:
+                    # Flatten the facial plane. Round the jaw into the
+                    # masseter, projecting the zygoma and recessing the eyes.
+                    y += depth * 0.34 * b * a * a
+
+                    def sculpt(u, v, sx, sy):
+                        return exp(-(((x - u) / sx) ** 2) - ((h - v) / sy) ** 2)
+
+                    y += (18 if self.woman else 22) * sculpt(0, 71, 12, 12)
+                    y += 12 * sculpt(0, 88, 10, 24) + 4 * sculpt(0, 110, 14, 16)
+                    y += 5 * sculpt(0, 47, 21, 6) + 5 * sculpt(0, 40, 18, 5)
+                    y += 4 * sculpt(0, 18, 22, 10) - 2 * sculpt(0, 31, 19, 4)
+                    for side in (-1, 1):
+                        y += 5 * sculpt(side * 11, 67, 7, 7) + 5 * sculpt(side * 39, 87, 19, 17)
+                        y += 5 * sculpt(side * 29, 126, 24, 10) - 5 * sculpt(side * 31, 111, 17, 10)
+                # Separate the central features from the contour. The nearer
+                # and farther cheeks occupy different widths in the painting.
+                far = (
+                    1
+                    if self.rosa or self.violet or self.professor or self.doctor or self.detective
+                    else -1
                 )
-                x *= jaw + (1 - jaw) * min(1, f * 3.5)
-
-                def bump(px, py, w, h):
-                    return exp(-(((x - px) / w) ** 2) - (((y - py) * scale) / h) ** 2)
-
-                relief = projection * 0.72 * bump(0, tip, 15, 13) + 9 * bump(0, (eyes + tip) / 2, 10, 26)
-                relief += 8 * bump(0, mouth - 1, 24, 5) + 6 * bump(0, mouth + 2, 20, 5)
-                relief += 7 * bump(0, chin - 4, 25, 12) - 3 * bump(0, mouth + 5, 19, 6)
-                for s in (-1, 1):
-                    relief += 6 * bump(s * 11, tip + 1, 7, 6) + 6 * bump(s * 38, eyes + 10, 19, 20)
-                    relief += 5 * bump(s * 30, eyes - 5, 24, 9) - 7 * bump(s * 31, eyes, 17, 10)
-                # Keep a continuous tangent across the temples. The nape
-                # tucks into the neck while the lips project beyond the chin.
-                taper = min(1, ((1 - f) * 3.7 + 0.02) ** 0.5)
-                depth = min(1, (f * 3.4 + 0.06) ** 0.5)
-                yy = cos(t) * (96 if front else 104) * depth * taper
-                yy += (1 - depth) * 66 + front * relief
-                yy -= max(0, f - 0.68) ** 2 * 280
-                color = hair if z > ear_z - 31 else skin
-                ring.append(self.point((x, yy, z), color, (tx / 345, 1 - y / 460)))
+                distance = abs(a)
+                full = abs(x) * (right - left) / 63 * k
+                if self.white:
+                    cu2 = cu + 2 * exp(-(((h - 114) / 23) ** 2))
+                    span = max(0.2, cu2 - l if x < 0 else r - cu2)
+                    raw = full + (span - w * (right - left) / 63 * k) * distance**2.5
+                    u = cu2 + (-raw if x < 0 else raw)
+                    if h > 145:
+                        alpha = min(1, (h - 145) / 48)
+                        u = (1 - alpha) * u + alpha * ((r + l) / 2 + (r - l) * a * 0.5)
+                else:
+                    # The temple on the far side is hidden by perspective.
+                    # Reuse the unobscured side rather than stretching an eye.
+                    brow = exp(-(((h - 129) / 17) ** 2))
+                    cheek = exp(-(((h - 60) / 29) ** 2))
+                    mouth_offset = {
+                        "srta_rosa": 1.7,
+                        "madame_violeta": 1.4,
+                        "dra_verde": 1.7,
+                        "professor_lima": 1,
+                        "delegado_moura": 1.8,
+                        "sr_marinho": 0.6,
+                        "coronel_brandao": 0.65,
+                    }[self.name]
+                    cu2 = cu + far * (mouth_offset * cheek + 2.9 * brow)
+                    span = cu2 - l if far > 0 else r - cu2
+                    raw = full
+                    outer = max(0, (distance - 0.31) / 0.69) ** 2.6
+                    raw += (span - (right - left) / 63 * k * w) * outer
+                    u = cu2 - far * raw
+                    if h > 151:
+                        alpha = min(1, (h - 151) / 47)
+                        u = (1 - alpha) * u + alpha * ((r + l) / 2 - far * (r - l) * distance * 0.5)
+                if self.woman:
+                    # Soften the parting over the brow and break perfect symmetry.
+                    cy2 = cy + 3.8 * exp(-(((h - 171) / 16) ** 2)) * exp(-(((x + 6) / 18) ** 2))
+                    cy2 += 0.55 * sin(x / 25) * exp(-(((h - 105) / 53) ** 2))
+                else:
+                    cy2 = cy + 0.48 * sin(x / 24) * exp(-(((h - 110) / 64) ** 2))
+                ring.append(self.point((x, y, z), skin if h < 124 else hair, (u / 345, 1 - cy2 / 460)))
             if i:
-                for j in range(steps):
+                for j in range(n):
                     self.face(
                         (prev[j - 1], prev[j], ring[j], ring[j - 1]),
-                        int(cos((j - 0.5) * 2 * pi / steps) > 0),
+                        int(cos((j - 0.5) * 2 * pi / n) > -0.10),
                     )
             else:
-                self.face(ring[::-1], 1)
+                self.face(ring[::-1])
             prev = ring
         self.face(prev)
         for s in (-1, 1):
@@ -362,7 +436,7 @@ class Figure:
                 skin,
             )
             if self.woman:
-                self.oval(x + s * 9, 8, ear_z - 21, 7, 7, 7, GOLD)
+                self.oval(x + s * 8, 12, ear_z - 21, 7, 7, 7, GOLD)
                 if not self.doctor:
                     self.tube([(x + s * 9, 8, ear_z - 22), (x + s * 9, 8, ear_z - 36)], 2, GOLD)
                     self.oval(x + s * 9, 8, ear_z - 39, 6, 6, 10, PEARL if not self.violet else "ab67b1")
@@ -409,67 +483,108 @@ class Figure:
                 [(145 * sin(j * pi / 20), 158 * cos(j * pi / 20), 1674) for j in range(41)], 3, "46301e"
             )
             self.panel([(-91, 53, 1677), (-80, 70, 1705), (-99, 8, 1694)], "251b17")
-        # Layered strands bridge the hairline at the temples and wrap to the back.
-        top = 1677 if self.detective else 1740
-        self.oval(
-            0,
-            -46,
-            top - 70 if self.detective else top - 84,
-            width + 2,
-            71,
-            70 if self.detective else 85,
-            hair,
-            24,
-        )
-        self.oval(0, -57, ear_z + 13, width - 6, 58, 63, hair, 18)
-        if self.woman:
-            self.oval(0, -94, 1583, 76, 52, 59, hair, 18)
-        for s in (-1, 1):
-            for k in range(9):
-                f = k / 9
-                w = width - 1
-                z = ear_z + 15 + (top - ear_z - 25) * f
-                path = [
-                    (s * w * 0.65, 34, z + 1),
-                    (s * w * 0.92, 21, z + 4),
-                    (s * w, 0, z),
-                    (s * w * 0.94, -42, z - 13),
-                    (s * w * 0.7, -87, z - 27),
-                    (s * w * 0.22, -109, z - 37),
-                ]
+        # A continuous scalp, stroked from hairline to crown. Sweep the part
+        # diagonally rather than stacking horizontal rings over the temples.
+        shades = {"coronel_brandao": "615349", "dona_branca": "c2b5a2", "sr_marinho": "a59684"}
+        hair = shades.get(self.name, hair)
+        top = 1696 if self.detective else 1746
+        n = 88
+        for step in range(19):
+            f = step / 18
+            ring = []
+            for j in range(n):
+                t = j * 2 * pi / n
+                a, b = sin(t), cos(t)
+                wave = sin(3 * t + 0.2)
+                base = 1592 + max(0, b) ** 0.85 * (120 + 7 * wave) + min(0, b) * 26
                 if self.woman:
-                    wave = 7 * sin(k * 1.5)
-                    path = [
-                        (s * (x * s + wave), y, h + 7 * cos(k + j)) for j, (x, y, h) in enumerate(path)
-                    ]
-                path = [(x * (1 - 0.56 * f**4), y, h) for x, y, h in path]
-                # Arc from the temple to the nape, tilted towards the crown.
-                path = [
-                    (x, y, h + sin(j * pi / 5) * 11 - 6 * (j == 0)) for j, (x, y, h) in enumerate(path)
-                ]
-                self.lock(path, [4, 10, 12, 13, 12, 5], tint(hair, 0.82 + 0.09 * (k % 4)), 8)
-            for k in range(6):
-                f = k / 6
-                path = [
-                    (s * (width - 8), 24, ear_z + 23 + f * 48),
-                    (s * (width + 2), 8, ear_z + 31 + f * 51),
-                    (s * (width + 3), -39, ear_z + 9 + f * 54),
-                    (s * (width - 6), -71, ear_z - 11 + f * 59),
-                    (s * 35, -107, ear_z - 32 + f * 65),
-                ]
-                self.lock(path, [1, 3, 4, 4, 1], tint(hair, 0.61 + 0.19 * (k % 3)), 5)
-            if self.woman:
+                    base -= max(0, 1 - b * 1.5) * 12
+                elif self.detective:
+                    base = min(1674, base - 15)
+                z = base + (top - base) * sin(f * 1.55)
+                w, y1, y2 = section(
+                    [
+                        (1490, 66, 79, -95),
+                        (1570, width - 1, 88, -105),
+                        (1610, width + 5, 95, -116),
+                        (1655, width + 6, 96, -117),
+                        (1680, width + 5, 92, -114),
+                        (1700, width, 84, -105),
+                        (1720, width * 0.82, 68, -92),
+                        (1737, width * 0.55, 40, -66),
+                        (1747, 2, -10, -14),
+                    ],
+                    z,
+                )
+                phase = 28 * t - 7 * f + sin(5 * t + 4 * f) * 0.6
+                ripple = (2.8 if self.woman else 1.4) * cos(phase) * (1 - f)
+                ring.append(
+                    self.point(
+                        (
+                            a * (w + ripple - 17 * (1 - f) ** 9) + 7 * f,
+                            (y1 + y2) / 2 + b * ((y1 - y2) / 2 + ripple - 21 * (1 - f) ** 9),
+                            z,
+                        ),
+                        tint(hair, 0.95 + 0.17 * cos(phase) + 0.1 * wave),
+                    )
+                )
+            if step:
+                self.link(prev, ring)
+            prev = ring
+        self.face(prev)
+        if not self.detective:
+            # Locks follow the swept part, tapering into the scalp.
+            part = -1 if self.rosa or self.doctor or self.violet or self.professor else 1
+            for s in (-1, 1):
+                long = s == part
                 for j in range(5):
-                    z = ear_z + 44 - j * 23
+                    t = j / 4
                     path = [
-                        (s * 57, 19, z + 10),
-                        (s * 74, 8, z + 7),
-                        (s * (86 + 5 * sin(j)), -23, z - 16),
-                        (s * 76, -67, z - 3),
-                        (s * 52, -102, z - 12),
-                        (s * 14, -131, z - 14),
+                        (-part * 24, 64 - 23 * t, 1704 + 23 * t),
+                        (s * (7 if long else 46), 78 - 32 * t, 1716 + 20 * t),
+                        (s * 46, 70 - 32 * t, 1705 + 18 * t),
+                        (s * 67, 44 - 16 * t, 1686 + 25 * t),
+                        (s * (width + 1), 7, 1659 + 37 * t),
+                        (s * (width - 2), -42, 1641 + 49 * t),
+                        (s * 46, -95, 1619 + 58 * t),
+                        (s * 12, -107, 1599 + 48 * t),
                     ]
-                    self.lock(path, [2, 9, 15, 20, 18, 6], tint(hair, 0.82 + 0.21 * (j % 3)), 10)
+                    if not long:
+                        path = path[1:]
+                    path = [
+                        (x, y, z + 6 * sin(index * 2.2 + 1.4 * t))
+                        for index, (x, y, z) in enumerate(path)
+                    ]
+                    radius = 12 if self.woman else 9
+                    self.lock(
+                        path, [2] + [radius] * (len(path) - 2) + [1], tint(hair, 0.83 + 0.1 * (j % 3)), 9
+                    )
+        if self.woman:
+            # Nape and side curls are continuous vertical waves. Vary the cut
+            # between the pinned hair, the short silver waves and the long bob.
+            bob = self.rosa or self.violet
+            self.oval(0, -90, 1570 if bob else 1586, 79, 42, 69 if bob else 55, hair, 20)
+            if self.doctor:
+                self.oval(0, -118, 1577, 61, 36, 51, hair, 18)
+            for s in (-1, 1):
+                for j in range(8):
+                    a = j * 0.202
+                    path = []
+                    for k in range(10):
+                        f = k / 9
+                        pa = a + 0.22 * sin(f * 8 + 0.28 * j) + 0.26 * f
+                        curl = sin(f * 12 + 1.5 * a)
+                        dx = width + 5 + curl * (10 if bob else 7) - 15 * f**4
+                        x = s * dx * cos(pa)
+                        y = 36 - (122 if bob else 116) * sin(pa) - 44 * f
+                        height = 1696 - 13 * j / 8 - f * (166 if bob else 139) + 7 * cos(a * 3 + f * 3)
+                        path.append((x * (0.68 + 0.32 * min(f * 4, 1)), y, height))
+                    self.lock(
+                        path,
+                        [2, 11, 15, 16, 17, 19, 19, 17, 13, 3],
+                        tint(hair, 0.87 + 0.12 * (j % 3)),
+                        9,
+                    )
 
         if self.violet:
             for k in range(3):
@@ -487,284 +602,529 @@ class Figure:
                     )
 
     def tailoring(self, coat, waist, shoulder, hem):
-        # Four horizontal sections from waist to neckline. The three abscissas
-        # follow each portrait's perspective: left seam, closure, right seam.
-        panels = {
-            "coronel_brandao": [
-                (98, 148, 236, 309),
-                (99, 154, 236, 279),
-                (108, 159, 228, 241),
-                (144, 164, 202, 226),
-            ],
-            "delegado_moura": [
-                (127, 194, 221, 288),
-                (127, 191, 218, 265),
-                (121, 182, 215, 224),
-                (155, 178, 201, 208),
-            ],
-            "dona_branca": [
-                (115, 149, 209, 301),
-                (115, 149, 221, 272),
-                (129, 158, 224, 236),
-                (155, 172, 198, 217),
-            ],
-            "dra_verde": [
-                (133, 192, 210, 289),
-                (132, 191, 211, 276),
-                (125, 179, 209, 220),
-                (152, 169, 189, 192),
-            ],
-            "madame_violeta": [
-                (140, 171, 185, 287),
-                (124, 191, 210, 273),
-                (121, 174, 199, 244),
-                (152, 169, 185, 218),
-            ],
-            "professor_lima": [
-                (116, 187, 220, 290),
-                (112, 188, 225, 267),
-                (114, 180, 219, 218),
-                (144, 172, 197, 201),
-            ],
-            "sr_marinho": [
-                (121, 150, 205, 279),
-                (122, 155, 225, 252),
-                (123, 161, 222, 202),
-                (151, 170, 196, 183),
-            ],
-            "srta_rosa": [
-                (136, 196, 222, 323),
-                (138, 197, 219, 293),
-                (131, 179, 212, 264),
-                (151, 170, 190, 237),
-            ],
-        }[self.name]
         dress = self.rosa or self.violet
-        sections = [
-            (1062, waist, 119),
-            (1238, shoulder, 163 if self.woman else 149),
-            (1360, shoulder, 117),
-            (1432, 71, 77),
+        skirt = dress or self.white
+        # One envelope from hem to neck. The back of the rib cage is flatter
+        # than the chest. The collar flares over the trapezius at shoulder level.
+        rows = [
+            (1030, waist + 3, 114, 111),
+            (1070, waist, 115, 112),
+            (1110, waist + 4, 119, 114),
+            (1150, waist + 11, 127, 118),
+            (1190, waist + 22, 140, 122),
+            (1235, shoulder - 7, 153 if self.woman else 141, 125),
+            (1278, shoulder - 5, 151 if self.woman else 138, 122),
+            (1312, shoulder - 3, 131, 118),
+            (1350, shoulder - 3, 118, 112),
+            (1378, shoulder - 6, 110, 106),
+            (1398, shoulder - 10, 101, 102),
+            (1411, shoulder - 19, 95, 97),
+            (1424, shoulder - 39, 90, 91),
+            (1435, 111, 83, 85),
+            (1444, 82, 75, 79),
+            (1456, 65, 65, 70),
+            (1472, 56, 59, 63),
+            (1490, 53, 56, 59),
+            (1510, 54, 56, 59),
+            (1545, 60, 60, 62),
         ]
-        # The painted front is part of the same manifold as the tailored back.
-        # Vary the shoulder slope and the curvature of the bust between rings.
-        n = 48
-        for i in range(13):
-            row = min(2, i // 4)
-            f = i / 4 - row
+        if skirt:
+            rows = [
+                (56, 259, 187, 244),
+                (72, 258, 186, 242),
+                (110, 250, 182, 237),
+                (275, 214, 164, 199),
+                (446, 183, 140, 167),
+                (610, 174, 130, 154),
+                (727, 183, 131, 157),
+                (791, 188, 131, 160),
+                (854, 184, 130, 154),
+                (918, 169, 124, 142),
+                (980, waist + 14, 118, 121),
+            ] + rows
+        else:
+            rows = [
+                (hem, waist + 24, 143, 148),
+                (hem + 16, waist + 24, 143, 148),
+                (827, waist + 24, 139, 148),
+                (903, waist + 21, 134, 143),
+                (967, waist + 10, 122, 124),
+            ] + rows
 
-            def between(data):
-                return [a + (b - a) * f for a, b in zip(data[row], data[row + 1])]
+        def surface(x, z, margin=0):
+            w, d, _ = section(rows, z)
+            a = x / w
+            b = max(0, 1 - a * a) ** 0.5
+            y = d * b * (1 + 0.32 * a * a)
+            if self.woman:
+                y += 10 * exp(-(((abs(a) - 0.43) / 0.29) ** 2) - ((z - 1240) / 58) ** 2)
+            return (x, y + margin, z)
 
-            z, w, d = between(sections)
-            l, mid, r, v = between(panels)
-            if row == 2:
-                w += (shoulder - 71) * f * (1 - f) * 0.95
+        rings = []
+        n = 64
+        for i, (z, w, front, back) in enumerate(rows):
             ring = []
+            shade = 0.87 + 0.13 * min(1, abs(z - 1050) / 160)
             for j in range(n):
                 t = j * 2 * pi / n
                 a, b = sin(t), cos(t)
-                x = mid + a * (r - mid if a > 0 else mid - l)
-                y = v + abs(a) ** 2 * (8 if i > 8 else 0)
-                front = b > 0
-                depth = d * b
-                if front and self.woman:
-                    depth += 10 * exp(-(((abs(a) - 0.43) / 0.28) ** 2) - ((z - 1230) / 58) ** 2)
-
-                color = (
-                    coat
-                    if not dress or z < 1300
-                    else tuple(value**0.72 for value in tint(CARDS[self.name][3]))
-                )
-                ring.append(self.point((w * a, depth, z), color, (x / 345, 1 - y / 460)))
+                x = w * a
+                depth = surface(x, z)[1] if b >= 0 else back * b * (1 + 0.20 * a * a)
+                pleat = max(0, 1 - z / 1100) if skirt else 0
+                fold = cos(12 * t + 0.3 * sin(z / 180 + 3 * t))
+                scale = 1 + pleat * (0.05 * fold + 0.015 * cos(24 * t))
+                neckline = 1232 + 64 * (abs(a) ** 0.68) if b > 0 else 1300
+                if dress and z == 1278 and b > 0:
+                    # Bring the common ring to the neckline for a clean boundary.
+                    neckline = 1278 if a * a < 0.5 else 1290
+                if z >= 1456 or (dress and z >= neckline):
+                    shadow = 0.97 - 0.27 * max(0, min(1, (z - 1444) / 48))
+                    color = tuple(c * shadow for c in self.skin[:3]) + (1,)
+                else:
+                    seam = 1 - 0.20 * exp(-(((abs(a) - 0.68) / 0.067) ** 2)) * max(
+                        0, 1 - abs(z - 1060) / 425
+                    )
+                    color = tint(coat, shade * (1 + 0.28 * pleat * fold) * seam)
+                # Skip interior vertices of the arm openings. Only the boundary
+                # is shared between the chest and the first ring of the sleeve.
+                if 1278 < z < 1424 and (12 <= j <= 20 or 44 <= j <= 52):
+                    ring.append(None)
+                    continue
+                ring.append(self.point((x * scale, depth * scale, z), color))
+                if 1190 < z < 1444 and abs(a) > 0.68:
+                    amount = 0.17 * min(1, (z - 1190) / 88, (1444 - z) / 38, (abs(a) - 0.68) / 0.20)
+                    self.blends[ring[-1]] = ("arm" + str(int(a > 0)), amount)
+                if z >= 1472:
+                    self.blends[ring[-1]] = ("head", min(0.91, (z - 1460) / 95))
+            if 1278 <= z <= 1424:
+                rings.append(ring)
             if i:
                 for j in range(n):
-                    self.face(
-                        (prev[j - 1], prev[j], ring[j], ring[j - 1]),
-                        int(cos((j - 0.5) * 2 * pi / n) > 0),
-                    )
+                    if 1278 < z <= 1424 and (12 <= j <= 21 or 44 <= j <= 53):
+                        continue
+                    self.face((prev[j - 1], prev[j], ring[j], ring[j - 1]))
             else:
                 self.face(ring[::-1])
             prev = ring
         self.face(prev)
-        dark = tint(coat, 0.58)
+        # Sew the sleeves to two openings in the chest. Follow the perimeter
+        # from the front of the armscye, around the armpit and over the shoulder.
+        self.armholes = {}
+        for side in (0, 1):
+            center = 16 if side else 48
+            step = 1 if side else -1
+            boundary = (
+                [(z, -5) for z in range(3, 6)]
+                + [(6, j) for j in range(-5, 5)]
+                + [(z, 5) for z in range(6, 0, -1)]
+                + [(0, j) for j in range(5, -5, -1)]
+                + [(z, -5) for z in range(3)]
+            )
+            indices = [rings[z][center + j * step] for z, j in boundary]
+            if side:
+                indices = [indices[0]] + indices[:0:-1]
+            self.armholes[side] = indices
+        dark = tint(coat, 0.57)
+
+        def trim(coords, c, offset=5, radius=2):
+            self.tube([surface(x, z, offset) for x, z in coords], radius, c, 6)
+
+        def weave(rows, c, lift, texture=None):
+            # Crosswise strips follow the underlying garment at a fixed offset.
+            # Sample between anchor rows so a lapel never slices through
+            # the chest, even where the curvature changes at the collarbone.
+            dense = [rows[0]]
+            for a, b in zip(rows, rows[1:]):
+                count = 1 if texture else 1 + int((b[0] - a[0]) / 18)
+                for k in range(1, count + 1):
+                    dense.append(tuple(v + (w - v) * k / count for v, w in zip(a, b)))
+            for i, (z, l, r) in enumerate(dense):
+                ring = []
+                for j in range(9):
+                    u = j / 8
+                    uv = (0, 0)
+                    if texture:
+                        a, b, h = texture[i]
+                        uv = ((a + (b - a) * u) / 345, 1 - h / 460)
+                    rgb = tint(c) if isinstance(c, str) else c
+                    shadow = 0.78 + 0.28 * sin(u * pi)
+                    if c == self.skin:
+                        shadow = 0.97 - 0.27 * max(0, min(1, (z - 1444) / 48))
+                    fabric = tuple(v * shadow for v in rgb[:3]) + (1,)
+                    ring.append(
+                        self.point(surface(l + (r - l) * u, z, lift + 2.5 * sin(u * pi)), fabric, uv)
+                    )
+                if i:
+                    for j in range(8):
+                        self.face((prev[j], prev[j + 1], ring[j + 1], ring[j]), int(bool(texture)))
+                prev = ring
+
         if dress:
-            for s in (-1, 1):
-                # Shoulder straps, or the low, pleated shawl on Violeta.
-                if self.violet:
-                    for k in range(3):
-                        self.tube(
-                            [
-                                (s * 131, -87, 1313 - k * 17),
-                                (s * 214, -8, 1314 - k * 17),
-                                (s * 216, 62, 1298 - k * 16),
-                                (s * 142, 105, 1282 - k * 16),
-                                (s * 75, 156, 1256 - k * 14),
-                                (0, 164, 1225 - k * 10),
-                            ],
-                            [15, 24, 21, 19, 15, 8],
-                            tint(coat, 1.22 - k * 0.16),
+            if self.rosa:
+                # Raised embroidered edge and velvet shoulder straps.
+                for s in (-1, 1):
+                    self.lock(
+                        [
+                            (s * 100, -98, 1258),
+                            (s * 111, -112, 1344),
+                            (s * 112, -86, 1394),
+                            (s * 112, -58, 1424),
+                            (s * 112, -21, 1437),
+                            (s * 111, 24, 1435),
+                            (s * 111, 59, 1422),
+                            surface(s * 112, 1396, 9),
+                            surface(s * 114, 1361, 10),
+                            surface(s * 118, 1310, 12),
+                            surface(s * 117, 1275, 8),
+                        ],
+                        [10, 12, 12, 11, 10, 11, 11, 11, 11, 11, 9],
+                        coat,
+                        12,
+                    )
+                    trim(
+                        [
+                            (s * x, z)
+                            for x, z in [(0, 1220), (32, 1250), (68, 1268), (94, 1275), (122, 1290)]
+                        ],
+                        tint(coat, 1.33),
+                        5,
+                        5,
+                    )
+                    for j in range(9):
+                        x = j * 13 + 5
+                        z = 1215 + 65 * (x / 123) ** 0.62
+                        self.oval(*surface(s * x, z, 8), 3, 4, 4, "bb6346", 6)
+                        trim([(s * x, z), (s * (x + 5), z - 9), (s * (x + 11), z - 2)], "b0493c", 7, 1.8)
+            else:
+                for k in range(3):
+                    for s in (-1, 1):
+                        path = [
+                            (-s * 45, -130, 1304 - 13 * k),
+                            (s * 97, -114, 1319 - 13 * k),
+                            (s * 168, -74, 1325 - 13 * k),
+                            (s * 211, -33, 1320 - 13 * k),
+                            (s * 220, 22, 1310 - 13 * k),
+                            (s * 196, 64, 1299 - 13 * k),
+                        ]
+                        path.extend(
+                            surface(s * x, z - 13 * k, 10)
+                            for x, z in [(143, 1295), (108, 1276), (65, 1258), (32, 1249), (0, 1238)]
+                        )
+                        begin = len(self.parts)
+                        self.lock(
+                            path,
+                            [12, 13, 17, 18, 19, 17, 14, 12, 12, 9, 8],
+                            tint(coat, 1.18 - k * 0.18),
                             10,
                         )
-                    self.oval(0, 171, 1226, 22, 8, 28, GOLD)
-                    self.oval(0, 178, 1226, 16, 9, 22, "8b4798")
-                else:
-                    self.tube(
-                        [
-                            (s * 139, -74, 1350),
-                            (s * 140, 1, 1397),
-                            (s * 144, 51, 1376),
-                            (s * 144, 72, 1337),
-                        ],
-                        [12, 12, 9, 3],
-                        coat,
-                        10,
-                    )
-            self.loft([(1043, 150, 129), (1067, 145, 125)], dark, 36)
-            self.oval(0, 131, 1055, 21, 6, 13, GOLD)
-            self.oval(0, 137, 1055, 14, 4, 9, coat)
+                        for idx in range(begin, len(self.parts)):
+                            w = max(0, min(1, (abs(self.vertices[idx][0]) - 0.13) / 0.085))
+                            if w:
+                                self.blends[idx] = ("arm" + str(int(s > 0)), w * 0.83)
+                self.oval(0, 172, 1228, 22, 10, 29, GOLD)
+                self.oval(0, 181, 1228, 15, 8, 21, "88458d")
+            self.loft(
+                [(1023, waist + 13, 126), (1034, waist + 13, 126), (1056, waist + 11, 125)], dark, 40
+            )
+            self.oval(0, 127, 1041, 17, 6, 11, GOLD)
+            self.oval(0, 133, 1041, 12, 4, 8, coat)
         else:
+            shirt = "c4ae82" if self.colonel else "e9dabc"
+            # Rolled collar follows the nape and joins the front lapels. Keep the
+            # throat open and use the same shoulder profile as the underlying coat.
+            for i, (z, width, depth) in enumerate(
+                [(1430, 131, 94), (1446, 98, 88), (1462, 78, 80), (1471, 67, 73), (1470, 58, 64)]
+            ):
+                ring = []
+                for j in range(33):
+                    angle = 0.84 + (2 * pi - 1.68) * j / 32
+                    ring.append(
+                        self.point(
+                            (width * sin(angle), depth * cos(angle), z),
+                            tint(coat, [0.83, 0.97, 1.16, 1.27, 0.72][i]),
+                        )
+                    )
+                if i:
+                    for j in range(32):
+                        self.face((prev[j], prev[j + 1], ring[j + 1], ring[j]))
+                prev = ring
+            if self.white or self.doctor:
+                weave(
+                    [
+                        (1120, -16, 16),
+                        (1278, -61, 61),
+                        (1350, -68, 68),
+                        (1405, -81, 81),
+                        (1430, -64, 64),
+                    ],
+                    shirt,
+                    3,
+                )
+                weave([(1341, -1, 1), (1405, -36, 36), (1435, -46, 46), (1459, -51, 51)], self.skin, 7)
+            else:
+                weave(
+                    [
+                        (1080, -4, 4),
+                        (1235, -60, 60),
+                        (1312, -70, 70),
+                        (1400, -71, 71),
+                        (1434, -63, 63),
+                        (1456, -53, 53),
+                    ],
+                    shirt,
+                    4,
+                )
+                tie = "292735" if self.marine else "36261f"
+                weave(
+                    [(1124, -3, 3), (1235, -28, 28), (1312, -24, 24), (1384, -14, 14), (1407, -16, 16)],
+                    tie,
+                    8,
+                )
+                self.loft(
+                    [(1381, 14, 10, 0, 116), (1408, 25, 13, 0, 108), (1420, 20, 10, 0, 102)], tie, 12
+                )
+                if self.professor or self.marine or self.detective:
+                    vest = tint(coat, 0.52) if not self.detective else "312b29"
+                    for s in (-1, 1):
+                        layers = [
+                            (1060, 0, 24 * s),
+                            (1120, 0, 48 * s),
+                            (1200, 0, 62 * s),
+                            (1252, 41 * s, 76 * s),
+                            (1298, 66 * s, 78 * s),
+                        ]
+                        sample = None
+                        if self.professor:
+                            sample = [
+                                (183, 192, 297),
+                                (183, 192, 289),
+                                (183, 192, 281),
+                                (180, 187, 272),
+                                (178, 181, 268),
+                            ]
+                        weave(layers, vest, 12, sample)
+                    for z in [1086, 1139, 1191]:
+                        self.oval(*surface(0, z, 14), 6, 4, 6, INK, 8)
             for s in (-1, 1):
+                if not self.white:
+                    inner = 39 if self.doctor else 14
+                    weave(
+                        [
+                            (1367, 43 * s, 44 * s),
+                            (1405, inner * s, 69 * s),
+                            (1435, (47 if self.doctor else 24) * s, 76 * s),
+                            (1466, 52 * s, 64 * s),
+                        ],
+                        shirt,
+                        12,
+                    )
+                    trim(
+                        [
+                            (43 * s, 1367),
+                            (inner * s, 1405),
+                            ((47 if self.doctor else 24) * s, 1435),
+                            (52 * s, 1466),
+                        ],
+                        tint(shirt, 0.68),
+                        14,
+                        1.6,
+                    )
+                # Notched lapels, supported all the way around the collar.
+                lapel = tint(coat, 1.29)
+                layers = [
+                    (1067, 1 * s, 4 * s),
+                    (1148, 29 * s, 63 * s),
+                    (1235, 53 * s, 106 * s),
+                    (1283, 64 * s, 128 * s),
+                    (1312, 68 * s, 139 * s),
+                    (1343, 73 * s, 101 * s),
+                    (1398, 76 * s, 103 * s),
+                    (1430, 63 * s, 80 * s),
+                    (1462, 53 * s, 66 * s),
+                ]
+                weave(layers, lapel, 15)
+                trim([(l, z) for z, l, r in layers], dark, 16, 2)
+                trim([(r, z) for z, l, r in layers[:6]], dark, 16, 2)
+                weave(
+                    [
+                        (1336, 79 * s, 80 * s),
+                        (1355, 78 * s, 136 * s),
+                        (1405, 68 * s, 102 * s),
+                        (1430, 61 * s, 82 * s),
+                        (1464, 53 * s, 65 * s),
+                    ],
+                    lapel,
+                    19,
+                )
+                trim(
+                    [(79 * s, 1336), (136 * s, 1355), (102 * s, 1405), (82 * s, 1430), (65 * s, 1464)],
+                    dark,
+                    20,
+                    2,
+                )
+                self.tube([(s * 59, 32, 1462), (s * 58, 54, 1453), surface(s * 74, 1410, 8)], 12, coat)
                 if self.colonel or self.detective:
                     self.tube(
-                        [(s * 102, 9, 1421), (s * 162, 10, 1400), (s * 216, 12, 1376)],
-                        [14, 21, 14],
-                        dark,
+                        [(s * 86, 6, 1443), (s * 150, 9, 1429), (s * 194, 8, 1410)], [12, 16, 10], dark
                     )
                     for j in range(3 if self.colonel else 1):
-                        self.oval(s * (129 + 32 * j), 26, 1412 - 12 * j, 9, 7, 7, GOLD)
-                # Back princess seams and the edge of the vent.
-                self.tube(
-                    [
-                        (s * 104, -132, hem),
-                        (s * 93, -130, 925),
-                        (s * 72, -104, 1062),
-                        (s * 87, -132, 1230),
-                        (s * 111, -98, 1360),
-                    ],
-                    2,
-                    dark,
+                        self.oval(s * (119 + 29 * j), 17, 1449 - 10 * j, 8, 6, 6, GOLD)
+                if self.detective:
+                    trim([(s * 107, 893), (s * 130, 828), (s * 156, 759)], dark, 6, 6)
+                elif not self.white:
+                    weave(
+                        [(932, s * 56, s * 142), (948, s * 56, s * 143), (967, s * 55, s * 141)],
+                        tint(coat, 1.06),
+                        5,
+                    )
+                    trim([(s * 56, 932), (s * 97, 932), (s * 142, 932)], dark, 6, 2)
+            if self.colonel:
+                for s in (-1, 1):
+                    weave(
+                        [(1080, 63 * s, 146 * s), (1125, 63 * s, 146 * s), (1174, 68 * s, 144 * s)],
+                        tint(coat, 0.94),
+                        5,
+                    )
+                    trim([(64 * s, 1080), (99 * s, 1080), (146 * s, 1080), (146 * s, 1174)], dark, 6, 2)
+                    weave(
+                        [(1140, 64 * s, 148 * s), (1158, 64 * s, 148 * s), (1175, 64 * s, 148 * s)],
+                        tint(coat, 1.19),
+                        9,
+                    )
+                    self.oval(*surface(s * 106, 1144, 12), 8, 5, 8, GOLD)
+                    self.oval(*surface(s * 95, 1378, 23), 6, 4, 9, GOLD, 8)
+                # Retain the exact order and colours of the ribbon bar on the card.
+                weave(
+                    [(1195, 80, 152), (1208, 80, 152), (1223, 80, 152)],
+                    coat,
+                    12,
+                    [(185, 229, 292), (185, 229, 285), (185, 229, 280)],
                 )
-
+            if self.marine:
+                weave([(1217, 88, 155), (1235, 110, 152), (1249, 136, 137)], "d4c5aa", 8)
+                trim([(88, 1217), (120, 1217), (155, 1217)], dark, 10, 3)
+            if self.white or self.detective:
+                self.oval(*surface(96, 1296, 21), 21, 9, 27, GOLD)
+                self.oval(*surface(96, 1296, 29), 15, 7, 19, PEARL if self.white else "704623")
+            trim([(0, z) for z in [hem + 2, 915, 967, 1030, 1070]], dark, 4, 2)
+            for z in [1059, 965, 871]:
+                self.oval(*surface(0, z, 6), 10, 5, 10, GOLD if self.colonel else dark, 8)
+            if self.detective:
+                self.loft([(941, waist + 23, 140), (979, waist + 22, 137)], dark, 36)
+                self.panel(
+                    [(-25, 142, 974), (25, 142, 974), (25, 142, 945), (-25, 142, 945)], coat, GOLD
+                )
             if self.doctor:
                 self.tube(
                     [
-                        (-106, 131, 1181),
-                        (-140, 108, 1324),
-                        (-91, 39, 1420),
-                        (-55, -59, 1427),
-                        (54, -60, 1427),
-                        (95, 41, 1417),
-                        (125, 108, 1312),
-                        (124, 127, 1235),
+                        surface(-103, 1245, 23),
+                        surface(-119, 1327, 24),
+                        (-78, 46, 1448),
+                        (-59, -53, 1444),
+                        (29, -72, 1442),
+                        (79, 24, 1445),
+                        surface(106, 1363, 24),
+                        surface(124, 1287, 16),
+                        surface(123, 1228, 6),
                     ],
-                    6,
+                    5,
                     INK,
                     8,
                 )
                 self.tube(
-                    [(-106, 131, 1181), (-143, 125, 1190), (-155, 109, 1240), (-141, 108, 1270)],
+                    [
+                        surface(x, z, 13)
+                        for x, z in [
+                            (-107, 1244),
+                            (-140, 1213),
+                            (-140, 1167),
+                            (-118, 1137),
+                            (-91, 1137),
+                            (-72, 1168),
+                            (-86, 1224),
+                            (-107, 1244),
+                        ]
+                    ],
                     4,
-                    "aba89c",
+                    "aba89b",
                 )
-                self.oval(124, 134, 1235, 21, 8, 22, "aaaca9")
-                self.oval(124, 141, 1235, 15, 5, 16, "474b48")
-            if self.professor:
-                self.tube([(133, 108, 1158), (129, 111, 1234)], 4, INK)
-                self.oval(129, 113, 1234, 5, 5, 7, GOLD)
-        if not dress:
-            # Lower panels are cut from plain cloth. The cards stop at the waist.
-            self.loft(
-                [
-                    (hem, waist + 42, 148),
-                    (hem + 21, waist + 41, 148),
-                    (915, waist + 32, 139),
-                    (1032, waist + 4, 122),
-                    (1064, waist, 119),
-                ],
-                coat,
-                40,
-                0.015,
-            )
-            for side in (-1, 1):
-                self.tube([(side * 52, 146, hem + 2), (side * 12, 144, 910), (0, 124, 1061)], 2, dark)
-                if not self.detective and not self.white:
-                    self.panel(
-                        [
-                            (side * 56, 135, 965),
-                            (side * 157, 93, 990),
-                            (side * 157, 96, 958),
-                            (side * 56, 141, 935),
-                        ],
-                        coat,
-                        dark,
-                    )
-            for z, d in [(1019, 125), (923, 142), (828, 151)]:
-                self.oval(0, d + 3, z, 10, 6, 10, GOLD if self.colonel else dark, 8)
-            if self.detective:
-                for side in (-1, 1):
-                    self.tube([(side * 107, 130, 893), (side * 161, 104, 761)], 7, dark)
-                self.loft([(937, 207, 143), (981, 200, 139)], dark, 32)
-                self.panel(
-                    [(-26, 151, 980), (26, 151, 980), (26, 151, 949), (-26, 151, 949)], coat, GOLD
-                )
-        if self.violet:
-            self.oval(0, 139, 1336, 8, 7, 11, "85366d")
+                self.oval(*surface(123, 1228, 9), 21, 9, 22, "aba699")
+                self.oval(*surface(123, 1228, 17), 15, 5, 16, "474b48")
+        if dress or self.white:
+            for row in range(2 if self.white else 1):
+                path = []
+                for k in range(-10, 11):
+                    f = k / 10
+                    x = f * 73
+                    z = (1378 if self.white else 1355) + 74 * f * f - 19 * row
+                    p = surface(x, z, 12)
+                    path.append(p)
+                    if self.violet and k % 3 == 0:
+                        self.oval(*p, 8, 6, 9, "7e3c80", 8)
+                    else:
+                        self.oval(*p, 5, 5, 5, PEARL if not self.violet else GOLD, 6)
+                self.tube(path, 2, GOLD, 5)
+            if not self.white:
+                self.oval(*surface(0, 1333, 10), 12, 8, 17, GOLD)
+                self.oval(*surface(0, 1333, 16), 8, 6, 12, "981834" if self.rosa else "7c3685")
 
     def body(self):
-        _, coat, _, skin, *_ = CARDS[self.name]
-        skin = tuple(value**0.72 for value in tint(skin))
-        dark = tint(coat, 0.57)
+        coat = CARDS[self.name][1]
+        skin = self.skin
         dress = self.rosa or self.violet
         suit = "312b29" if self.detective else coat
-        waist = 139 if self.woman else 176
-        shoulder = 177 if self.woman else 209
-        self.loft([(1360, 84, 76), (1430, 62, 66), (1501, 51, 57), (1542, 61, 67)], skin)
+        waist = (131 if dress else 147) if self.woman else (173 if self.colonel else 164)
+        shoulder = 174 if self.woman else 193
         for side, s in enumerate((-1, 1)):
             self.bone = "leg" + str(side)
             x = 89 * s
+            foot = x + s * 15
+            # Taper at instep and ankle, with a discrete sole and heel.
+            self.loft(
+                [(0, 54, 119, foot, 47), (9, 56, 122, foot, 47), (18, 56, 121, foot, 47)], "171316", 24
+            )
             self.loft(
                 [
-                    (0, 62, 127, x, 38),
-                    (16, 63, 131, x, 39),
-                    (44, 58, 124, x, 37),
-                    (68, 54, 91, x, 14),
-                    (111, 48, 64, x),
+                    (15, 55, 119, foot, 47),
+                    (31, 56, 117, foot, 47),
+                    (43, 54, 108, foot, 42),
+                    (57, 51, 85, foot, 26),
+                    (76, 48, 68, foot, 9),
+                    (104, 44, 58, foot, 3),
+                    (142, 42, 52, foot, 1),
                 ],
                 INK,
+                24,
             )
             if not (dress or self.white):
+                fit = 0.89 if self.woman else 1.0
                 self.loft(
                     [
-                        (69, 76, 83, x),
-                        (98, 78, 84, x),
-                        (122, 71, 76, x),
-                        (398, 70, 82, x),
-                        (473, 76, 85, x, 9),
-                        (510, 72, 78, x, 10),
-                        (810, 89, 104, x),
-                        (943, 92, 107, x),
+                        (h, w * fit, d * fit, x + s * max(0, 1 - h / 520) * 17, y)
+                        for h, w, d, y in [
+                            (77, 69, 79, 6),
+                            (97, 69, 80, 6),
+                            (118, 65, 72, 1),
+                            (144, 64, 70, 0),
+                            (205, 64, 72, -6),
+                            (285, 71, 81, -10),
+                            (375, 70, 78, -5),
+                            (425, 67, 74, -2),
+                            (459, 67, 76, 6),
+                            (480, 69, 78, 9),
+                            (502, 70, 79, 9),
+                            (532, 72, 82, 8),
+                            (670, 78, 91, 0),
+                            (750, 84, 99, -2),
+                            (840, 91, 106, -5),
+                            (915, 91, 107, -5),
+                        ]
                     ],
-                    tint(suit, 0.65),
+                    tint(suit, 0.71),
+                    24,
                 )
-                self.tube([(x, 84, 104), (x, 95, 475), (x, 106, 797)], 2, dark)
         self.bone = "spine"
-        if dress or self.white:
-            self.loft(
-                [
-                    (62, 279, 244, 0, -28),
-                    (84, 275, 243, 0, -28),
-                    (328, 224, 190, 0, -13),
-                    (637, 185, 148),
-                    (845, 197, 148),
-                    (918, 181, 142),
-                    (1064, 142 if dress else 134, 120),
-                ],
-                coat,
-                60,
-                0.041,
-            )
-        hem = 528 if self.detective else (882 if dress else 774)
+        hem = 542 if self.detective else 786
         self.tailoring(coat, waist, shoulder, hem)
         # Arm and hand poses are authored in the same local space as their props.
         self.elbows = {}
@@ -953,8 +1313,123 @@ class Figure:
                 1,
             )
 
+    def sleeve(self, side, shoulder, elbow, wrist, coat, skin):
+        """Sweep one surface through each bent arm, weighting the elbow arc."""
+        s = 2 * side - 1
+        bare = self.violet or self.rosa
+        radius = (55 if bare else 63) if self.woman else 69
+        joint = (37 if bare else 49) if self.woman else 52
+        cap = Vector((s * (shoulder - 3), 0, 1351))
+        upper = (elbow - cap).normalized()
+        lower = (wrist - elbow).normalized()
+        # Each station contains a center, radius and forearm influence.
+        stations = [(cap.lerp(elbow, 0.36), radius * 0.94, 0), (cap.lerp(elbow, 0.55), radius * 0.87, 0)]
+        start = elbow - upper * 92
+        stop = elbow + lower * 92
+        for j in range(9):
+            f = j / 8
+            center = start.lerp(elbow, f).lerp(elbow.lerp(stop, f), f)
+            # Narrow the inner fold while allowing the outside of the joint to round.
+            width = joint + 4 * (2 * f - 1) ** 2
+            if not bare:
+                width += 1.2 * sin(3 * pi * f)
+            stations.append((center, width, f * f * (3 - 2 * f)))
+        wrist_width = 26 if bare else 40
+        for f, r in [
+            (0.55, joint + 1),
+            (0.68, joint - 3),
+            (0.83, wrist_width + 3),
+            (0.91, wrist_width + 2),
+            (0.97, wrist_width + 1),
+            (1, wrist_width),
+        ]:
+            stations.append((elbow.lerp(wrist, f), r, 1))
+        up = "arm" + str(side)
+        down = "forearm" + str(side)
+        self.elbows[down] = (-elbow.x * 0.001, elbow.y * 0.001, elbow.z * 0.001)
+        n = 32
+        prev = self.armholes[side]
+        self.bone = up
+        shoulder_rings = [prev]
+        for cx, h, dx, dz, depth in [
+            (shoulder - 4, 1341, 28, 69, 67),
+            (shoulder + 6, 1325, radius * 0.74, 66, radius * 1.07),
+            (shoulder + 14, 1297, radius * 0.91, 46, radius * 1.05),
+            (shoulder + 19, 1264, radius * 0.94, 21, radius),
+        ]:
+            ring = []
+            for j in range(n):
+                angle = 2 * pi * j / n
+                a, b = -s * sin(angle), cos(angle)
+                color = skin if bare else coat
+                idx = self.point((s * (cx + dx * a), depth * b + 8, h + dz * a), color)
+                ring.append(idx)
+            self.link(prev, ring)
+            prev = ring
+            shoulder_rings.append(ring)
+        for k, (center, r, weight) in enumerate(stations[1:], 1):
+            axis = (stations[min(k + 1, len(stations) - 1)][0] - stations[max(0, k - 1)][0]).normalized()
+            if k == 1:
+                u = Vector((0, 1, 0))
+            u = (u - axis * u.dot(axis)).normalized()
+            v = u.cross(axis)
+            ring = []
+            fabric = coat if not bare or self.violet and k >= 3 else skin
+            for j in range(n):
+                angle = j * 2 * pi / n
+                fold = 0
+                if not bare:
+                    fold = 1.7 * sin(2.4 * k + 1.8 * cos(angle)) * exp(-(((k - 7) / 5) ** 2))
+                offset = (u * cos(angle) + v * sin(angle) * 0.94) * (r + fold)
+                self.bone = up if weight < 1 else down
+                idx = self.point(center + offset, fabric)
+                if 0 < weight < 1:
+                    self.blends[idx] = (down, weight)
+                ring.append(idx)
+            self.link(prev, ring)
+            if k <= 2:
+                shoulder_rings.append(ring)
+            prev = ring
+        self.face(prev)
+        # Short edges on the inside bend need smaller weight changes than
+        # the broad outside of the deltoid. Divide each step by the lever arm.
+        pivot = Vector((-s * (0.17 if self.woman else 0.19), 0, 1.35 * self.height_scale))
+
+        def relative_length(a, b):
+            p, q = Vector(self.vertices[a]), Vector(self.vertices[b])
+            lever = ((p + q) * 0.5 - pivot).length
+            return (p - q).length / max(0.07, lever)
+
+        for column in zip(*shoulder_rings):
+            arc = [0]
+            for a, b in zip(column, column[1:]):
+                arc.append(arc[-1] + relative_length(a, b))
+            base = self.blends[column[0]][1]
+            for idx, dist in zip(column[1:-1], arc[1:-1]):
+                influence = base + (1 - base) * dist / arc[-1]
+                self.blends[idx] = ("spine", 1 - influence)
+        # The exporter triangulates the sleeve. Limit weight gradients across
+        # either diagonal without changing the attachment to the chest or elbow.
+        for first, second in zip(shoulder_rings[1:-2], shoulder_rings[2:-1]):
+            for j, a in enumerate(first):
+                for b in (second[j - 1], second[(j + 1) % n]):
+                    wa, wb = self.blends[a][1], self.blends[b][1]
+                    excess = wa - wb - 0.88 * relative_length(a, b)
+                    if excess > 0:
+                        self.blends[a] = ("spine", wa - excess / 2)
+                        self.blends[b] = ("spine", wb + excess / 2)
+        if not bare:
+            self.tube(
+                [wrist - lower * 34, wrist - lower * 22, wrist - lower * 6], [44, 45, 43], coat, 16
+            )
+            self.tube([wrist - lower * 7, wrist + lower * 7], [37, 35], PEARL, 16)
+            for j in range(3):
+                p = wrist - lower * (26 + j * 16) - v * s * 40
+                self.oval(*p, 5, 5, 5, GOLD if self.colonel or self.doctor else INK, 7)
+        else:
+            self.oval(*wrist, 24, 24, 24, coat if self.violet else skin, 12)
+
     def arms(self, coat, skin, shoulder):
-        dress = self.rosa or self.violet
         for side, s in enumerate((-1, 1)):
             self.bone = "arm" + str(side)
             x = shoulder * s
@@ -964,8 +1439,8 @@ class Figure:
                 side == 0
                 and (self.professor or self.detective or self.white or self.doctor or self.violet)
             )
-            elbow = Vector((x * 1.23, 51 if raised else 15, 1081))
-            wrist = Vector((x * 1.23, 68, 824))
+            elbow = Vector((x * 1.22, 50 if raised else 14, 1082))
+            wrist = Vector((x * 1.14, 63, 814))
             if raised:
                 wrist = Vector((s * 151, 246, 1006))
                 if self.violet:
@@ -982,67 +1457,7 @@ class Figure:
                     wrist = Vector((-146, 223, 990))
                 if self.doctor and side:
                     wrist = Vector((197, 221, 1044))
-            sleeve = skin if dress else coat
-            radius = 59 if dress else 73
-            joint = 44 if dress else 54
-            self.loft(
-                [
-                    (elbow.z - 22, joint * 0.86, joint * 0.85, elbow.x, elbow.y),
-                    (elbow.z + 5, joint, joint, elbow.x, elbow.y),
-                    (1150, joint + 4, joint + 6, x * 1.17, elbow.y * 0.73),
-                    (1240, radius - 4, radius, x * 1.09, 9),
-                    (1320, radius, radius, x),
-                    (1352, radius * 0.93, radius * 0.96, x * 0.98),
-                    (1378, radius * 0.67, radius * 0.7, x * 0.94),
-                    (1392, radius * 0.29, radius * 0.36, x * 0.87),
-                ],
-                sleeve,
-                18,
-            )
-            self.bone = "forearm" + str(side)
-            self.elbows[self.bone] = (-elbow.x * 0.001, elbow.y * 0.001, elbow.z * 0.001)
-            fore = coat if self.violet else sleeve
-            direction = (wrist - elbow).normalized()
-            self.oval(*elbow, joint, joint, joint, fore, 14)
-            f = [0, 0.11, 0.22, 0.35, 0.57, 0.83, 0.93, 1]
-            widths = [
-                joint,
-                joint + 3,
-                joint + 5,
-                joint + 2,
-                joint - 4,
-                joint - 11,
-                joint - 14,
-                joint - 16,
-            ]
-            self.tube([elbow.lerp(wrist, v) for v in f], widths, fore, 16)
-            if not dress:
-                for u in (0.14, 0.24):
-                    p = elbow.lerp(wrist, u)
-                    self.tube(
-                        [p - direction * 13, p - direction * 4, p + direction * 7],
-                        [56, 61, 56],
-                        coat,
-                        14,
-                    )
-                self.tube(
-                    [wrist - direction * 34, wrist - direction * 19, wrist - direction * 8],
-                    [45, 46, 45],
-                    coat,
-                    16,
-                )
-                self.tube([wrist - direction * 9, wrist + direction * 6], [38, 36], PEARL, 16)
-                for j in range(3):
-                    p = wrist - direction * (28 + j * 17) + Vector((s * 40, 15, 0))
-                    self.oval(*p, 5, 6, 6, GOLD if self.colonel or self.doctor else INK, 7)
-            if self.violet:
-                self.tube([elbow, elbow + Vector((-16 * s, -5, 56))], [47, 54], coat, 16)
-                self.tube(
-                    [elbow + Vector((-16 * s, -5, 56)), elbow + Vector((-16 * s, -5, 63))],
-                    50,
-                    "68295d",
-                    16,
-                )
+            self.sleeve(side, shoulder, elbow, wrist, coat, skin)
             self.hand(wrist, s, raised, tint(coat, 0.77) if self.violet else skin)
             if side == self.holder:
                 self.prop()
@@ -1082,17 +1497,18 @@ class Figure:
         elif self.marine:
             active = 0
         sign = 1 if active else -1
+        rotate("hips", 0, 0, 2 * stride)
         rotate(
             "spine",
             -1.25 * idle - 4 * push - 2 * point + 4 * react - 7 * bow + 3 * cheer,
             1.6 * stride + sign * intent,
-            3 * stride + sign * 5 * intent,
+            3 * stride + sign * 5 * intent + 2 * idle,
         )
         rotate(
             "head",
             1.5 * idle + 1.2 * stride - 5 * point + 7 * react - 18 * bow + 7 * cheer,
             -3 * react,
-            -sign * 9 * point + 6 * react + 2 * sin(phase) * idle,
+            -sign * 9 * point + 6 * react + 2 * sin(phase) * idle - 5 * idle,
         )
         for side in (0, 1):
             s = 2 * side - 1
@@ -1103,6 +1519,7 @@ class Figure:
             lag = pulse(0.20, 0.53, 0.72, 1) if side == active and clip in ("Suggest", "OpenDoor") else 0
             support = self.white or self.professor or self.doctor
             swing = (0.7 if support else 2 if raised else 17) * s * stride
+            relaxed = (1 - action) * (1 - cheer) if not raised else 0
             if holds:
                 lift = idle * (4 if self.violet else 1.5) + 5 * react + 7 * cheer - 3 * bow
                 rotate(f"arm{side}", swing + lift * 0.34 + 2 * intent, 0, -s * 2 * react)
@@ -1121,19 +1538,26 @@ class Figure:
             else:
                 rotate(
                     f"arm{side}",
-                    swing + 58 * action + 12 * react + 76 * cheer - 4 * bow,
+                    swing + 58 * action + 12 * react + 70 * cheer - 4 * bow - relaxed * (3 + 2 * s),
                     s * (3 + 6 * action + 14 * cheer),
                     0,
                 )
                 rotate(
                     f"forearm{side}",
-                    4 + 5 * max(0, s * stride) + 23 * action + 5 * lag + 15 * react + 43 * cheer + idle,
+                    4
+                    + 5 * max(0, s * stride)
+                    + 23 * action
+                    + 5 * lag
+                    + 15 * react
+                    + 48 * cheer
+                    + idle
+                    + relaxed * (9 + 5 * s),
                 )
                 rotate(
                     f"wrist{side}",
                     -4 * stride + 5 * point * lag + 12 * push * lag,
                     -s * 4 * lag,
-                    s * 37 * push * lag,
+                    s * (37 * push * lag + relaxed * 14),
                 )
             scale = 0.32 if self.white or self.violet or self.rosa else 1
             swing_phase = phase + side * pi
@@ -1202,16 +1626,23 @@ class Figure:
 
     def build(self, scene):
         self.body()
+        # The hips carry the hem, buttons and belt while the upper body bows.
+        for i, name in enumerate(self.parts):
+            if name == "spine" and i not in self.blends:
+                z = self.vertices[i][2] * 1000 / self.height_scale
+                if z < 1100:
+                    self.blends[i] = ("hips", min(1, (1100 - z) / 230))
         for side in (0, 1):
             x = 89 * (2 * side - 1)
-            self.joint(f"knee{side}", (x, 9, 478), (x, 0, 90), f"leg{side}")
-            self.joint(f"ankle{side}", (x, 0, 90), (x, 120, 38), f"knee{side}")
+            foot = 104 * (2 * side - 1)
+            self.joint(f"knee{side}", (x, 9, 478), (foot, 0, 90), f"leg{side}")
+            self.joint(f"ankle{side}", (foot, 0, 90), (foot, 120, 38), f"knee{side}")
         for i, part in enumerate(self.parts):
             if not part.startswith("leg"):
                 continue
             z = self.vertices[i][2] * 1000 / self.height_scale
             knee = "knee" + part[-1]
-            if z <= 111:
+            if z <= 118:
                 self.parts[i] = "ankle" + part[-1]
                 if z >= 68:
                     self.blends[i] = (knee, (z - 60) / 60)
@@ -1262,10 +1693,11 @@ class Figure:
         bpy.ops.object.mode_set(mode="EDIT")
         bones = rig.data.edit_bones
         pivots = dict(
+            hips=(0, 0.85),
             spine=(0, 1),
-            head=(0, 1.46),
-            arm0=(0.195, 1.335),
-            arm1=(-0.195, 1.335),
+            head=(0, 1.52),
+            arm0=(0.17 if self.woman else 0.19, 1.35),
+            arm1=(-0.17 if self.woman else -0.19, 1.35),
             leg0=(0.089, 0.86),
             leg1=(-0.089, 0.86),
         )
