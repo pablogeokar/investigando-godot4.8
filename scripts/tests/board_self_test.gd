@@ -14,6 +14,7 @@ func check(condition: bool, message: String) -> void:
 func _ready() -> void:
 	await get_tree().process_frame
 	check(_layout(), "Construção interrompida.")
+	_check_weapons()
 	check(await _portals(), "Animação interrompida.")
 	check(await _movement(), "Movimento interrompido.")
 	check(await _camera(), "Câmera interrompida.")
@@ -22,6 +23,38 @@ func _ready() -> void:
 	if failures == 0:
 		print("Fase 3 aprovada. 341 ladrilhos, 11 maquetes, 16 portas, 4 alçapões, 8 peões e 3 vistas.")
 	get_tree().quit(0 if failures == 0 else 1)
+
+
+func _check_weapons() -> void:
+	var state := world.game.snapshot()
+	var original := board.weapons.duplicate()
+	check(original.size() == 8, "Oito armas na maquete.")
+	for room: RoomExterior3D in board.rooms.values():
+		for id: StringName in state.weapons:
+			state.weapons[id] = room.data.id
+		board.sync(state)
+		var occupied: Array[Vector2] = []
+		for id: StringName in state.weapons:
+			var prop := board.weapons[id]
+			check(prop == original[id] and prop.weapon_id == id and prop.get_parent() == room,
+					"Arma duplicada ou fora da sala " + id)
+			var point := Vector2(prop.position.x, prop.position.z)
+			var edge := Vector2(room.data.bounds.size) * 0.5 - point.abs()
+			check(minf(edge.x, edge.y) >= 0.36, "Arma fora da maquete " + id)
+			for other: Vector2 in occupied:
+				check(point.distance_to(other) >= 0.72, "Armas sobrepostas em " + room.data.id)
+			occupied.append(point)
+			if room.hatch:
+				var hatch := room.hatch.position
+				check(point.distance_to(Vector2(hatch.x, hatch.z)) >= 0.94,
+						"Arma sobre o alçapão de " + room.data.id)
+	state.weapons.erase(&"faca")
+	board.sync(state)
+	check(not board.weapons.has(&"faca") and board.weapons.size() == 7, "Remoção de arma.")
+	board.sync(world.game.state)
+	for id: StringName in world.game.state.weapons:
+		check(board.weapons[id].get_parent() == board.rooms[world.game.state.weapons[id]],
+				"Restauração da arma " + id)
 
 
 func _check_character(pawn: Pawn3D) -> void:

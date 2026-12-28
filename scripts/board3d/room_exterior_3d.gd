@@ -30,7 +30,6 @@ var occupants := Node3D.new()
 var caption: Label3D
 var _kit := K.new()
 var _pins: Array[StringName] = []
-var _weapons := -1
 var _x: float
 var _z: float
 
@@ -200,7 +199,7 @@ func _sign() -> void:
 	if data.id == &"escritorio" or data.id == &"adega":
 		plaque.position.x = -0.69
 		plaque.position.z = _z - 0.26
-	if data.id == &"area_da_piscina":
+	if data.id in [&"area_da_piscina", &"quarto_principal", &"hall_central"]:
 		plaque.position.z = _z - 0.19
 		plaque.position.y = 0.53
 	add_child(plaque)
@@ -217,19 +216,14 @@ func _sign() -> void:
 	plaque.add_child(occupants)
 
 
-func set_badges(ids: Array[StringName], weapons: int) -> void:
-	if _pins == ids and _weapons == weapons:
+func set_badges(ids: Array[StringName]) -> void:
+	if _pins == ids:
 		return
 	_pins = ids.duplicate()
-	_weapons = weapons
 	for child: Node in occupants.get_children():
 		child.free()
-	if weapons > 0:
-		var badge := K.label(occupants, "×%d" % weapons, Vector3.ZERO, 0.375, K.CREAM, 0)
-		badge.outline_size = 26
-		badge.outline_modulate = K.INK
 	for i: int in range(ids.size()):
-		var p := Vector3(-0.52 - i * 0.36, 0, 0)
+		var p := Vector3(-0.18 - i * 0.36, 0, 0)
 		_kit.disc(p, 0.36, 0.36, K.GOLD, K.Shape.BALL)
 		_kit.disc(p + Vector3(0, 0, 0.065), 0.31, 0.31, AssetRegistry.cards[ids[i]].accent_color, K.Shape.BALL)
 	_kit.build(occupants, null, false)
