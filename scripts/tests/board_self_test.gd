@@ -142,6 +142,10 @@ func _layout() -> bool:
 		var center := BoardLayout.grid_to_world(room.bounds.position).lerp(
 				BoardLayout.grid_to_world(room.bounds.end - Vector2i.ONE), 0.5)
 		check(facade.position.is_equal_approx(center), "Centro de " + room.display_name)
+		var furniture := facade.get_node_or_null("Furniture")
+		check(furniture != null and furniture.scene_file_path.get_file() == str(room.id) + ".glb"
+				and not furniture.find_children("*", "MeshInstance3D", true, false).is_empty(),
+				"Mobiliário de " + room.display_name)
 		check(facade.caption.text == room.display_name.to_upper(), "Grafia de " + room.display_name)
 		for door: RoomData.Door in room.doors:
 			var mesh := board.doors[door.cell]

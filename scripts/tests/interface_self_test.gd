@@ -35,6 +35,31 @@ func curtain(index: int) -> void:
 	check(hud.viewer == index, "Destinatário da cortina.")
 
 
+func check_notepad_columns(players: Array[PlayerState]) -> void:
+	for owner: PlayerState in players:
+		var panel := NotepadPanel.new()
+		panel.draw_notes(owner, players, panel.queue_free)
+		var grid := panel.find_children("*", "GridContainer", true, false)[0] as GridContainer
+		var expected := ["Carta", "Eu"]
+		for seat: PlayerState in players:
+			if seat.index != owner.index:
+				expected.append("J%d" % (seat.index + 1))
+		check(grid.columns == expected.size(), "Uma coluna por jogador.")
+		for i: int in range(expected.size()):
+			check(grid.get_child(i).text == expected[i], "Cabeçalho do bloco de " + owner.name)
+		for id: StringName in panel._rows:
+			var row: Array = panel._rows[id]
+			var start: int = row[0].get_index()
+			check(start % grid.columns == 0, "Alinhamento das cartas no bloco.")
+			for seat: PlayerState in players:
+				var column := expected.find("Eu" if seat == owner else "J%d" % (seat.index + 1))
+				var cell: Button = row[2][seat.index]
+				check(cell.get_index() == start + column, "Posição das marcas de " + seat.name)
+				check(cell.text == NotepadPanel.SIGNS[owner.notepad.marks[id][seat.index]],
+						"Marcas iniciais de " + seat.name)
+		panel.free()
+
+
 func dice() -> void:
 	for i in range(6):
 		var orientation := Basis(Quaternion(DiceTray3D.NORMALS[i], Vector3.UP))
@@ -100,6 +125,7 @@ func _ready() -> void:
 	hud = app.screen.get_child(0)
 	var first := hud.game.state.current_index
 	await curtain(first)
+	check_notepad_columns(hud.game.state.players)
 	var hand := hud.game.state.active().hand.duplicate()
 	press("Ver minhas cartas")
 	var cards := hud.hud.find_children("*", "TextureButton", true, false)
