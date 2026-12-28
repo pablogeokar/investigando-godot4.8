@@ -37,6 +37,8 @@ func _ready() -> void:
 	game.pawn_and_weapon_summoned.connect(_summon)
 	game.turn_started.connect(_on_turn)
 	game.reachable_targets_ready.connect(_targets)
+	game.match_started.connect(_reset_poses)
+	game.player_eliminated.connect(_on_elimination)
 	game.game_over.connect(_on_finish)
 	if preview_mode:
 		start_preview()
@@ -90,8 +92,27 @@ func _on_turn(_index: int, _actions: Dictionary) -> void:
 		_complete()
 
 
-func _on_finish(_winner: int, _solution: Dictionary, _reason: String) -> void:
+func _reset_poses(_players: Array[PlayerState], _weapons: Dictionary) -> void:
+	for pawn: Pawn3D in board.pawns.values():
+		pawn.animate(&"Idle")
+
+
+func _result_pose(index: int, clip: StringName) -> void:
+	if index < 0 or index >= game.state.players.size():
+		return
+	var id := game.state.players[index].suspect_id
+	board.pawns[id].animate(clip)
+	if transitions.active:
+		transitions.active.play_character(id, clip)
+
+
+func _on_elimination(index: int, _guess: Dictionary) -> void:
+	_result_pose(index, &"Eliminated")
+
+
+func _on_finish(winner: int, _solution: Dictionary, _reason: String) -> void:
 	running = false
+	_result_pose(winner, &"Celebrate")
 	if transitions.active:
 		busy = true
 		await transitions.leave(animation_speed)
@@ -157,7 +178,7 @@ func _walk(id: StringName, path: Array[Vector2i], entered: StringName) -> void:
 		if board.doors.has(cell) and entered != &"":
 			var door := board.doors[cell]
 			pawn.face(point)
-			pawn.animate(&"OpenDoor")
+			pawn.animate(&"OpenDoor", 1.05 / animation_speed)
 			if rig.cinematic:
 				rig.door_entry_push(door)
 			transitions.request(entered)

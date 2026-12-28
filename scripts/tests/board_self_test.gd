@@ -29,6 +29,30 @@ func _check_character(pawn: Pawn3D) -> void:
 	var rig := model.find_children("*", "Skeleton3D", true, false)
 	var meshes := model.find_children("*", "MeshInstance3D", true, false)
 	check(rig.size() == 1 and not meshes.is_empty(), "Modelo incompleto de %s." % pawn.id)
+	if rig.size() != 1:
+		return
+	var skeleton := rig[0] as Skeleton3D
+	for side in range(2):
+		var arm := skeleton.find_bone("arm%d" % side)
+		var forearm := skeleton.find_bone("forearm%d" % side)
+		check(arm >= 0 and forearm >= 0 and skeleton.get_bone_parent(forearm) == arm,
+				"Articulação do cotovelo %d de %s." % [side, pawn.id])
+		var wrist := skeleton.find_bone("wrist%d" % side)
+		check(wrist >= 0 and skeleton.get_bone_parent(wrist) == forearm, "Punho de %s." % pawn.id)
+		for digit: String in ["thumb", "index", "middle", "ring", "little"]:
+			var parent := wrist
+			for joint_index in range(3):
+				var key := "%s%d_%d" % [digit, side, joint_index]
+				var bone := skeleton.find_bone(key)
+				check(bone >= 0 and skeleton.get_bone_parent(bone) == parent,
+						"Falange %s de %s." % [key, pawn.id])
+				parent = bone
+	var grip := skeleton.find_bone("accessory")
+	var holders := {&"dona_branca": 0, &"delegado_moura": 0, &"professor_lima": 1,
+			&"dra_verde": 1, &"madame_violeta": 1}
+	if holders.has(pawn.id):
+		check(grip >= 0 and skeleton.get_bone_parent(grip) == skeleton.find_bone("wrist%d" % holders[pawn.id]),
+				"Acessório sem apoio no punho de %s." % pawn.id)
 	if meshes.size() == 1:
 		var body := meshes[0] as MeshInstance3D
 		var bounds := body.mesh.get_aabb()
@@ -49,6 +73,49 @@ func _check_character(pawn: Pawn3D) -> void:
 		check(animation.get_track_count() > 0 and animation.length > 0.0, "Clipe vazio em " + label)
 		player.play(clip)
 		player.advance(animation.length * 0.5)
+		if clip in [&"OpenDoor", &"Suggest"]:
+			var active := 1 if clip == &"Suggest" else 0
+			if holders.has(pawn.id):
+				active = 1 - int(holders[pawn.id])
+			elif pawn.id == &"sr_marinho":
+				active = 0
+			var joint := skeleton.find_bone("forearm%d" % active)
+			if joint >= 0:
+				var rest := skeleton.get_bone_rest(joint).basis.get_rotation_quaternion()
+				check(rest.angle_to(skeleton.get_bone_pose_rotation(joint)) > 0.15,
+						"Cotovelo imóvel em " + label)
+			for digit: String in ["thumb", "index", "middle", "ring", "little"]:
+				for segment in range(3):
+					var bone := skeleton.find_bone("%s%d_%d" % [digit, active, segment])
+					if bone >= 0:
+						var rest := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+						check(rest.angle_to(skeleton.get_bone_pose_rotation(bone)) > 0.01,
+								"Falange imóvel em %s / %s / %d." % [label, digit, segment])
+			if clip == &"Suggest":
+				var index := skeleton.find_bone("index%d_1" % active)
+				var middle := skeleton.find_bone("middle%d_1" % active)
+				if index >= 0 and middle >= 0:
+					var index_angle := skeleton.get_bone_rest(index).basis.get_rotation_quaternion().angle_to(
+							skeleton.get_bone_pose_rotation(index))
+					var middle_angle := skeleton.get_bone_rest(middle).basis.get_rotation_quaternion().angle_to(
+							skeleton.get_bone_pose_rotation(middle))
+					check(middle_angle - index_angle > 0.08, "Indicador sem movimento independente em " + label)
+			if pawn.id == &"dona_branca":
+				var rib := skeleton.find_bone("rib_12")
+				check(rib >= 0 and skeleton.get_bone_parent(rib) == grip and
+						not skeleton.get_bone_pose(rib).is_equal_approx(skeleton.get_bone_rest(rib)),
+						"Leque sem articulação em " + label)
+		if grip >= 0:
+			for progress: float in [0.0, 0.25, 0.5, 0.75, 1.0]:
+				player.seek(animation.length * progress, true)
+				check(skeleton.get_bone_pose(grip).is_equal_approx(skeleton.get_bone_rest(grip)),
+						"Objeto solto em " + label)
+		if loop:
+			for track in animation.get_track_count():
+				if animation.track_get_type(track) == Animation.TYPE_ROTATION_3D:
+					var start := animation.rotation_track_interpolate(track, 0.0)
+					var end := animation.rotation_track_interpolate(track, animation.length - 0.0001)
+					check(start.angle_to(end) < 0.015, "Salto de rotação em " + label)
 	player.play(&"RESET")
 	player.advance(0.0)
 	pawn.animate(&"Idle")

@@ -128,10 +128,16 @@ func _sync_group(locations: Dictionary, models: Dictionary[StringName, Node3D],
 			model.global_transform = marker.global_transform
 
 
-func _play(model: Node3D, clip: StringName) -> void:
+func play_character(id: StringName, clip: StringName) -> void:
+	if characters.has(id):
+		_play(characters[id], clip)
+
+
+func _play(model: Node3D, clip: StringName, duration := 0.0) -> void:
 	var player := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if player and player.has_animation(clip):
-		player.play(clip, 0.12)
+		var rate := player.get_animation(clip).length / duration if duration > 0.0 else 1.0
+		player.play(clip, minf(0.12, 0.12 / rate), rate)
 
 
 func door(open: bool, duration: float) -> Tween:
@@ -171,18 +177,17 @@ func enter(actor: StringName, secret: bool, speed: float) -> void:
 		var model := characters[actor]
 		var end := model.position
 		model.position = end + Vector3(0, 0, -0.96)
-		_play(model, &"Walk")
+		_play(model, &"Walk", 0.92 / speed)
 		var walk := create_tween().set_trans(Tween.TRANS_SINE)
 		for step: int in range(2):
-			walk.tween_property(model, "position", end + Vector3(0, 0.069, -0.72 + 0.48 * step), 0.23 / speed)
+			walk.tween_property(model, "position", end + Vector3(0, 0.025, -0.72 + 0.48 * step), 0.23 / speed)
 			walk.tween_property(model, "position", end + Vector3(0, 0, -0.48 + 0.48 * step), 0.23 / speed)
 			walk.tween_callback(AudioManager.step.bind(room_id))
+		walk.tween_callback(_play.bind(model, &"Idle"))
 	await _camera_motion.finished
 	overview.make_current()
 	entry.transform = initial
 	entry.fov = fov
-	if characters.has(actor):
-		_play(characters[actor], &"Idle")
 
 
 func present_suggestion(state: MatchState, suspect: StringName, item: StringName, speed: float) -> void:
@@ -191,9 +196,9 @@ func present_suggestion(state: MatchState, suspect: StringName, item: StringName
 	door(true, 0.34 / speed)
 	var speaker := state.active().suspect_id
 	if characters.has(speaker):
-		_play(characters[speaker], &"Suggest")
+		_play(characters[speaker], &"Suggest", 1.03 / speed)
 	if speaker != suspect:
-		_play(characters[suspect], &"React")
+		_play(characters[suspect], &"React", 1.03 / speed)
 	var camera: Camera3D = $Cameras/CAM_SUGGESTION
 	camera.global_transform = get_viewport().get_camera_3d().global_transform
 	camera.make_current()

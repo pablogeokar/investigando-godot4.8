@@ -6,6 +6,7 @@ var id: StringName
 var model: Node3D
 var ring := Node3D.new()
 var player: AnimationPlayer
+var _step_height := 0.0
 
 
 func setup(card: CardData) -> void:
@@ -28,18 +29,19 @@ func setup(card: CardData) -> void:
 	animate(&"Idle")
 
 
-func animate(clip: StringName) -> void:
+func animate(clip: StringName, duration := 0.0) -> void:
 	if player and player.has_animation(clip):
-		player.play(clip, 0.1)
+		var rate := player.get_animation(clip).length / duration if duration > 0.0 else 1.0
+		player.play(clip, minf(0.1, 0.1 / rate), rate)
 
 
 func _process(_delta: float) -> void:
 	if ring.visible:
 		var pulse := sin(Time.get_ticks_msec() * 0.004)
 		ring.scale = Vector3.ONE * (1.0 + pulse * 0.09)
-		model.position.y = 0.17 + pulse * 0.03
-	elif model.position.y != 0.14:
-		model.position.y = 0.14
+		model.position.y = 0.17 + pulse * 0.03 + _step_height
+	else:
+		model.position.y = 0.14 + _step_height
 
 
 func face(point: Vector3) -> void:
@@ -50,10 +52,14 @@ func face(point: Vector3) -> void:
 
 func walk(point: Vector3, duration: float) -> Tween:
 	face(point)
-	animate(&"Walk")
-	var tween := create_tween().set_trans(Tween.TRANS_SINE)
+	# Each tile is half a stride. Keep the cycle continuous between tiles.
+	animate(&"Walk", 2.0 * duration)
+	var tween := create_tween()
 	tween.tween_property(self, "position", point, duration)
 	tween.parallel().tween_callback(AudioManager.step).set_delay(duration * 0.8)
-	tween.parallel().tween_property(model, "rotation:x", -0.12, duration * 0.5)
-	tween.tween_property(model, "rotation:x", 0.0, duration * 0.5)
+	tween.parallel().tween_method(_lift_step, 0.0, 1.0, duration)
 	return tween
+
+
+func _lift_step(progress: float) -> void:
+	_step_height = 0.025 * sin(PI * progress) if progress < 1.0 else 0.0
