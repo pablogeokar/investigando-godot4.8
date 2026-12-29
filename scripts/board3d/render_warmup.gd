@@ -15,7 +15,8 @@ func _ready() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.adjustment_enabled = true
 	camera.environment = env
 	var light := OmniLight3D.new()
 	light.position = Vector3.UP * 2
@@ -26,9 +27,10 @@ func _ready() -> void:
 		var extra := OmniLight3D.new()
 		extra.position = Vector3(i * 0.4, 1, 1)
 		add_child(extra)
-	add_child(DirectionalLight3D.new())
 	var stage := Node3D.new()
 	add_child(stage)
+	_interior_samples(stage)
+	ModelKit.surface(stage, Vector3(0, 0.1, 1.35), Vector2.ONE, RoomFurnishings.WATER)
 	ModelKit.surface(stage, Vector3.ZERO, Vector2(4, 4), preload("res://assets/shaders/room_floor.gdshader"))
 	ModelKit.surface(stage, Vector3(-0.8, 0.1, 0), Vector2.ONE, preload("res://assets/shaders/fire_flicker.gdshader"))
 	ModelKit.surface(stage, Vector3(0.8, 0.1, 0), Vector2.ONE, preload("res://assets/shaders/water_caustics.gdshader"))
@@ -47,3 +49,26 @@ func _ready() -> void:
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	ModelKit.surface(stage, Vector3(0, 0.1, -1), Vector2.ONE, preload("res://assets/shaders/secret_portal.gdshader"))
 	RenderingServer.frame_post_draw.connect(queue_free, CONNECT_ONE_SHOT)
+
+
+func _interior_samples(stage: Node3D) -> void:
+	# As superfícies do GLB usam cor por vértice, faces duplas e vidro com pré-passe.
+	var lamp := StandardMaterial3D.new()
+	lamp.cull_mode = BaseMaterial3D.CULL_DISABLED
+	lamp.vertex_color_use_as_albedo = true
+	lamp.emission_enabled = true
+	var glass := StandardMaterial3D.new()
+	glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	glass.vertex_color_use_as_albedo = true
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
+	var floor_finish := StandardMaterial3D.new()
+	floor_finish.cull_mode = BaseMaterial3D.CULL_DISABLED
+	floor_finish.albedo_texture = RoomFurnishings.GRAIN
+	var samples: Array[Material] = [RoomFurnishings.varnish(), lamp, glass, floor_finish]
+	for i: int in samples.size():
+		var tile := MeshInstance3D.new()
+		tile.mesh = ModelKit.mesh_for(ModelKit.Shape.BOX)
+		tile.material_override = samples[i]
+		tile.position = Vector3(i - 1, 0.65, -0.62)
+		tile.scale = Vector3.ONE * 0.48
+		stage.add_child(tile)

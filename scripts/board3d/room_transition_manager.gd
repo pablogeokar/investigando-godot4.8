@@ -60,6 +60,10 @@ func request(id: StringName, secret := false) -> void:
 
 
 func _loaded_scene() -> PackedScene:
+	# Sem renderização, o relógio da simulação pode avançar milhares de quadros
+	# durante a leitura de um GLB. Aguarde a mesma requisição sem gastar quadros.
+	if not _path.is_empty() and DisplayServer.get_name() == "headless":
+		return ResourceLoader.load_threaded_get(_path) as PackedScene
 	while not _path.is_empty() and Time.get_ticks_msec() - _start < TIMEOUT_MS:
 		match ResourceLoader.load_threaded_get_status(_path):
 			ResourceLoader.THREAD_LOAD_LOADED:

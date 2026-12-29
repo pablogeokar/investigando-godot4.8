@@ -84,7 +84,7 @@ def hall_medallion(rgb, x, y):
     wash(rgb, (abs(r - 1.20) < 0.05) | (abs(r - 1.33) < 0.027), "986f47")
 
 
-def contact(pieces, w, h):
+def contact(pieces, w, h, n=96, center_y=0, level=0.078):
     """Sample occlusion from the actual room meshes above each floor."""
     coords = []
     faces = []
@@ -93,7 +93,6 @@ def contact(pieces, w, h):
         coords.extend(m.xyz)
         faces.extend(tuple(i + start for i in f) for f in m.faces)
     tree = BVHTree.FromPolygons(coords, faces)
-    n = 96
     values = np.ones((n, n))
     rays = [
         Vector((0.59 * np.cos(i * 2 * pi / 6), 0.59 * np.sin(i * 2 * pi / 6), 0.81))
@@ -101,7 +100,9 @@ def contact(pieces, w, h):
     ]
     for j in range(n):
         for i in range(n):
-            origin = Vector((((i + 0.5) / n - 0.5) * w, ((j + 0.5) / n - 0.5) * h, 0.078))
+            origin = Vector(
+                (((i + 0.5) / n - 0.5) * w, ((j + 0.5) / n - 0.5) * h + center_y, level)
+            )
             for ray in rays:
                 distance = tree.ray_cast(origin, ray, 1.26)[3]
                 if distance is not None:

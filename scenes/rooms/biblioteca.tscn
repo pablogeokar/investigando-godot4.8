@@ -1,6 +1,9 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/rooms/_room_base.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/interiors/biblioteca.glb" id="2"]
 
 [node name="RoomRoot" instance=ExtResource("1")]
 room_id = &"biblioteca"
+
+[node name="Interior" parent="Geometry" instance=ExtResource("2")]

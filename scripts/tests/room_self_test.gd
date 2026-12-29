@@ -60,6 +60,7 @@ func _tour() -> bool:
 		var room := manager.active
 		check(room.room_id == door.room_id and room.has_contract(door.room_id), "Contrato de %s." % door.room_id)
 		check(not room.placeholder and room.get_node("Geometry").get_child_count() > 0, "Sala vazia.")
+		_check_interior(room)
 		check(not world.board.visible and not world.board.can_process(), "Tabuleiro ativo durante a visita.")
 		check(get_viewport().get_camera_3d() == room.get_node("Cameras/CAM_OVERVIEW"), "Câmera geral.")
 		check(room.get_node("CharacterSlots").get_child_count() == 8, "Posições dos suspeitos.")
@@ -89,6 +90,32 @@ func _tour() -> bool:
 	return true
 
 
+func _check_interior(room: RoomSceneController) -> void:
+	var id := str(room.room_id)
+	var model := room.get_node("Geometry/Interior")
+	check(model.scene_file_path == "res://assets/models/interiors/%s.glb" % id,
+			"Interior diferente da maquete de " + id)
+	check(room.has_node("DoorExit/HingePivot/Leaf_" + id), "Folha sem dobradiça em " + id)
+	var wet := id in ["hall_central", "area_da_piscina", "jardim_de_inverno"]
+	check(model.has_node("Water_" + id) == wet, "Lâmina de água de " + id)
+	var left := model.get_node("LeftDisplay_" + id) as MeshInstance3D
+	var right := model.get_node("RightDisplay_" + id) as MeshInstance3D
+	var used: Dictionary = {}
+	for weapon: Node3D in room.weapons.values():
+		var slot := weapon.get_meta("slot") as Marker3D
+		used[left if slot.position.x < 0 else right] = true
+	check(left.visible == used.has(left), "Aparador esquerdo de " + id)
+	check(right.visible == used.has(right), "Aparador direito de " + id)
+	for i: int in range(8):
+		var marker := room.get_node("WeaponSlots/SLOT_WEAPON_%02d" % (i + 1)) as Marker3D
+		var display := left if marker.position.x < 0 else right
+		var local := display.to_local(marker.global_position)
+		var bounds := display.get_aabb()
+		check(absf(local.y - bounds.end.y) < 0.01 and absf(local.x) + 0.36 <= bounds.size.x / 2
+				and absf(local.z) + 0.385 <= bounds.size.z / 2,
+				"Posição de arma fora do aparador em " + id)
+
+
 func _occupancy() -> bool:
 	var state := world.game.snapshot()
 	var id := &"biblioteca"
@@ -100,6 +127,7 @@ func _occupancy() -> bool:
 	await manager.enter(state, state.active().suspect_id, world.animation_speed)
 	var room := manager.active
 	check(room.characters.size() == 8 and room.weapons.size() == 8, "Lotação máxima.")
+	_check_interior(room)
 	for weapon: StringName in room.weapons:
 		var prop := room.weapons[weapon]
 		var mesh := prop.get_child(0).find_children("*", "MeshInstance3D", true, false)
@@ -123,6 +151,16 @@ func _occupancy() -> bool:
 	room.sync(state)
 	check(room.characters.size() == 7 and room.weapons.size() == 7, "Não removeu peças ausentes.")
 	check(room.characters[&"srta_rosa"].position == stay, "Alterou posição de ocupante.")
+	# A última arma pode permanecer à direita mesmo quando a esquerda fica vazia.
+	for weapon: StringName in room.weapons:
+		if room.weapons[weapon].position.x < 0:
+			state.weapons[weapon] = &"cozinha"
+	room.sync(state)
+	_check_interior(room)
+	for weapon: StringName in room.weapons:
+		state.weapons[weapon] = &"cozinha"
+	room.sync(state)
+	_check_interior(room)
 	await manager.leave(world.animation_speed)
 	return true
 

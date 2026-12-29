@@ -457,7 +457,8 @@ def music(m, harp_only=False):
         gem(m, -1.29 + i * 0.68, -1.17, 1.17, 0.068, GOLD)
 
 
-def library(m, ladder=-2.44):
+def library(m, ladder=-2.44, globe_aspect=1):
+    first = len(m.xyz)
     x, y, z = 2.14, -0.19, 1.021
     m.turn(
         (x, y, 0),
@@ -518,6 +519,10 @@ def library(m, ladder=-2.44):
             BRASS,
             5,
         )
+    if globe_aspect != 1:
+        for i in range(first, len(m.xyz)):
+            u, v, h = m.xyz[i]
+            m.xyz[i] = (x + (u - x) * globe_aspect, v, h)
     for i, c in enumerate([RUBY, JADE, OAK]):
         m.panel((0.82, 0.09, 0.756 + i * 0.11), 0.625, 0.485, 0.093, c)
         m.panel((0.82, -0.151, 0.76 + i * 0.11), 0.54, 0.021, 0.051, CREAM)
@@ -525,6 +530,8 @@ def library(m, ladder=-2.44):
         m.panel((s * 0.183, -0.136, 0.718), 0.36, 0.494, 0.046, CREAM)
         for i in range(6):
             m.panel((s * 0.183, -0.32 + 0.064 * i, 0.748), 0.268, 0.014, 0.008, OAK)
+    if ladder is None:
+        return
     for s in [-1, 1]:
         x = ladder + s * 0.317
         m.rail([(x, -0.12, 0), (x, 1.476, 1.4)], 0.041, HONEY)

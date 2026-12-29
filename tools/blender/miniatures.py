@@ -18,9 +18,9 @@ def place(m, builder, pos=(0, 0, 0.067), scale=(1, 1, 1), yaw=0, pitch=0):
         m.xyz[i] = tuple(offset + rot @ (Vector(m.xyz[i]) * Vector(scale)))
 
 
-def study(m, library):
+def study(m, library, interior=False):
     if library:
-        place(m, lambda p: f.library(p, 1.19))
+        place(m, lambda p: f.library(p, None, 1.31 / 1.67) if interior else f.library(p, 1.19))
     else:
         place(m, lambda p: f.office(p, True))
     w = 2.65 if library else 2.81
@@ -48,7 +48,12 @@ def study(m, library):
                 (1.053, -0.09 + i * 0.068, 0.771 + i * 0.015),
                 yaw=0.37 - i * 0.51,
             )
-        place(m, sc.palm, (-2.32, -2.14, 0.07), (0.39, 0.39, 0.44))
+        place(
+            m,
+            sc.palm,
+            (-2.8 if interior else -2.32, -1.16 if interior else -2.14, 0.07),
+            (0.39, 0.39, 0.44),
+        )
     else:
         place(
             m, lambda p: sc.chair(p, "724332"), (-0.97, -1.32, 0.07), (0.83, 0.83, 0.77), pi - 0.46
@@ -169,9 +174,16 @@ def cellar(m):
     place(m, lambda p: f.bottle(p, 0, 0, 0), (-0.33, 1.44, 0.07))
 
 
-def kitchen(m):
+def kitchen(m, interior=False):
     place(m, f.kitchen)
+    start = len(m.xyz)
     place(m, lambda p: board.range_hood(p, True), (0, 2.28, 0.07), (1, 1.04, 0.71))
+    if interior:
+        # Keep the burners at worktop height and clear the view of the hanging pots.
+        for i in range(start, len(m.xyz)):
+            x, y, h = m.xyz[i]
+            if h > 1.18:
+                m.xyz[i] = (x, y, h + 0.54)
     m.panel((0, -0.45, 0.60), 4.3, 1.65, 1.06, OAK, 0.052)
     m.panel((0, -0.45, 1.134), 4.48, 1.74, 0.101, BRASS, 0.03)
     m.panel((0, -0.45, 1.192), 4.44, 1.71, 0.046, "8a5336")
@@ -192,6 +204,13 @@ def kitchen(m):
             (x, 0.28, 1.782),
             pitch=pi / 2,
         )
+    if interior:
+        place(m, washstand, (0.64, 0.385, 0), (1, 0.78, 1))
+    else:
+        washstand(m)
+
+
+def washstand(m):
     m.panel((3.24, -0.44, 0.566), 0.82, 4.7, 0.99, OAK)
     m.panel((3.24, -0.44, 1.074), 0.874, 4.78, 0.09, STONE)
     for i in range(4):

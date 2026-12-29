@@ -8,6 +8,7 @@ const K = preload("res://scripts/board3d/model_kit.gd")
 var characters: Dictionary[StringName, Node3D] = {}
 var weapons: Dictionary[StringName, Node3D] = {}
 var hatch: Node3D
+var _interior: RoomFurnishings
 var _overview: Transform3D
 var _orbit := 0.0
 var _zoom := 1.0
@@ -23,6 +24,8 @@ func has_contract(id: StringName) -> bool:
 		if not get_node_or_null(path) is Node3D:
 			return false
 	if not placeholder:
+		if procedural and not RoomFurnishings.complete(self, id):
+			return false
 		var needs_hatch := AssetRegistry.board.rooms[id].secret_target != &""
 		if has_node("SecretHatch") != needs_hatch:
 			return false
@@ -43,8 +46,19 @@ func _ready() -> void:
 	if room_id.is_empty():
 		room_id = &"hall_central"
 	var room := AssetRegistry.board.rooms[room_id]
-	if procedural:
-		RoomArchitecture.new().build(self, room, placeholder)
+	if placeholder:
+		RoomArchitecture.new().build_placeholder(self, room)
+	elif procedural:
+		_interior = RoomFurnishings.new()
+		_interior.setup(self, room_id)
+		var overview: Camera3D = $Cameras/CAM_OVERVIEW
+		overview.position = Vector3(0, 4.1, 9.1)
+		overview.look_at(_focus())
+		overview.fov = 47.0
+		var entry: Camera3D = $Cameras/CAM_ENTRY
+		entry.position = Vector3(-5.31, 2.47, 0.96)
+		entry.look_at(Vector3(-0.35, 1.33, -3.57))
+		entry.fov = 58.0
 	if room.secret_target != &"":
 		hatch = get_node_or_null("SecretHatch")
 		if procedural:
@@ -57,6 +71,15 @@ func _ready() -> void:
 	env.ambient_light_energy = 0.35
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.76
+	if _interior:
+		var garden := room_id in [&"jardim_de_inverno", &"area_da_piscina"]
+		env.ambient_light_color = Color("#a9bbd6") if garden else Color("#d4c6b7")
+		env.ambient_light_energy = 0.54 if room_id == &"adega" else 0.62
+		env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+		env.tonemap_exposure = 0.86
+		env.adjustment_enabled = true
+		env.adjustment_contrast = 0.96
+		env.adjustment_saturation = 0.84
 	for camera: Camera3D in $Cameras.get_children():
 		if camera.environment == null:
 			camera.environment = env
@@ -94,6 +117,8 @@ func _build_hatch(room: RoomData) -> void:
 func sync(state: MatchState, featured: StringName = &"", item: StringName = &"") -> void:
 	_sync_group(state.pawn_rooms, characters, $CharacterSlots, "characters", featured)
 	_sync_group(state.weapons, weapons, $WeaponSlots, "weapons", item)
+	if _interior:
+		_interior.show_displays(weapons)
 
 
 func _sync_group(locations: Dictionary, models: Dictionary[StringName, Node3D],
@@ -216,11 +241,15 @@ func present_suggestion(state: MatchState, suspect: StringName, item: StringName
 		_play(characters[speaker], &"Idle")
 
 
+func _focus() -> Vector3:
+	return Vector3(0, 1.55, -2) if _interior else Vector3(0, 1.45, -0.73)
+
+
 func inspect(delta: float, zoom: float) -> void:
 	var camera: Camera3D = $Cameras/CAM_OVERVIEW
 	_orbit = clampf(_orbit + delta, -0.44, 0.44)
 	_zoom = clampf(_zoom * zoom, 0.56, 1.0)
-	var center := Vector3(0, 1.45, -0.73)
+	var center := _focus()
 	camera.position = center + (_overview.origin - center).rotated(Vector3.UP, _orbit) * _zoom
 	camera.look_at(center, Vector3.UP)
 	camera.make_current()

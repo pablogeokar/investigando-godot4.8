@@ -15,7 +15,7 @@ var trim: Color
 var garden: bool
 
 
-func build(root: Node3D, room: RoomData, placeholder: bool) -> void:
+func build_placeholder(root: Node3D, room: RoomData) -> void:
 	geometry = root.get_node("Geometry")
 	lighting = root.get_node("Lighting")
 	garden = room.id in [&"jardim_de_inverno", &"area_da_piscina"]
@@ -32,10 +32,7 @@ func build(root: Node3D, room: RoomData, placeholder: bool) -> void:
 	_displays()
 	_lights(room)
 	Atmosphere.particles(lighting, "Dust", Vector3(0, 2.6, 0), Vector3(6, 2.4, 5), Color("#ffe5ab84"), 154, 6.0, 0.17)
-	if placeholder:
-		_portrait(geometry, room.id)
-	else:
-		RoomFurnishings.new().build(geometry, room.id)
+	_portrait(geometry, room.id)
 	kit.build(geometry)
 
 

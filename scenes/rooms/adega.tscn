@@ -1,9 +1,12 @@
 [gd_scene format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/rooms/_room_base.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://assets/models/interiors/adega.glb" id="2"]
 
 [node name="RoomRoot" instance=ExtResource("1")]
 room_id = &"adega"
+
+[node name="Interior" parent="Geometry" instance=ExtResource("2")]
 
 [node name="SecretHatch" type="Node3D" parent="."]
 position = Vector3(4.9, 0, -1.25)
