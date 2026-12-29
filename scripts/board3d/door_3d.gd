@@ -23,7 +23,13 @@ func setup(id: StringName, door: RoomData.Door) -> void:
 	kit.box(Vector3(0, 1.56, 0), Vector3(1.24, 0.14, 0.3), K.GOLD)
 	kit.box(Vector3(0, 1.67, 0), Vector3(1.05, 0.09, 0.22), K.WOOD)
 	kit.box(Vector3(0, 0.034, 0), Vector3(1, 0.067, 0.26), K.BRASS)
-	kit.build(self)
+	# O corte da maquete acompanha o rodapé, com a porta inteira na aproximação.
+	var frame := Node3D.new()
+	frame.name = "Frame"
+	add_child(frame)
+	kit.build(frame)
+	frame.scale.y = _closed_height()
+	$HingePivot.scale.y = frame.scale.y
 	kit.box(Vector3(0.44, 0.71, 0), Vector3(0.88, 1.42, 0.08), Color("#562719"))
 	for y: float in [0.31, 0.99]:
 		for side: int in [-1, 1]:
@@ -50,6 +56,10 @@ func setup(id: StringName, door: RoomData.Door) -> void:
 	$WarmLight.hide()
 
 
+func _closed_height() -> float:
+	return 1.0 if data.normal == Vector2i.UP else 0.23
+
+
 func set_open(value: bool, duration: float = 1.0) -> Tween:
 	if _motion and _motion.is_valid():
 		_motion.kill()
@@ -58,6 +68,8 @@ func set_open(value: bool, duration: float = 1.0) -> Tween:
 		$WarmLight.show()
 	halo.visible = value or _reachable
 	_motion = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for part: Node3D in [$Frame, $HingePivot]:
+		_motion.tween_property(part, "scale:y", 1.0 if value else _closed_height(), duration * 0.3)
 	_motion.tween_property($HingePivot/Handle, "rotation:z", 0.55 if value else 0.0, duration * 0.2)
 	_motion.tween_property($HingePivot, "rotation:y", PI / 2 if value else 0.0, duration * 0.85).set_delay(duration * 0.15)
 	_motion.tween_property($WarmLight, "light_energy", 2.1 if value else 0.0, duration)

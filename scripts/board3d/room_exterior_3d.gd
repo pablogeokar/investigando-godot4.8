@@ -2,33 +2,26 @@ class_name RoomExterior3D
 extends Node3D
 
 const K = preload("res://scripts/board3d/model_kit.gd")
-const WATER = preload("res://assets/shaders/water_caustics.gdshader")
-const OAK := Color("#99542e")
-const IVORY := Color("#ead1a1")
+const WATER = preload("res://assets/shaders/board_water.gdshader")
+const CUTAWAY = preload("res://assets/shaders/wall_cutaway.gdshader")
 const FURNITURE := {
-	&"jardim_de_inverno": preload("res://assets/models/furniture/jardim_de_inverno.glb"),
-	&"salao_de_festas": preload("res://assets/models/furniture/salao_de_festas.glb"),
-	&"sala_de_musica": preload("res://assets/models/furniture/sala_de_musica.glb"),
-	&"area_da_piscina": preload("res://assets/models/furniture/area_da_piscina.glb"),
-	&"sala_de_jantar": preload("res://assets/models/furniture/sala_de_jantar.glb"),
-	&"adega": preload("res://assets/models/furniture/adega.glb"),
-	&"quarto_principal": preload("res://assets/models/furniture/quarto_principal.glb"),
-	&"biblioteca": preload("res://assets/models/furniture/biblioteca.glb"),
-	&"escritorio": preload("res://assets/models/furniture/escritorio.glb"),
-	&"cozinha": preload("res://assets/models/furniture/cozinha.glb"),
-	&"hall_central": preload("res://assets/models/furniture/hall_central.glb"),
+	&"jardim_de_inverno": preload("res://assets/models/mansion/jardim_de_inverno.glb"),
+	&"salao_de_festas": preload("res://assets/models/mansion/salao_de_festas.glb"),
+	&"sala_de_musica": preload("res://assets/models/mansion/sala_de_musica.glb"),
+	&"area_da_piscina": preload("res://assets/models/mansion/area_da_piscina.glb"),
+	&"sala_de_jantar": preload("res://assets/models/mansion/sala_de_jantar.glb"),
+	&"adega": preload("res://assets/models/mansion/adega.glb"),
+	&"quarto_principal": preload("res://assets/models/mansion/quarto_principal.glb"),
+	&"biblioteca": preload("res://assets/models/mansion/biblioteca.glb"),
+	&"escritorio": preload("res://assets/models/mansion/escritorio.glb"),
+	&"cozinha": preload("res://assets/models/mansion/cozinha.glb"),
+	&"hall_central": preload("res://assets/models/mansion/hall_central.glb"),
 }
-const BLUE := Color("#375677")
-const RED := Color("#882032")
-const GREEN := Color("#14483b")
 var data: RoomData
 var hatch: SecretHatch
 var plaque := Node3D.new()
-var back_wall := Node3D.new()
-static var _cutaway: ShaderMaterial
 var occupants := Node3D.new()
 var caption: Label3D
-var _kit := K.new()
 var _pins: Array[StringName] = []
 var _x: float
 var _z: float
@@ -40,46 +33,34 @@ func setup(room: RoomData) -> void:
 	_x = room.bounds.size.x * 0.5
 	_z = room.bounds.size.y * 0.5
 	position = BoardLayout.grid_to_world(room.bounds.position) + Vector3(_x - 0.5, 0, _z - 0.5)
-	_architecture()
-	_floor()
-	var furnishings := K.decor(self, FURNITURE[room.id], Vector3.UP * 0.07)
-	furnishings.name = "Furniture"
+	var model := K.decor(self, FURNITURE[room.id], Vector3.ZERO)
+	model.name = "Furniture"
+	_finish(model.get_node("Walls_" + str(room.id)) as MeshInstance3D, true)
+	_finish(model.get_node("Furnishings_" + str(room.id)) as MeshInstance3D, false)
+	for marker: Node3D in model.find_children("Sconce*", "Node3D", false, false):
+		Atmosphere.halo(marker, Vector3(0, 0, 0.1), Vector2.ONE * 1.18,
+				Color(Atmosphere.AMBER, 0.49), 0.05)
+	if room.id != &"area_da_piscina":
+		var light := OmniLight3D.new()
+		light.position = Vector3(0, 1.87, -_z + 0.91)
+		light.light_color = Atmosphere.AMBER
+		light.light_energy = 0.44
+		light.omni_range = 3.65
+		add_child(light)
 	match room.id:
 		&"hall_central":
-			_stairs()
-			K.fountain(self, Vector3(0, 0, 0.52), Vector3(0.74, 0.67, 0.74))
-			K.decor(self, preload("res://assets/models/scenery/rosa_dos_ventos.glb"),
-					Vector3(0, 0.07, 0.52), Vector3(3.1, 0.22, 3.1))
+			_fountain_water(1.15, 0.62, 0.53)
 		&"jardim_de_inverno":
-			K.fountain(self, Vector3.ZERO, Vector3(0.74, 0.67, 0.74) * 0.78)
-			for i: int in range(7):
-				var p := Vector3(i - 3, 1.01, -_z + 0.22)
-				_kit.beam(p, Vector3(p.x * 0.7, 1.58, -_z + 0.92), 0.07, GREEN)
-			_kit.box(Vector3(0, 1.58, -_z + 0.92), Vector3(4.3, 0.09, 0.1), GREEN)
-			for side: int in [-1, 1]:
-				_plant(Vector3(side * 2.36, 0.07, -1.76))
-				_plant(Vector3(side * 2.36, 0.07, 1.54))
+			_fountain_water(0, 0.546, 0.51)
 		&"area_da_piscina":
-			_pool()
-		&"adega":
-			for x: float in [-1.9, -0.94, 0.02]:
-				_barrel(Vector3(x, 0, -1.36))
-			_barrel(Vector3(-0.8, 0, 0.24))
-			_barrel(Vector3(0.17, 0, 0.29))
-		&"biblioteca":
-			_shelves()
-			_table(2.65, 1.13)
-		&"escritorio":
-			_table(2.81, 1.4)
-		&"sala_de_jantar", &"salao_de_festas":
-			_banquet(furnishings)
-		&"quarto_principal":
-			_canopy()
-		&"cozinha":
-			_kitchen()
-		&"sala_de_musica":
-			_piano(Vector3(-1.78, 0.07, -1.84))
-	_kit.build(self)
+			K.surface(self, Vector3(0, 0.074, 0), Vector2(3.12, 2.92), WATER)
+		&"biblioteca", &"sala_de_musica":
+			var x := -2.39 if room.id == &"biblioteca" else 0.0
+			Atmosphere.halo(self, Vector3(x, 0.51, -_z + 0.66), Vector2(1.4, 1.19),
+					Color(Atmosphere.AMBER, 0.42), 0.15)
+		&"salao_de_festas":
+			Atmosphere.halo(self, Vector3(0, 1.84, -_z + 1.24), Vector2(2.42, 1.85),
+					Color(Atmosphere.AMBER, 0.2))
 	if not room.secret_target.is_empty():
 		hatch = SecretHatch.new()
 		hatch.name = "SecretHatch"
@@ -88,130 +69,63 @@ func setup(room: RoomData) -> void:
 	_sign()
 
 
-func _architecture() -> void:
-	var trim := GREEN if data.id == &"jardim_de_inverno" else K.WOOD
-	var plaster := Color("#a95d42") if data.id == &"adega" else IVORY
-	var rear := K.new()
-	var height := 3.6 if data.id == &"hall_central" else 3.2
-	if data.id in [&"area_da_piscina", &"jardim_de_inverno"]:
-		height = 2.12
-	var gaps: Array[Vector2i] = []
-	for door: RoomData.Door in data.doors:
-		gaps.append(door.cell)
-	for i: int in range(data.bounds.size.x):
-		var x := i - _x + 0.5
-		if not gaps.has(data.bounds.position + Vector2i(i, 0)):
-			var p := Vector3(x, 0, -_z + 0.1)
-			rear.box(p + Vector3.UP * height / 2, Vector3(1, height, 0.18), plaster)
-			rear.box(p + Vector3.UP * height, Vector3(1, 0.16, 0.29), trim)
-			rear.box(p + Vector3(0, height - 0.13, 0.11), Vector3(1, 0.05, 0.08), K.GOLD)
-			rear.box(p + Vector3(0, 0.46, 0.11), Vector3(1, 0.85, 0.1), trim)
-			var pane := Vector3(0, height * 0.55, 0.12)
-			rear.box(p + pane, Vector3(0.83, height * 0.67, 0.05), trim)
-			rear.part(K.Shape.LAMP, p + pane + Vector3(0, 0, 0.04), Vector3(0.7, height * 0.59, 0.04),
-					Color("#77b3bf") if trim == GREEN else Color("#e9ae70"))
-			rear.box(p + pane + Vector3(0, 0, 0.08), Vector3(0.045, height * 0.62, 0.05), trim)
-			for y: float in [-0.13, 0.13]:
-				rear.box(p + pane + Vector3(0, y * height, 0.08), Vector3(0.78, 0.042, 0.04), trim)
-		if not gaps.has(data.bounds.position + Vector2i(i, data.bounds.size.y - 1)):
-			_parapet(Vector3(x, 0, _z - 0.08), false, plaster)
-	for side: int in [-1, 1]:
-		for j: int in range(data.bounds.size.y):
-			var cell := data.bounds.position + Vector2i(0 if side < 0 else data.bounds.size.x - 1, j)
-			if not gaps.has(cell):
-				_parapet(Vector3(side * (_x - 0.08), 0, j - _z + 0.5), true, plaster)
-		var light := OmniLight3D.new()
-		light.position = Vector3(side * _x * 0.53, 1.86, -_z + 1.12)
-		light.light_color = Color("#ffae53") if trim != GREEN else Color("#a7fafa")
-		light.light_energy = 0.55
-		light.omni_range = 4.1
-		add_child(light)
-		Atmosphere.halo(self, light.position, Vector2(2.75, 2.25), Color(light.light_color, 0.24))
-	if not _cutaway:
-		_cutaway = ShaderMaterial.new()
-		_cutaway.shader = preload("res://assets/shaders/wall_cutaway.gdshader")
-	# Cornijas, pilares e arandelas sobre os painéis da fachada.
-	for i: int in range(data.bounds.size.x + 1):
-		var post := Vector3(i - _x, 0, -_z + 0.29)
-		rear.disc(post + Vector3.UP * height * 0.49, 0.12, height, trim)
-		for y: float in [0.08, 0.88]:
-			rear.disc(post + Vector3.UP * height * y, 0.19, 0.18, K.BRASS)
-		if i == 1 or i == data.bounds.size.x - 1:
-			rear.box(post + Vector3(0, height * 0.57, 0.12), Vector3(0.22, 0.98, 0.25), K.BRASS)
-			rear.part(K.Shape.LAMP, post + Vector3(0, height * 0.57, 0.18), Vector3(0.17, 0.75, 0.24), K.CREAM)
-	back_wall.name = "BackWall"
-	add_child(back_wall)
-	rear.build(back_wall, _cutaway)
+func _finish(part: MeshInstance3D, is_wall: bool) -> void:
+	# Os GLBs separam a pintura por vértice das superfícies luminosas.
+	for i: int in range(part.mesh.get_surface_count()):
+		var finish := part.get_active_material(i) as StandardMaterial3D
+		var mat := ShaderMaterial.new()
+		mat.shader = CUTAWAY
+		mat.set_shader_parameter("half_size", Vector2(_x, _z))
+		mat.set_shader_parameter("cutaway", is_wall)
+		mat.set_shader_parameter("grain", preload("res://assets/textures/board/wood_table_001.jpg"))
+		if finish.emission_enabled:
+			mat.set_shader_parameter("glow", finish.emission)
+			mat.set_shader_parameter("strength", finish.emission_energy_multiplier)
+		part.set_surface_override_material(i, mat)
 
 
-func _parapet(p: Vector3, lateral: bool, color: Color) -> void:
-	var angle := Vector3(0, PI / 2 if lateral else 0.0, 0)
-	_kit.box(p + Vector3.UP * 0.21, Vector3(1, 0.4, 0.14), color, angle)
-	_kit.box(p + Vector3.UP * 0.42, Vector3(1, 0.07, 0.19), K.WOOD, angle)
-	_kit.box(p + Vector3.UP * 0.46, Vector3(0.96, 0.017, 0.06), K.BRASS, angle)
-
-
-func _floor() -> void:
-	var size := Vector3(_x * 2, 0.08, _z * 2)
-	if data.id == &"area_da_piscina":
-		return
-	_kit.box(Vector3(0, 0.02, 0), size, OAK)
-	var floor_size := Vector2(size.x, size.z)
-	var floor_node := K.surface(self, Vector3.UP * 0.067, floor_size,
-			preload("res://assets/shaders/board_floor.gdshader"))
-	var mat := floor_node.mesh.surface_get_material(0) as ShaderMaterial
-	mat.set_shader_parameter("size", floor_size)
-	var dark := Color("#374347")
-	var light := IVORY
-	var parquet := false
-	match data.id:
-		&"salao_de_festas": dark = Color("#332333")
-		&"cozinha": dark = Color("#ad815b")
-		&"hall_central": dark = Color("#94693e")
-		&"adega":
-			dark = Color("#864933")
-			light = Color("#ab7758")
-		&"jardim_de_inverno":
-			dark = Color("#20584c")
-			light = Color("#619577")
-		_:
-			parquet = true
-			var rug := K.surface(self, Vector3.UP * 0.076, floor_size * Vector2(0.69, 0.63),
-					preload("res://assets/shaders/room_rug.gdshader"))
-			if data.id == &"biblioteca":
-				rug.mesh.surface_get_material(0).set_shader_parameter("field", Color("#165550"))
-	mat.set_shader_parameter("parquet", parquet)
-	mat.set_shader_parameter("dark", dark)
-	mat.set_shader_parameter("light", light)
-	mat.set_shader_parameter("grain", preload("res://assets/textures/board/wood_table_001.jpg")
-			if parquet else preload("res://assets/textures/board/marble_01.jpg"))
+func _fountain_water(z: float, radius_scale: float, height_scale: float) -> void:
+	# Mesmos três níveis da fonte esculpida em scenery.fountain, já incluída no GLB.
+	var material := ShaderMaterial.new()
+	material.shader = WATER
+	for level: int in range(3):
+		var basin := CylinderMesh.new()
+		basin.top_radius = (1.58 - level * 0.54) * radius_scale
+		basin.bottom_radius = basin.top_radius
+		basin.height = 0.012
+		basin.material = material
+		var water := MeshInstance3D.new()
+		water.mesh = basin
+		water.position = Vector3(0, 0.068 + (0.56 + level * 0.73) * height_scale, z)
+		water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(water)
 
 
 func _sign() -> void:
-	var width := minf(_x * 2 - 0.25, 0.77 + data.display_name.length() * 0.347)
 	plaque.name = "Nameplate"
-	plaque.position = Vector3(0, 0.74, _z - 0.55)
-	for door: RoomData.Door in data.doors:
-		if door.normal == Vector2i.DOWN:
-			plaque.position = Vector3(0, 2.045, _z + 0.21)
-	if data.id == &"jardim_de_inverno":
-		plaque.position = Vector3(0, 1.38, -_z + 1.59)
-	if data.id == &"escritorio" or data.id == &"adega":
-		plaque.position.x = -0.69
-		plaque.position.z = _z - 0.26
-	if data.id in [&"area_da_piscina", &"quarto_principal", &"hall_central"]:
-		plaque.position.z = _z - 0.19
-		plaque.position.y = 0.53
+	# Compensa as paredes altas entre salas vizinhas na vista inicial.
+	var lift: float = {&"sala_de_musica": 0.64, &"sala_de_jantar": 0.18,
+			&"area_da_piscina": 0.23, &"salao_de_festas": 0.16}.get(data.id, 0.0)
+	var inset := 0.04 if data.id == &"jardim_de_inverno" else 0.3
+	plaque.position = Vector3(0, 0.65 + lift, _z - inset - lift * 0.41)
 	add_child(plaque)
+	caption = K.label(plaque, data.display_name.to_upper(), Vector3(0, 0, 0.076),
+			0.408, Color("#241610"), 0)
+	caption.outline_size = 0
+	var text_width := caption.font.get_string_size(caption.text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, caption.font_size).x * caption.pixel_size
+	var width := clampf(text_width + 0.74, 1.9, _x * 2 - 0.22)
+	if text_width > width - 0.74:
+		caption.pixel_size *= (width - 0.74) / text_width
 	var plate := K.decor(plaque, preload("res://assets/models/board/placa.glb"),
-			Vector3.ZERO, Vector3(width / 4.0, 1, 1))
+			Vector3.ZERO, Vector3(width / 4.0, 1, 0.94))
 	plate.rotation.x = PI / 2
 	for mesh: MeshInstance3D in plate.find_children("*", "MeshInstance3D", true, false):
 		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var finish := mesh.get_active_material(0) as StandardMaterial3D
+		var finish := mesh.get_active_material(0).duplicate() as StandardMaterial3D
 		finish.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	caption = K.label(plaque, data.display_name.to_upper(), Vector3(0, 0, 0.076), 0.414, Color("#261519"), 0)
-	caption.outline_size = 0
+		finish.albedo_color = Color("#ebddc2")
+		mesh.material_override = finish
 	occupants.position = Vector3(width * 0.5, 0.33, 0.09)
 	plaque.add_child(occupants)
 
@@ -222,102 +136,10 @@ func set_badges(ids: Array[StringName]) -> void:
 	_pins = ids.duplicate()
 	for child: Node in occupants.get_children():
 		child.free()
+	var kit := K.new()
 	for i: int in range(ids.size()):
 		var p := Vector3(-0.18 - i * 0.36, 0, 0)
-		_kit.disc(p, 0.36, 0.36, K.GOLD, K.Shape.BALL)
-		_kit.disc(p + Vector3(0, 0, 0.065), 0.31, 0.31, AssetRegistry.cards[ids[i]].accent_color, K.Shape.BALL)
-	_kit.build(occupants, null, false)
-
-
-func _plant(p: Vector3) -> void:
-	K.decor(self, preload("res://assets/models/scenery/palmeira.glb"), p, Vector3.ONE * 0.59)
-
-
-func _stairs() -> void:
-	K.decor(self, preload("res://assets/models/board/escada.glb"), Vector3.UP * 0.067)
-	for side: int in [-1, 1]:
-		for z: int in [-1, 1]:
-			var p := Vector3(3.45 * side, 0, 2.58 * z)
-			K.decor(self, preload("res://assets/models/board/coluna.glb"), p + Vector3.UP * 0.07)
-		_plant(Vector3(2.6 * side, 0.1, 1.78))
-	K.decor(self, preload("res://assets/models/scenery/relogio.glb"), Vector3(0, 1.59, -2.93),
-			Vector3(0.67, 0.56, 0.67))
-
-
-func _pool() -> void:
-	for side: int in [-1, 1]:
-		_kit.box(Vector3(side * 2.28, 0.01, 0), Vector3(1.44, 0.1, 6), IVORY)
-		_kit.box(Vector3(0, 0.01, side * 2.23), Vector3(3.12, 0.1, 1.54), IVORY)
-		_plant(Vector3(side * 2.38, 0.07, -1.91))
-	K.surface(self, Vector3(0, -0.02, 0), Vector2(3.12, 2.92), WATER)
-
-
-func _barrel(p: Vector3) -> void:
-	K.decor(self, preload("res://assets/models/board/barril.glb"), p + Vector3.UP * 0.07)
-
-
-func _shelves() -> void:
-	var shelves := K.new()
-	for side: int in [-1, 1]:
-		var p := Vector3(side * 2.14, 0, -1.98)
-		shelves.box(p + Vector3.UP * 1.4, Vector3(3.35, 2.8, 0.48), K.WOOD)
-		for row: int in range(5):
-			var y := row * 0.5 + 0.31
-			shelves.box(p + Vector3(0, y, 0.2), Vector3(3.39, 0.08, 0.55), OAK)
-			for i: int in range(18):
-				var color: Color = [RED, K.BRASS, BLUE, GREEN, OAK][(i * 3 + row) % 5]
-				shelves.box(p + Vector3(i * 0.17 - 1.46, y + 0.23, 0.32), Vector3(0.14, 0.39, 0.21), color)
-	shelves.build($BackWall)
-
-
-func _table(width: float, depth: float) -> void:
-	K.decor(self, preload("res://assets/models/scenery/aparador.glb"), Vector3.UP * 0.08,
-			Vector3(width / 3.0, 0.885, depth / 0.77))
-	K.decor(self, preload("res://assets/models/board/luminaria.glb"), Vector3(-0.79, 0.76, 0))
-	K.decor(self, preload("res://assets/models/scenery/cadeira_vinho.glb"),
-			Vector3(0, 0.08, -1.03), Vector3.ONE * 0.83)
-
-
-func _banquet(furnishings: Node3D) -> void:
-	var formal := data.id == &"salao_de_festas"
-	var center := Vector3(0, 0, 0.52 if formal else 0.0)
-	furnishings.position.z = center.z
-	for side: int in [-1, 1]:
-		for x: float in [-1.41, 0, 1.41]:
-			var p := center + Vector3(x, 0, side)
-			var chair := K.decor(self, preload("res://assets/models/scenery/cadeira_vinho.glb"),
-					p + Vector3.UP * 0.07, Vector3.ONE * 0.8)
-			chair.rotation.y = PI if side > 0 else 0.0
-	if formal:
-		_piano(Vector3(-2.23, 0.07, -1.76))
-
-
-func _piano(p: Vector3) -> void:
-	K.decor(self, preload("res://assets/models/furniture/piano.glb"), p)
-
-
-func _canopy() -> void:
-	for side: int in [-1, 1]:
-		_plant(Vector3(side * 2.47, 0.08, -1.42))
-	K.decor(self, preload("res://assets/models/scenery/cortina.glb"),
-			Vector3(0, 0.05, -1.95), Vector3(1.47, 0.42, 0.54))
-	K.surface(self, Vector3(0, 0.949, -0.1), Vector2(2.74, 1.78),
-			preload("res://assets/shaders/room_rug.gdshader"))
-
-
-func _kitchen() -> void:
-	for side: int in [-1, 1]:
-		_kit.box(Vector3(side * 2.45, 0.52, -2.65), Vector3(2.39, 0.93, 1.03), OAK)
-		_kit.box(Vector3(side * 2.45, 1.04, -2.65), Vector3(2.4, 0.12, 1.06), IVORY)
-	K.decor(self, preload("res://assets/models/board/fogao.glb"),
-			Vector3(0, 0.07, -2.28), Vector3(1, 0.71, 1.04))
-	_kit.box(Vector3(0, 0.61, 0.45), Vector3(4.3, 1.02, 1.65), OAK)
-	_kit.box(Vector3(0, 1.14, 0.45), Vector3(4.49, 0.14, 1.77), K.BRASS)
-	var counter := K.surface(self, Vector3(0, 1.214, 0.45), Vector2(4.42, 1.69),
-			preload("res://assets/shaders/wood.gdshader"))
-	counter.mesh.surface_get_material(0).set_shader_parameter(
-			"wood", preload("res://assets/textures/board/wood_table_001.jpg"))
-	for x: int in range(-2, 3):
-		_kit.box(Vector3(x * 0.83, 0.61, 1.29), Vector3(0.75, 0.85, 0.06), K.WOOD)
-		_kit.box(Vector3(x * 0.83, 0.61, 1.33), Vector3(0.65, 0.75, 0.05), OAK)
-		_kit.disc(Vector3(x * 0.83, 0.87, 1.39), 0.09, 0.09, K.BRASS, K.Shape.BALL)
+		var accent: Color = AssetRegistry.cards[ids[i]].accent_color
+		kit.disc(p, 0.36, 0.36, K.GOLD, K.Shape.BALL)
+		kit.disc(p + Vector3(0, 0, 0.065), 0.31, 0.31, accent, K.Shape.BALL)
+	kit.build(occupants, null, false)

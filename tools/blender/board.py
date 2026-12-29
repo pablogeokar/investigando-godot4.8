@@ -1,6 +1,7 @@
-"""Run in Blender from another scene. Export the board fittings and editable master."""
+"""Standalone fittings for the board. Run mansion.py to regenerate Tabuleiro.blend."""
 
 import sys
+from itertools import pairwise
 from math import cos, pi, sin, tau
 from pathlib import Path
 
@@ -235,7 +236,7 @@ def stairs(m):
         gem(m, i * 0.55, 2.33, 1.2, 0.057, GOLD)
 
 
-def range_hood(m):
+def range_hood(m, cast_iron=False):
     copper = "ae4f23"
     m.panel((0, 0, 0.7), 2.51, 1.13, 1.4, INK, 0.06)
     for i in [-1, 1]:
@@ -250,58 +251,35 @@ def range_hood(m):
         m.turn((x, -0.56, 1.8), [(0, 0.14), (0.042, 0.2), (0.28, 0.215), (0.31, 0.22)], copper)
         m.turn((x, -0.56, 2.11), [(0, 0.227), (0.026, 0.225), (0.074, 0.074)], GOLD)
     m.panel((0, 0, 2.38), 2.85, 1.45, 0.17, BRASS, 0.04)
+    if cast_iron:
+        iron = "36332e"
+        rings = []
+        for w, d, z, y in [
+            (2.82, 1.42, 2.45, 0),
+            (2.82, 1.42, 2.53, 0),
+            (1.14, 0.76, 3.08, 0.26),
+            (1.14, 0.76, 3.38, 0.26),
+        ]:
+            rings.append(
+                [
+                    m.point((x * w / 2, y + t * d / 2, z), iron)
+                    for x, t in [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+                ]
+            )
+        for low, high in pairwise(rings):
+            m.strip(low, high, iron)
+        m.face(rings[-1], iron)
+        for z in [3.09, 3.39]:
+            m.panel((0, 0.26, z), 1.18, 0.8, 0.035, "70614b")
+        m.panel((0, 0.26, 3.42), 1.07, 0.71, 0.035, iron)
+        for side in [-1, 1]:
+            m.rail([(side * 1.37, -0.7, 2.5), (side * 0.56, -0.115, 3.07)], 0.024, "796951")
+        return
     for j in range(7):
         m.panel(
             (0, 0.046 * j, 2.48 + 0.08 * j), 2.8 - 0.214 * j, 1.4 - 0.114 * j, 0.091, copper, 0.024
         )
     m.panel((0, 0.28, 3.04), 1.62, 0.77, 0.093, GOLD)
-
-
-def preview(scene, mats, images):
-    """Match the game layout without baking gameplay objects into the GLBs."""
-    import json
-
-    layout = json.loads((ROOT / "data/board/board_layout.json").read_text())
-    occupied = set()
-    sockets = Piece()
-    for room in layout["rooms"]:
-        b = room["bounds"]
-        x, z = b["x0"], b["z0"]
-        w, d = b["x1"] - x + 1, b["z1"] - z + 1
-        occupied.update((i, j) for i in range(x, x + w) for j in range(z, z + d))
-        center = (x + w / 2 - 14, 14 - z - d / 2)
-        sockets.panel((*center, -0.026), w, d, 0.072, BRASS)
-        sockets.panel((*center, 0.012), w - 0.17, d - 0.17, 0.045, INK)
-    sockets.mesh(scene, "Encaixes", mats)
-    for name, filename in [("Base", "wood_table_001"), ("Piso", "marble_01")]:
-        piece = Piece()
-        if name == "Base":
-            piece.panel((0, 0, -0.33), 31.6, 33.2, 0.54, OAK, 0.08)
-        else:
-            for x in range(layout["grid_width"]):
-                for z in range(layout["grid_height"]):
-                    if (x, z) not in occupied:
-                        piece.panel((x - 13.5, 13.5 - z, -0.04), 0.982, 0.982, 0.08, CREAM, 0.016)
-        mat = bpy.data.materials.new(name)
-        mats.append(mat)
-        nodes = mat.node_tree.nodes
-        tex = nodes.new("ShaderNodeTexImage")
-        tex.image = bpy.data.images.load(
-            str(ROOT / f"assets/textures/board/{filename}.jpg"), check_existing=False
-        )
-        images.append(tex.image)
-        tex.image.pack()
-        shader = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
-        mat.node_tree.links.new(tex.outputs[0], shader.inputs[0])
-        obj = piece.mesh(scene, name, [mat])
-        uv = obj.data.uv_layers.new()
-        for loop in obj.data.loops:
-            x, y, _ = obj.data.vertices[loop.vertex_index].co
-            if name == "Base":
-                coords = (y / 4, x / 8)
-            else:
-                coords = (0.18 + (x % 1 - 0.5) * 0.185, 0.104 + (y % 1 - 0.5) * 0.185)
-            uv.data[loop.index].uv = coords
 
 
 def generate():
@@ -312,20 +290,19 @@ def generate():
     original = window.scene
     scene = bpy.data.scenes.new("Tabuleiro")
     window.scene = scene
-    images = []
     mats = []
     try:
         OUT.mkdir(exist_ok=True, parents=True)
         mats = [material("Marchetaria")]
-        for name, build, pos in [
-            ("moldura", frame, (0, 0, 0)),
-            ("placa", plaque, (0, -4, 0)),
-            ("escada", stairs, (0, -0.5, 0.04)),
-            ("fogao", range_hood, (10, -8.15, 0.04)),
-            ("coluna", column, (-3.45, -3, 0.04)),
-            ("barril", barrel, (10, -2, 0.04)),
-            ("luminaria", lamp, (0, -11, 0.04)),
-            ("ladrilho", lambda m: m.panel((0, 0, 0), 1, 1, 1, CREAM, 0.019), (0, -1, 0.5)),
+        for name, build in [
+            ("moldura", frame),
+            ("placa", plaque),
+            ("escada", stairs),
+            ("fogao", range_hood),
+            ("coluna", column),
+            ("barril", barrel),
+            ("luminaria", lamp),
+            ("ladrilho", lambda m: m.panel((0, 0, 0), 1, 1, 1, CREAM, 0.019)),
         ]:
             m = Piece()
             build(m)
@@ -347,13 +324,6 @@ def generate():
             assert "FINISHED" in result
             print(name, len(obj.data.loop_triangles))
             obj.select_set(False)
-            obj.location = pos
-            if name == "ladrilho":
-                obj.hide_render = True
-                obj.hide_set(True)
-        preview(scene, mats, images)
-        bpy.context.view_layer.update()
-        bpy.data.libraries.write(str(target), {scene}, compress=True)
     finally:
         window.scene = original
         for obj in list(scene.objects):
@@ -363,8 +333,6 @@ def generate():
         bpy.data.scenes.remove(scene)
         for mat in mats:
             bpy.data.materials.remove(mat)
-        for image in images:
-            bpy.data.images.remove(image)
 
 
 if __name__ == "__main__":

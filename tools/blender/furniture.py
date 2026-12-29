@@ -232,8 +232,8 @@ def garden(m):
         m.rail([(x, -0.78, 1.43), (x, 0.78, 1.43)], 0.028, GOLD)
 
 
-def pool(m):
-    for s in [-1, 1]:
+def pool(m, resort=False):
+    for s in [1] if resort else [-1, 1]:
         y = s * 2.05
         for x in [-0.73, 0.73]:
             if s < 0:
@@ -257,14 +257,14 @@ def pool(m):
                     0.129,
                     0.44,
                     0.11,
-                    SILK if j % 2 else "308687",
+                    SILK if j % 2 or resort else "308687",
                     0.025,
                 )
             oval(m, (x + 0.42, y, 0.576), 0.124, 0.25, 0.083, CREAM)
     x, y = 2.14, -1.03
     m.turn((x, y, 0), [(0, 0.25), (0.06, 0.25), (0.14, 0.04), (1.78, 0.034)], BRASS, 12)
     for i in range(12):
-        c = JADE if i % 2 else SILK
+        c = ("dbc394" if resort else JADE) if i % 2 else SILK
         rows = []
         for r, h in [(0.008, 1.78), (0.47, 1.61), (0.83, 1.32), (0.83, 1.235)]:
             row = []
@@ -329,17 +329,17 @@ def cellar(m):
         goblet(m, -1.56 + i * 0.29, -1.2, 0.71)
 
 
-def banquet(m, formal):
+def banquet(m, formal, linen=False):
     for s in [-1, 1]:
         for b in [-1, 1]:
             leg(m, 1.64 * s, b * 0.392, 0.69)
     for z, w, d, c in [
         (0.57, 3.84, 1.04, EBONY),
         (0.65, 4.22, 1.34, HONEY),
-        (0.719, 4.17, 1.3, SILK if formal else OAK),
+        (0.719, 4.17, 1.3, SILK if formal or linen else OAK),
     ]:
         outline(m, 0, 0, z, w, d, 0.31, 0.081, c)
-    m.panel((0, 0, 0.816), 3.95, 0.38, 0.028, RUBY)
+    m.panel((0, 0, 0.816), 3.95, 0.38, 0.028, "d9bd91" if linen else RUBY)
     for s in [-1, 1]:
         m.panel((0, s * 0.154, 0.836), 3.94, 0.02, 0.012, GOLD)
         if formal:
@@ -415,7 +415,7 @@ def piano(m):
     outline(m, 0, -0.93, 0.5, 1, 0.49, 0.143, 0.115, RUBY)
 
 
-def music(m):
+def music(m, harp_only=False):
     x, y = 1.54, 0.35
     m.turn((x, y, 0), [(0, 0.44), (0.11, 0.44), (0.23, 0.32)], BRASS, 20)
     m.rail([(x, y, 0.17), (x - 0.49, y, 1.18), (x - 0.82, y, 1.87)], 0.132, OAK)
@@ -444,6 +444,8 @@ def music(m):
         )
     for z in [0.36, 0.51, 2.09, 2.24]:
         gem(m, x + 0.68 + 0.04 * (z - 0.36), y, z, 0.137, GOLD)
+    if harp_only:
+        return
     for s in [-1, 1]:
         for b in [-1, 1]:
             leg(m, -1.29 + s * 1.04, -0.83 + b * 0.32, 0.37)
@@ -455,7 +457,7 @@ def music(m):
         gem(m, -1.29 + i * 0.68, -1.17, 1.17, 0.068, GOLD)
 
 
-def library(m):
+def library(m, ladder=-2.44):
     x, y, z = 2.14, -0.19, 1.021
     m.turn(
         (x, y, 0),
@@ -524,14 +526,17 @@ def library(m):
         for i in range(6):
             m.panel((s * 0.183, -0.32 + 0.064 * i, 0.748), 0.268, 0.014, 0.008, OAK)
     for s in [-1, 1]:
-        x = -2.44 + s * 0.317
+        x = ladder + s * 0.317
         m.rail([(x, -0.12, 0), (x, 1.476, 1.4)], 0.041, HONEY)
     for i in range(7):
         y = -0.12 + i * 0.221
-        m.rail([(-2.76, y, 0.04 + i * 0.194), (-2.12, y, 0.04 + i * 0.194)], 0.037, OAK)
+        m.rail(
+            [(ladder - 0.32, y, 0.04 + i * 0.194), (ladder + 0.32, y, 0.04 + i * 0.194)], 0.037, OAK
+        )
 
 
-def office(m):
+def office(m, mirrored=False):
+    first = len(m.xyz)
     x, y = -1.86, 1.63
     for z, w, d, h, c in [
         (0.78, 1.26, 1, 1.37, INK),
@@ -548,6 +553,10 @@ def office(m):
     oval(m, (x, 0.89, 0.78), 0.1, 0.111, 0.1, GOLD)
     for s in [-1, 1]:
         m.panel((x - 0.53, 0.962, 0.78 + s * 0.34), 0.092, 0.125, 0.207, HONEY)
+    if mirrored:
+        for i in range(first, len(m.xyz)):
+            u, v, h = m.xyz[i]
+            m.xyz[i] = (u + 3.72, v + 0.26, h)
     x = 0.313
     outline(m, x, 0, 0.694, 0.984, 0.742, 0.115, 0.153, INK)
     m.panel((x, 0.191, 0.905), 0.95, 0.31, 0.23, BLACK)
@@ -563,6 +572,7 @@ def office(m):
                 CREAM,
                 8,
             )
+    first = len(m.xyz)
     for i in range(3):
         m.panel((1.373, 1.87, 0.056 + i * 0.102), 0.98, 0.68, 0.096, [RUBY, JADE, EBONY][i])
     m.panel((1.37, 1.87, 0.314), 0.823, 0.567, 0.027, CREAM)
@@ -571,6 +581,10 @@ def office(m):
         leg(m, 1.85 + s * 0.37, 1.041, 0.62)
     outline(m, 1.85, 1.041, 0.59, 1.131, 0.53, 0.12, 0.09, BRASS)
     bouquet(m, 1.85, 1.041, 0.68)
+    if mirrored:
+        for i in range(first, len(m.xyz)):
+            u, v, h = m.xyz[i]
+            m.xyz[i] = (u - 3.65, v + 0.36, h)
 
 
 def bedroom(m):

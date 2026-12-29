@@ -4,3 +4,5 @@
 
 # Backups automáticos do Blender
 /tools/blender/*.blend[0-9]*
+
+/tools/blender/__pycache__/

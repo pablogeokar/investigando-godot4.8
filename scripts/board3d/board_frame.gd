@@ -7,7 +7,9 @@ const HALF := Vector2(15.8, 16.6)
 
 
 func _ready() -> void:
-	K.surface(self, Vector3(0, -0.8, 0), Vector2(360, 360), preload("res://assets/shaders/felt.gdshader"))
+	var tabletop := K.surface(self, Vector3(0, -0.8, 0), Vector2(360, 360),
+			preload("res://assets/shaders/felt.gdshader"))
+	tabletop.mesh.material.set_shader_parameter("wood", preload("res://assets/textures/board/wood_table_001.jpg"))
 	var body := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
 	mesh.size = Vector3(31.6, 0.54, 33.2)
@@ -32,7 +34,8 @@ func _ready() -> void:
 		for z: int in [-1, 1]:
 			var center := Vector3(15.04 * x, 0.145, 15.54 * z)
 			K.decor(self, preload("res://assets/models/scenery/rosa_dos_ventos.glb"), center)
-	K.label(self, "INVESTIGANDO", Vector3(0, 0.34, -15.44), 1.02, K.GOLD)
+		for i: int in range(4):
+			kit.disc(Vector3(x * (3.35 + 0.34 * i), 0.34, -15.44), 0.136, 0.046, K.GOLD)
 	_trail(kit, &"jardim_de_inverno", 14.25, true)
 	_trail(kit, &"area_da_piscina", 14.44, false)
 	_tray(kit)
@@ -57,7 +60,7 @@ func _trail(kit: ModelKit, id: StringName, lane: float, vertical: bool) -> void:
 func _dots(kit: ModelKit, a: Vector3, b: Vector3, color: Color) -> void:
 	var count := ceili(a.distance_to(b) / 0.36)
 	for i: int in range(count):
-		kit.disc(a.lerp(b, float(i) / count), 0.103, 0.025, color)
+		kit.disc(a.lerp(b, float(i) / count), 0.081, 0.025, color.lerp(K.BRASS, 0.55))
 
 
 func _border(kit: ModelKit, extent: Vector2, width: float, top: float, color: Color) -> void:
@@ -70,8 +73,8 @@ func _border(kit: ModelKit, extent: Vector2, width: float, top: float, color: Co
 
 func _tray(kit: ModelKit) -> void:
 	kit.box(Vector3(0, 0.05, 15.43), Vector3(12.4, 0.18, 1.78), K.GOLD)
-	kit.box(Vector3(0, 0.11, 15.43), Vector3(12.21, 0.09, 1.6), Color("#64172c"))
-	kit.box(Vector3(1.5, 0.18, 15.43), Vector3(8.44, 0.05, 1.14), K.INK)
+	kit.box(Vector3(0, 0.11, 15.43), Vector3(12.21, 0.09, 1.6), Color("#531320"))
+	kit.box(Vector3(1.5, 0.18, 15.43), Vector3(8.44, 0.05, 1.14), Color("#35141b"))
 	K.label(self, "ENVELOPE CONFIDENCIAL", Vector3(1.5, 0.216, 15.43), 0.54)
 	for i: int in range(3):
 		var card := Node3D.new()

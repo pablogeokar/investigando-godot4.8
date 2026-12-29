@@ -10,70 +10,70 @@ const TABLE_HEIGHT := 0.56
 const TRAY_HEIGHT := 0.055
 const WEAPON_SLOTS := {
 	&"jardim_de_inverno": [
-		Vector3(-1.53, FLOOR, 0), Vector3(1.23, FLOOR, 1.47),
-		Vector3(-1.24, FLOOR, -1.28), Vector3(1.23, FLOOR, -1.28),
-		Vector3(-1.52, FLOOR, 1.32), Vector3(-0.46, FLOOR, -1.28),
-		Vector3(0.38, FLOOR, -1.28), Vector3(0.45, FLOOR, 1.61),
+		Vector3(-1.55, FLOOR, 0), Vector3(1.08, FLOOR, 1.35),
+		Vector3(-1.08, FLOOR, -1.13), Vector3(1.08, FLOOR, -1.13),
+		Vector3(-1.08, FLOOR, 1.35), Vector3(0, FLOOR, -1.47),
+		Vector3(0, FLOOR, 1.45), Vector3(-1.68, FLOOR, -1.76),
 	],
 	&"salao_de_festas": [
-		Vector3(2.64, FLOOR, 0.52), Vector3(-2.67, FLOOR, 0.52),
-		Vector3(2.65, FLOOR, -1.5), Vector3(1.76, FLOOR, -1.5),
-		Vector3(0.87, FLOOR, -1.5), Vector3(-0.02, FLOOR, -1.5),
-		Vector3(-2.67, FLOOR, 1.43), Vector3(2.65, FLOOR, 1.43),
+		Vector3(3.16, FLOOR, 0.54), Vector3(-2.54, FLOOR, 0.82),
+		Vector3(2.83, FLOOR, -1.6), Vector3(1.86, FLOOR, -1.6),
+		Vector3(0.87, FLOOR, -1.6), Vector3(-0.17, FLOOR, -1.52),
+		Vector3(-2.54, FLOOR, 1.78), Vector3(3.16, FLOOR, 1.52),
 	],
 	&"sala_de_musica": [
-		Vector3(0.54, FLOOR, 0.54), Vector3(-3.18, FLOOR, 0.32),
-		Vector3(2.95, FLOOR, 0.71), Vector3(2.95, FLOOR, -0.47),
-		Vector3(3.28, FLOOR, -1.57), Vector3(1.94, FLOOR, 1.15),
-		Vector3(0.30, FLOOR, -0.59), Vector3(0.11, FLOOR, -1.57),
+		Vector3(0.31, FLOOR, 0.31), Vector3(-1.78, FLOOR, -0.85),
+		Vector3(-0.85, FLOOR, -0.85), Vector3(0.03, FLOOR, -0.85),
+		Vector3(-1.89, FLOOR, 1.96), Vector3(2.49, FLOOR, 1.93),
+		Vector3(-1.81, FLOOR, -1.85), Vector3(2.73, FLOOR, -1.81),
 	],
 	&"area_da_piscina": [
-		Vector3(-2.4, FLOOR, 0.64), Vector3(2.1, FLOOR, -1.03),
+		Vector3(-2.35, FLOOR, 0.64), Vector3(2.13, FLOOR, -0.98),
 		Vector3(-2.33, FLOOR, -0.18), Vector3(-2.25, FLOOR, -0.99),
-		Vector3(2.22, FLOOR, 2.14), Vector3(-2.48, FLOOR, 1.46),
-		Vector3(-2.33, FLOOR, 2.28), Vector3(1.58, FLOOR, -1.99),
+		Vector3(2.22, FLOOR, 2.14), Vector3(1.32, FLOOR, 2.14),
+		Vector3(-2.33, FLOOR, 2.28), Vector3(0.42, FLOOR, 2.14),
 	],
 	&"sala_de_jantar": [
-		Vector3(2.76, FLOOR, 0), Vector3(-2.6, FLOOR, 0.52),
-		Vector3(2.76, FLOOR, -0.88), Vector3(2.76, FLOOR, 0.88),
-		Vector3(-2.77, FLOOR, 1.35), Vector3(2.04, FLOOR, 1.46),
-		Vector3(-2.49, FLOOR, -1.27), Vector3(-2.47, FLOOR, -0.38),
+		Vector3(2.77, FLOOR, 0.05), Vector3(-2.72, FLOOR, 0.49),
+		Vector3(2.77, FLOOR, -0.89), Vector3(2.77, FLOOR, 0.85),
+		Vector3(-2.7, FLOOR, 1.34), Vector3(2.13, FLOOR, 1.39),
+		Vector3(-2.72, FLOOR, -1.28), Vector3(-2.72, FLOOR, -0.4),
 	],
 	&"adega": [
-		Vector3(-0.8, 1.24, 0.24), Vector3(0.17, 1.24, 0.29),
-		Vector3(-1.9, 1.24, -1.36), Vector3(-0.94, 1.24, -1.36),
-		Vector3(0.02, 1.24, -1.36), Vector3(1.15, FLOOR, 0.0),
-		Vector3(2.28, FLOOR, -0.15), Vector3(-0.55, FLOOR, 1.23),
+		Vector3(0, FLOOR, 0.42), Vector3(0, FLOOR, -0.52),
+		Vector3(-2.06, 1.05, 0.69), Vector3(-1.15, 1.05, 0.69),
+		Vector3(-2.06, 1.05, -0.75), Vector3(2.06, 1.05, -0.75),
+		Vector3(-1.15, 1.05, -0.75), Vector3(1.15, 1.05, -0.75),
 	],
 	&"quarto_principal": [
-		Vector3(-2.27, FLOOR, 0.52), Vector3(2.16, FLOOR, 0.59),
-		Vector3(-2.27, FLOOR, 1.35), Vector3(2.16, FLOOR, 1.4),
-		Vector3(-0.45, FLOOR, 1.49), Vector3(0.45, FLOOR, 1.49),
-		Vector3(-1.34, FLOOR, 1.49), Vector3(1.34, FLOOR, 1.49),
+		Vector3(-2.27, FLOOR, 0.53), Vector3(2.16, FLOOR, 0.58),
+		Vector3(-2.27, FLOOR, 1.4), Vector3(2.16, FLOOR, 1.4),
+		Vector3(-0.45, FLOOR, 1.62), Vector3(0.45, FLOOR, 1.62),
+		Vector3(-1.33, FLOOR, 1.62), Vector3(1.33, FLOOR, 1.62),
 	],
 	&"biblioteca": [
-		Vector3(-1.93, FLOOR, 0.52), Vector3(1.62, FLOOR, 1.05),
-		Vector3(2.53, FLOOR, 1.05), Vector3(-2.86, FLOOR, 0.66),
-		Vector3(-3.37, FLOOR, -0.39), Vector3(0.67, FLOOR, 1.01),
-		Vector3(3.32, FLOOR, 1.05), Vector3(-1.83, FLOOR, -0.73),
+		Vector3(-1.93, FLOOR, 0.52), Vector3(1.62, FLOOR, 1.2),
+		Vector3(2.53, FLOOR, 1.2), Vector3(-2.86, FLOOR, 0.66),
+		Vector3(-2.96, FLOOR, -0.39), Vector3(0.56, FLOOR, 1.25),
+		Vector3(3.32, FLOOR, 1.24), Vector3(-1.83, FLOOR, -0.73),
 	],
 	&"escritorio": [
 		Vector3(1.97, FLOOR, -0.05), Vector3(-1.98, FLOOR, 0.16),
-		Vector3(-1.97, FLOOR, 1.12), Vector3(-1.06, FLOOR, 1.16),
-		Vector3(-0.18, FLOOR, 1.16), Vector3(-0.14, FLOOR, 2.02),
-		Vector3(-1.94, FLOOR, 2.02), Vector3(-1.06, FLOOR, 2.02),
+		Vector3(-1.97, FLOOR, 1.17), Vector3(-1.06, FLOOR, 1.21),
+		Vector3(-0.18, FLOOR, 1.21), Vector3(-0.14, FLOOR, 2.02),
+		Vector3(-1.99, FLOOR, -0.63), Vector3(-1.06, FLOOR, 2.02),
 	],
 	&"cozinha": [
 		Vector3(1.78, 1.215, 0.48), Vector3(-2.93, FLOOR, 0.84),
-		Vector3(2.95, FLOOR, 0.84), Vector3(2.95, FLOOR, -0.28),
-		Vector3(2.95, FLOOR, -1.42), Vector3(-2.93, FLOOR, -1.42),
+		Vector3(3.24, 1.119, 0.6), Vector3(3.24, 1.119, -0.29),
+		Vector3(3.24, 1.119, -1.18), Vector3(-2.93, FLOOR, -1.42),
 		Vector3(-1.46, FLOOR, 1.98), Vector3(1.46, FLOOR, 1.98),
 	],
 	&"hall_central": [
-		Vector3(-1.17, FLOOR, 2.07), Vector3(1.17, FLOOR, 2.07),
-		Vector3(-2.56, FLOOR, 0.5), Vector3(2.56, FLOOR, 0.5),
-		Vector3(-3.43, FLOOR, 0.86), Vector3(3.43, FLOOR, 0.86),
-		Vector3(-0.43, FLOOR, 2.27), Vector3(0.43, FLOOR, 2.27),
+		Vector3(-1.68, FLOOR, 1.1), Vector3(1.68, FLOOR, 1.1),
+		Vector3(-2.7, FLOOR, 1.08), Vector3(2.7, FLOOR, 1.08),
+		Vector3(-2.6, FLOOR, 2.24), Vector3(2.6, FLOOR, 2.24),
+		Vector3(-1.68, FLOOR, 2.24), Vector3(1.68, FLOOR, 2.24),
 	],
 }
 var corridor_cells: Array[Vector2i] = []
@@ -145,7 +145,7 @@ func _corridors(layout: BoardLayout) -> void:
 		var cell := corridor_cells[i]
 		var point := BoardLayout.grid_to_world(cell, -0.04)
 		batch.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(0.982, 0.08, 0.982)), point))
-		batch.set_instance_color(i, Color.WHITE if (cell.x + cell.y) % 2 else Color(0.85, 0.83, 0.81))
+		batch.set_instance_color(i, Color.WHITE if (cell.x + cell.y) % 2 else Color(0.89, 0.87, 0.85))
 	tiles.name = "Corridors"
 	tiles.multimesh = batch
 	tiles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -221,9 +221,6 @@ func _process(_delta: float) -> void:
 	if view == _last_view:
 		return
 	_last_view = view
-	var wall_scale := lerpf(0.35, 1.0, smoothstep(0.72, 0.99, view.basis.z.y))
 	for room: RoomExterior3D in rooms.values():
 		var gap := view.origin.distance_to(room.plaque.global_position)
 		room.plaque.global_basis = view.basis.scaled(Vector3.ONE * clampf(gap / 18.0, 0.55, 1.0))
-		if not is_equal_approx(room.back_wall.scale.y, wall_scale):
-			room.back_wall.scale.y = wall_scale

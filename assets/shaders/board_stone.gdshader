@@ -2,7 +2,7 @@ shader_type spatial;
 
 uniform sampler2D marble : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 bronze : source_color = vec3(0.51, 0.31, 0.13);
-uniform vec3 slate : source_color = vec3(0.12, 0.19, 0.21);
+uniform vec3 slate : source_color = vec3(0.24, 0.19, 0.15);
 varying vec2 local;
 varying flat vec2 offset;
 
@@ -21,11 +21,11 @@ void fragment() {
 	float d = min(p.x, p.y);
 	float diamond = p.x + p.y;
 	float aa = max(fwidth(diamond) * 0.42, 0.002);
-	vec3 stone = texture(marble, offset + local * 0.18).rgb * COLOR.rgb * vec3(1.14, 1.115, 1.08);
+	vec3 stone = texture(marble, offset + local * 0.18).rgb * COLOR.rgb * vec3(1.12, 1.13, 1.15);
 	stone *= 0.82 + 0.18 * smoothstep(0.0, 0.06, d);
-	stone = mix(bronze, stone, smoothstep(0.156 - aa, 0.156 + aa, diamond));
-	stone = mix(slate, stone, smoothstep(0.117 - aa, 0.117 + aa, diamond));
-	ALBEDO = mix(bronze, stone, smoothstep(0.045 - aa, 0.045 + aa, diamond));
+	stone = mix(bronze, stone, smoothstep(0.125 - aa, 0.125 + aa, diamond));
+	stone = mix(slate, stone, smoothstep(0.098 - aa, 0.098 + aa, diamond));
+	ALBEDO = mix(bronze, stone, smoothstep(0.027 - aa, 0.027 + aa, diamond));
 	ROUGHNESS = 0.61;
 	SPECULAR = 0.19;
 }

@@ -179,6 +179,15 @@ func _layout() -> bool:
 		check(furniture != null and furniture.scene_file_path.get_file() == str(room.id) + ".glb"
 				and not furniture.find_children("*", "MeshInstance3D", true, false).is_empty(),
 				"Mobiliário de " + room.display_name)
+		if furniture:
+			for prefix: String in ["Floor_", "Walls_", "Furnishings_"]:
+				var part := furniture.get_node_or_null(prefix + str(room.id)) as MeshInstance3D
+				check(part != null and part.mesh != null, prefix + str(room.id))
+			if room.id == &"jardim_de_inverno":
+				check(furniture.get_node_or_null("Canopy") is MeshInstance3D, "Vidros da estufa.")
+			if room.id == &"salao_de_festas":
+				check(furniture.find_children("Sconce*", "Node3D", false, false).size() == 6,
+						"Arandelas do salão.")
 		check(facade.caption.text == room.display_name.to_upper(), "Grafia de " + room.display_name)
 		for door: RoomData.Door in room.doors:
 			var mesh := board.doors[door.cell]
