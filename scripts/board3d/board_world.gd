@@ -11,13 +11,17 @@ var game := GameController.new()
 var transitions := RoomTransitionManager.new()
 var visiting := false
 @export var preview_mode := true
-var reduce_motion := false
+var reduce_motion := false:
+	set(value):
+		if value and not reduce_motion and is_node_ready():
+			rig.select_view(rig.preset)
+			rig.snap_to_target()
+		reduce_motion = value
 var running := false
 var busy := false
 var animation_speed := 1.0
 var _delay := 0.0
 var _demo_door: Door3D
-var _manual_camera := false
 
 
 func _ready() -> void:
@@ -35,7 +39,7 @@ func _ready() -> void:
 	game.pawn_moved_along_path.connect(_walk)
 	game.pawn_teleported_secret.connect(_passage)
 	game.pawn_and_weapon_summoned.connect(_summon)
-	game.turn_started.connect(_on_turn)
+	game.turn_started.connect(_present_turn.unbind(2))
 	game.reachable_targets_ready.connect(_targets)
 	game.match_started.connect(_reset_poses)
 	game.player_eliminated.connect(_on_elimination)
@@ -47,17 +51,16 @@ func _ready() -> void:
 
 func resume_match(saved: MatchState) -> void:
 	game.restore(saved)
-	board.sync(game.state)
 	if game.state.phase == Phase.SELECTING_MOVE:
+		board.sync(game.state)
 		var targets := game.movement_targets()
+		var cells: Array[Vector2i] = []
+		cells.assign(targets.corridor_paths.keys())
 		var rooms: Array[StringName] = []
 		rooms.assign(targets.room_entries.keys())
-		_targets([], rooms)
-	elif game.state.room() != &"":
-		busy = true
-		transitions.request(game.state.room())
-		await transitions.enter(game.state, &"", animation_speed)
-		_complete()
+		_targets(cells, rooms)
+	else:
+		_present_turn()
 
 
 func start_preview() -> void:
@@ -74,22 +77,36 @@ func start_preview() -> void:
 		push_error(error)
 
 
-func _on_turn(_index: int, _actions: Dictionary) -> void:
+func _auto_camera() -> bool:
+	return not reduce_motion and (not preview_mode or running)
+
+
+func _present_turn() -> void:
 	var state := game.state
 	board.sync(state)
 	_delay = (2.0 if state.room() != &"" else 0.58) / animation_speed
+	if not transitions.active and state.room().is_empty() and not _auto_camera():
+		return
+	busy = true
 	if transitions.active and transitions.active.room_id == state.room():
 		transitions.active.sync(state, state.active().suspect_id)
-		transitions.active.inspect(0, 1)
-		return
-	if transitions.active or not state.room().is_empty():
-		busy = true
+		if not _auto_camera():
+			transitions.active.inspect(0, 1)
+	else:
 		if transitions.active:
 			await transitions.leave(animation_speed)
+		if _auto_camera():
+			if state.room().is_empty():
+				rig.follow_pawn(board.pawns[state.active().suspect_id])
+			else:
+				rig.focus_room(board.rooms[state.room()].position)
+			await rig.travel(animation_speed)
 		if not state.room().is_empty():
 			transitions.request(state.room())
 			await transitions.enter(state, &"", animation_speed)
-		_complete()
+	if transitions.active and _auto_camera():
+		await transitions.active.focus_player(state.active().suspect_id, animation_speed)
+	_complete()
 
 
 func _reset_poses(_players: Array[PlayerState], _weapons: Dictionary) -> void:
@@ -122,8 +139,18 @@ func _on_finish(winner: int, _solution: Dictionary, _reason: String) -> void:
 	rig.select_view(rig.preset)
 
 
-func _targets(_cells: Array[Vector2i], rooms: Array[StringName]) -> void:
+func _targets(cells: Array[Vector2i], rooms: Array[StringName]) -> void:
 	var state := game.state
+	if _auto_camera() and not state.active().is_ai:
+		# Reserve espaço para as casas, placas das portas e controles do HUD.
+		var origin := BoardLayout.grid_to_world(state.cell()) if state.room().is_empty() else board.rooms[state.room()].position
+		var bounds := AABB(origin, Vector3.UP * 1.3)
+		for cell in cells:
+			bounds = bounds.expand(BoardLayout.grid_to_world(cell))
+		var entries: Dictionary = game.movement_targets().room_entries
+		for room in rooms:
+			bounds = bounds.expand(BoardLayout.grid_to_world(entries[room].back(), 2.28))
+		rig.frame_routes(bounds.grow(0.5))
 	var occupied := state.occupied()
 	# Reserve o último passo para cruzar a soleira de cada porta.
 	var approach := game.graph.compute_reachable_targets(state.room(), state.cell(),
@@ -165,22 +192,31 @@ func _walk(id: StringName, path: Array[Vector2i], entered: StringName) -> void:
 	if origin != &"":
 		for exit_door: Door3D in board.doors.values():
 			if exit_door.room_id == origin and exit_door.data.outside == path[0]:
+				if _auto_camera():
+					rig.door_entry_push(exit_door)
+					await rig.travel(animation_speed)
 				await exit_door.set_open(true, 0.48 / animation_speed).finished
 				pawn.position = BoardLayout.grid_to_world(exit_door.data.cell, 0.06)
 				pawn.show()
+				if _auto_camera():
+					rig.follow_pawn(pawn, rig.yaw)
 				await pawn.walk(BoardLayout.grid_to_world(path.pop_front()), 0.23 / animation_speed).finished
+				pawn.animate(&"Idle")
 				exit_door.set_open(false, 0.42 / animation_speed)
 				break
-	if not _manual_camera and not reduce_motion:
+	if _auto_camera():
 		rig.follow_pawn(pawn)
+		await rig.travel(animation_speed)
 	for cell: Vector2i in path:
 		var point := BoardLayout.grid_to_world(cell)
 		if board.doors.has(cell) and entered != &"":
 			var door := board.doors[cell]
 			pawn.face(point)
-			pawn.animate(&"OpenDoor", 1.05 / animation_speed)
+			pawn.animate(&"Idle")
 			if rig.cinematic:
 				rig.door_entry_push(door)
+				await rig.travel(animation_speed)
+			pawn.animate(&"OpenDoor", 1.05 / animation_speed)
 			transitions.request(entered)
 			door_approached.emit(entered, door)
 			await door.set_open(true, 1.05 / animation_speed).finished
@@ -208,7 +244,7 @@ func _passage(id: StringName, origin: StringName, target: StringName) -> void:
 	var finish := destination.global_position + Vector3.UP * 0.14
 	pawn.position = start
 	pawn.show()
-	if not _manual_camera and not reduce_motion:
+	if _auto_camera():
 		rig.follow_pawn(pawn)
 	await source.open_lid(true, 0.6 / animation_speed).finished
 	await create_tween().tween_property(pawn, "position:y", -1.3, 0.39 / animation_speed).finished
@@ -229,7 +265,9 @@ func _passage(id: StringName, origin: StringName, target: StringName) -> void:
 
 func _complete() -> void:
 	board.sync(game.state)
-	if rig.cinematic:
+	if transitions.active and _auto_camera():
+		rig.focus_room(board.rooms[transitions.active.room_id].position)
+	elif rig.cinematic and not _auto_camera():
 		rig.select_view(rig.preset)
 	busy = false
 	_delay = 0.56 / animation_speed
@@ -239,7 +277,6 @@ func _complete() -> void:
 
 
 func reset_inspection() -> void:
-	_manual_camera = false
 	if _demo_door:
 		_demo_door.set_open(false, 0.3)
 		_demo_door = null
@@ -253,6 +290,8 @@ func toggle_preview() -> void:
 	if game.state.phase == Phase.GAME_OVER:
 		start_preview()
 	running = not running
+	if running and not busy and not transitions.active and _auto_camera():
+		_present_turn()
 
 
 func inspect_door(door: Door3D) -> void:
@@ -359,6 +398,3 @@ func _unhandled_input(event: InputEvent) -> void:
 				if door.data.outside == cell or door.data.cell == cell:
 					visit_door(door)
 					return
-	elif running and (event is InputEventMouseButton or event is InputEventGesture
-			or (event is InputEventMouseMotion and event.button_mask != 0)):
-		_manual_camera = true

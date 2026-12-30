@@ -2,6 +2,11 @@ class_name CameraRig3D
 extends Node3D
 
 enum View { BOARD_DIORAMA, BOARD_ISOMETRIC, BOARD_TOP }
+const PAWN_CENTER := Vector3.UP * 0.61
+const FOLLOW_DISTANCE := 5.1
+const FOLLOW_PITCH := 36.0
+# O lado norte aproveita o recorte das paredes altas da maquete.
+const FOLLOW_YAW := PI - 0.28
 var camera := Camera3D.new()
 var preset: View = View.BOARD_DIORAMA
 var yaw := 0.0
@@ -17,6 +22,8 @@ var _last_size := Vector2.ZERO
 var _current_yaw := 0.0
 var _current_pitch := 46.0
 var _current_distance := 31.0
+var _travelling := false
+var _route_bounds := AABB()
 
 
 func _ready() -> void:
@@ -32,15 +39,16 @@ func _ready() -> void:
 
 func _fit_distance() -> float:
 	var rect := get_viewport().get_visible_rect().size
-	var vertical := tan(deg_to_rad(camera.fov * 0.5)) * 0.94
-	var horizontal := vertical * rect.aspect()
+	var route := _route_bounds.has_volume()
+	var bounds := _route_bounds if route else AABB(Vector3(-15.8, -0.6, -16.6), Vector3(31.6, 2.7, 33.2))
+	var half_height := tan(deg_to_rad(camera.fov * 0.5))
+	var vertical := half_height * (0.61 if route else 0.94)
+	var horizontal := half_height * rect.aspect() * (0.78 if route else 0.94)
 	var inverse := Basis.from_euler(Vector3(-deg_to_rad(pitch), yaw, 0)).inverse()
-	var result := 31.0
-	for x: int in [-1, 1]:
-		for z: int in [-1, 1]:
-			for y: float in [-0.6, 2.1]:
-				var corner := inverse * (Vector3(x * 15.8, y, z * 16.6) - focus)
-				result = maxf(result, corner.z + maxf(absf(corner.x) / horizontal, absf(corner.y) / vertical))
+	var result := 9.0 if route else 31.0
+	for i in 8:
+		var corner := inverse * (bounds.get_endpoint(i) - focus)
+		result = maxf(result, corner.z + maxf(absf(corner.x) / horizontal, absf(corner.y) / vertical))
 	return result
 
 
@@ -60,13 +68,66 @@ func cancel() -> void:
 	cinematic = false
 	tracking = null
 	_fit = false
+	_route_bounds = AABB()
 
 
-func follow_pawn(pawn: Node3D) -> void:
+func frame_routes(bounds: AABB) -> void:
+	cancel()
+	_route_bounds = bounds
+	focus = bounds.get_center()
+	pitch = 62.0
+	yaw = PI
+	_fit = true
+	distance = _fit_distance()
+
+
+func follow_pawn(pawn: Node3D, angle := FOLLOW_YAW) -> void:
 	cancel()
 	tracking = pawn
 	cinematic = true
-	distance = 17.0
+	focus = pawn.global_position + PAWN_CENTER
+	yaw = angle
+	pitch = FOLLOW_PITCH
+	distance = FOLLOW_DISTANCE
+
+
+func focus_room(center: Vector3) -> void:
+	cancel()
+	cinematic = true
+	focus = center + Vector3.UP * 0.65
+	yaw = FOLLOW_YAW
+	pitch = 46.0
+	distance = 12.0
+
+
+# Sobe no meio da travessia e desacelera antes de acompanhar o primeiro passo.
+func travel(speed: float) -> void:
+	var start := position
+	var start_pitch := _current_pitch
+	var start_yaw := _current_yaw
+	var start_distance := _current_distance
+	var span := start.distance_to(focus)
+	var zoom := absf(start_distance - distance)
+	var turn := absf(angle_difference(start_yaw, yaw))
+	if span < 0.05 and zoom < 0.05 and turn < 0.01 and absf(start_pitch - pitch) < 0.1:
+		snap_to_target()
+		return
+	var duration := clampf(0.36 + span * 0.057 + zoom * 0.021 + turn * 0.26, 0.4, 2.3)
+	duration *= sqrt(6.0 / response) / speed
+	var lift := minf(span * 0.41 + turn * 0.8, 12.0)
+	_travelling = true
+	var tween := create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_method(func(t: float) -> void:
+		var arc := sin(PI * t) * lift
+		position = start.lerp(focus, t)
+		_current_yaw = lerp_angle(start_yaw, yaw, t)
+		_current_pitch = lerpf(start_pitch, pitch, t) + arc * 1.6
+		_current_distance = lerpf(start_distance, distance, t) + arc
+		_pose()
+	, 0.0, 1.0, duration)
+	await tween.finished
+	_travelling = false
+	snap_to_target()
 
 
 func door_entry_push(door: Door3D) -> void:
@@ -75,7 +136,7 @@ func door_entry_push(door: Door3D) -> void:
 	yaw = door.rotation.y + 0.23
 	pitch = 30.0
 	focus = door.position + Vector3.UP * 0.9
-	distance = 7.4
+	distance = 5.8
 
 
 func _pose() -> void:
@@ -84,13 +145,15 @@ func _pose() -> void:
 
 
 func _process(delta: float) -> void:
+	if _travelling:
+		return
 	var direction := Vector2(
 		int(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - int(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)),
 		int(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - int(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP)))
 	if input_enabled and direction != Vector2.ZERO:
 		_pan(direction.normalized() * delta * 10)
 	if is_instance_valid(tracking):
-		focus = tracking.global_position
+		focus = tracking.global_position + PAWN_CENTER
 	if _fit and _last_size != get_viewport().get_visible_rect().size:
 		_last_size = get_viewport().get_visible_rect().size
 		distance = _fit_distance()
@@ -101,7 +164,8 @@ func _process(delta: float) -> void:
 			and absf(angle_difference(_current_yaw, yaw)) < 0.00001 and absf(distance - _current_distance) < 0.0005:
 		snap_to_target()
 		return
-	position = position.lerp(focus, t)
+	var follow := 1.0 - exp(-delta * maxf(18.0, response * 3.0)) if tracking else t
+	position = position.lerp(focus, follow)
 	_current_pitch = lerpf(_current_pitch, pitch, t)
 	_current_yaw = lerp_angle(_current_yaw, yaw, t)
 	_current_distance = lerpf(_current_distance, distance, t)
@@ -116,7 +180,7 @@ func _pan(delta: Vector2) -> void:
 
 func _zoom(factor: float) -> void:
 	cancel()
-	distance = clampf(distance * factor, 11, maxf(40.0, _fit_distance()))
+	distance = clampf(distance * factor, 3.5, maxf(40.0, _fit_distance()))
 
 
 func zoom_step(factor: float) -> void:
@@ -130,7 +194,7 @@ func _orbit(delta: Vector2) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not input_enabled:
+	if not input_enabled or _travelling:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_TAB:
@@ -142,8 +206,6 @@ func _unhandled_input(event: InputEvent) -> void:
 			_orbit(event.relative)
 		elif event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
 			_pan(-event.relative * distance / get_viewport().get_visible_rect().size.y)
-		elif cinematic and event.relative.length() > 1:
-			cancel()
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_zoom(0.88)

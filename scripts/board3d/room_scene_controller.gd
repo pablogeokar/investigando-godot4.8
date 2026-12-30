@@ -224,21 +224,30 @@ func present_suggestion(state: MatchState, suspect: StringName, item: StringName
 		_play(characters[speaker], &"Suggest", 1.03 / speed)
 	if speaker != suspect:
 		_play(characters[suspect], &"React", 1.03 / speed)
-	var camera: Camera3D = $Cameras/CAM_SUGGESTION
-	camera.global_transform = get_viewport().get_camera_3d().global_transform
-	camera.make_current()
 	var target := characters[suspect].global_position.lerp(weapons[item].global_position, 0.5)
 	target.y = 0.96
 	var separation := absf(characters[suspect].global_position.x - weapons[item].global_position.x)
 	var distance := clampf((separation + 1.8) / (0.81 * get_viewport().get_visible_rect().size.aspect()), 3.68, 7.15)
-	var pose := Transform3D(Basis.IDENTITY, target + Vector3(0.0, distance * 0.34, distance)).looking_at(target)
-	_camera_motion = create_tween().set_trans(Tween.TRANS_SINE)
-	_camera_motion.tween_property(camera, "global_transform", pose, 0.69 / speed)
-	await _camera_motion.finished
+	await _approach(target, distance, speed)
 	await door(false, 0.34 / speed).finished
 	_play(characters[suspect], &"Idle")
 	if characters.has(speaker):
 		_play(characters[speaker], &"Idle")
+
+
+func focus_player(id: StringName, speed: float) -> void:
+	if characters.has(id):
+		await _approach(characters[id].global_position + Vector3.UP, 4.2, speed)
+
+
+func _approach(target: Vector3, distance: float, speed: float) -> void:
+	var camera: Camera3D = $Cameras/CAM_SUGGESTION
+	camera.global_transform = get_viewport().get_camera_3d().global_transform
+	camera.make_current()
+	var pose := Transform3D(Basis.IDENTITY, target + Vector3(0.0, distance * 0.34, distance)).looking_at(target)
+	_camera_motion = create_tween().set_trans(Tween.TRANS_SINE)
+	_camera_motion.tween_property(camera, "global_transform", pose, 0.69 / speed)
+	await _camera_motion.finished
 
 
 func _focus() -> Vector3:

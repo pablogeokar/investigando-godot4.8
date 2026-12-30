@@ -25,6 +25,8 @@ var caption: Label3D
 var _pins: Array[StringName] = []
 var _x: float
 var _z: float
+var _glass: StandardMaterial3D
+var _glass_opacity: float
 
 
 func setup(room: RoomData) -> void:
@@ -52,6 +54,10 @@ func setup(room: RoomData) -> void:
 			_fountain_water(1.15, 0.62, 0.53)
 		&"jardim_de_inverno":
 			_fountain_water(0, 0.546, 0.51)
+			var roof := model.get_node("Canopy") as MeshInstance3D
+			_glass = roof.get_active_material(0).duplicate()
+			_glass_opacity = _glass.albedo_color.a
+			roof.material_override = _glass
 		&"area_da_piscina":
 			K.surface(self, Vector3(0, 0.074, 0), Vector2(3.12, 2.92), WATER)
 		&"biblioteca", &"sala_de_musica":
@@ -67,6 +73,16 @@ func setup(room: RoomData) -> void:
 		add_child(hatch)
 		hatch.setup(data)
 	_sign()
+
+
+func update_view(view: Transform3D, detail: float) -> void:
+	# No plano próximo, o vidro da estufa e as placas podem encobrir o corredor.
+	if _glass:
+		_glass.albedo_color.a = _glass_opacity * detail
+	plaque.visible = detail > 0.01
+	if plaque.visible:
+		var gap := view.origin.distance_to(plaque.global_position)
+		plaque.global_basis = view.basis.scaled(Vector3.ONE * detail * clampf(gap / 18.0, 0.55, 1.0))
 
 
 func _finish(part: MeshInstance3D, is_wall: bool) -> void:

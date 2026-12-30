@@ -82,7 +82,7 @@ func _assign(seat: Dictionary, index: int) -> void:
 		seat.field.text = AssetRegistry.cards[ids[index]].display_name
 	seat.index = index
 	seat.suspect.select(index)
-	seat.portrait.texture.atlas = AssetRegistry.cards[ids[index]].texture
+	seat.portrait.texture = U.portrait_texture(ids[index])
 
 
 func _choose(index: int, i: int) -> void:

@@ -395,7 +395,7 @@ func _draw_hud() -> void:
 		# Walnut-and-brass player card rack inspired by "HUD DE CARTAS DO JOGADOR".
 		var tray_wrap := U.box(lower, false, 0)
 		tray_wrap.size_flags_horizontal = SIZE_SHRINK_CENTER
-		var rack := U.ornate_panel(tray_wrap, 12, Color("#2a1910e8"), 20.0, U.BRASS)
+		var rack := U.ornate_panel(tray_wrap, 14, Color("#2a1910eb"), 20.0, U.BRASS)
 		var fan := CardHandFan.new()
 		rack.add_child(fan)
 		fan.size_flags_horizontal = SIZE_SHRINK_CENTER

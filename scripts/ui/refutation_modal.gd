@@ -19,6 +19,7 @@ func choose(record: SuggestionRecord, cards: Array[StringName], submit: Callable
 		var well := U.ornate_panel(row, 8, Color("#21160f"), 14.0, U.BRASS)
 		var button := TextureButton.new()
 		button.texture_normal = AssetRegistry.cards[id].texture
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		button.ignore_texture_size = true
 		button.stretch_mode = TextureButton.STRETCH_KEEP_ASPECT_CENTERED
 		button.custom_minimum_size = Vector2(182, 242)

@@ -12,10 +12,14 @@ func check(condition: bool, message: String) -> void:
 
 
 func _ready() -> void:
+	# Cliques ou atalhos da janela não devem pausar a simulação automatizada.
+	get_viewport().gui_disable_input = true
+	world.set_process_unhandled_input(false)
 	await get_tree().process_frame
 	check(_layout(), "Construção interrompida.")
 	_check_weapons()
 	check(await _portals(), "Animação interrompida.")
+	await _follow_camera()
 	check(await _movement(), "Movimento interrompido.")
 	check(await _camera(), "Câmera interrompida.")
 	if "--extended" in OS.get_cmdline_user_args():
@@ -239,7 +243,63 @@ func _portals() -> bool:
 	return true
 
 
+func _follow_camera() -> void:
+	var game := world.game
+	var initial := game.snapshot()
+	var rig := world.rig
+	world.preview_mode = false
+	world.resume_match(initial)
+	await world.presentation_finished
+	var pawn := board.pawns[game.state.active().suspect_id]
+	check(rig.tracking == pawn and rig.distance < 7.0, "Retomar com foco próximo no jogador.")
+	var mouse := InputEventMouseMotion.new()
+	mouse.relative = Vector2(40, 20)
+	rig._unhandled_input(mouse)
+	check(rig.tracking == pawn, "Mover o cursor não deve desligar o acompanhamento.")
+
+	game.state.active().is_ai = false
+	check(game.roll_dice(), "Rolagem para enquadrar as rotas.")
+	var targets := game.movement_targets()
+	rig.snap_to_target()
+	var screen := get_viewport().get_visible_rect()
+	for cell: Vector2i in targets.corridor_paths:
+		check(screen.has_point(rig.camera.unproject_position(BoardLayout.grid_to_world(cell))), "Destino fora da tela.")
+	for route: Array in targets.room_entries.values():
+		check(screen.has_point(rig.camera.unproject_position(BoardLayout.grid_to_world(route.back(), 2.28))), "Entrada fora da tela.")
+	var destination: Vector2i = targets.corridor_paths.keys().back()
+	var start := pawn.position
+	rig.select_view(CameraRig3D.View.BOARD_TOP)
+	check(game.move_to(destination), "Caminhada após trocar a vista.")
+	var steps := 0
+	while world.busy:
+		await get_tree().process_frame
+		if not pawn.position.is_equal_approx(start):
+			var center := rig.camera.unproject_position(pawn.position + CameraRig3D.PAWN_CENTER)
+			check(center.distance_to(screen.get_center()) < screen.size.y * 0.18, "Peão fora de foco durante a caminhada.")
+			steps += 1
+	check(steps > 1 and rig.tracking == pawn and rig.distance < 7.0, "Manter o foco ao parar.")
+
+	var previous := rig.position
+	check(game.end_turn(), "Troca de jogador no corredor.")
+	var next := board.pawns[game.state.active().suspect_id]
+	var end := next.position + CameraRig3D.PAWN_CENTER
+	check(world.busy and rig.position.is_equal_approx(previous), "A travessia deve começar no jogador anterior.")
+	var crossed := false
+	while world.busy:
+		await get_tree().process_frame
+		if rig.position.distance_to(previous) > 1 and rig.position.distance_to(end) > 1:
+			crossed = true
+	check(crossed and rig.tracking == next and rig.position.is_equal_approx(end), "Travessia até o próximo jogador.")
+	world.reduce_motion = true
+	check(not rig.tracking and not rig.cinematic, "Interromper o acompanhamento ao reduzir o movimento.")
+	world.resume_match(initial)
+	check(not world.busy and not rig.tracking, "Respeitar a redução de movimento.")
+	world.reduce_motion = false
+	world.preview_mode = true
+
+
 func _movement() -> bool:
+	world.preview_mode = false
 	world.animation_speed = 12.0
 	var game := world.game
 	var state := game.state
@@ -258,7 +318,14 @@ func _movement() -> bool:
 		await world.presentation_finished
 	if state.pending:
 		check(game.step_ai(), "Contestação da IA.")
-	check(game.end_turn() and game.use_secret_passage(), "Atalho pelo motor.")
+	check(game.end_turn(), "Turno do suspeito convocado.")
+	if world.busy:
+		await world.presentation_finished
+	var subject := world.transitions.active.characters[other].global_position + Vector3.UP
+	var camera := get_viewport().get_camera_3d()
+	check(camera.unproject_position(subject).distance_to(get_viewport().get_visible_rect().get_center()) < 1.0,
+			"Foco no novo jogador dentro do mesmo cômodo.")
+	check(game.use_secret_passage(), "Atalho pelo motor.")
 	await world.presentation_finished
 	check(state.room() == &"escritorio" and not board.pawns[other].visible, "Transferência.")
 	check(game.skip_suggestion() and game.end_turn(), "Fim do turno.")
@@ -270,6 +337,8 @@ func _movement() -> bool:
 	check(game.roll_dice() and game.move_to(Vector2i(3, 22)), "Saída pelo motor.")
 	await world.presentation_finished
 	check(board.pawns[id].visible and board.pawns[id].position == BoardLayout.grid_to_world(Vector2i(3, 22)), "Saída visual.")
+	check(world.rig.tracking == board.pawns[id], "Retomar o acompanhamento após sair pela porta.")
+	world.preview_mode = true
 	world.toggle_preview()
 	var turn := state.turn_number
 	for i: int in range(600):

@@ -221,6 +221,6 @@ func _process(_delta: float) -> void:
 	if view == _last_view:
 		return
 	_last_view = view
+	var detail := smoothstep(4.0, 7.0, view.origin.y)
 	for room: RoomExterior3D in rooms.values():
-		var gap := view.origin.distance_to(room.plaque.global_position)
-		room.plaque.global_basis = view.basis.scaled(Vector3.ONE * clampf(gap / 18.0, 0.55, 1.0))
+		room.update_view(view, detail)

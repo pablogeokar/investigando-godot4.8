@@ -4,6 +4,7 @@ extends RefCounted
 const THEME = preload("res://data/themes/investigando_theme.tres")
 const PORTRAIT_SHADER = preload("res://assets/shaders/portrait_circle.gdshader")
 const UI_SPRITE_DIR := "res://assets/images/ui/"
+const PORTRAIT_DIR := "res://assets/images/suspeitos/retratos/"
 
 # Core palette derived from ui_conceitual.jpeg, ui.png, bloco_de_notas.png, and fazer_acusacao.png.
 const GOLD := Color("#f0c96d")
@@ -30,6 +31,24 @@ const TEAL := Color("#2eb8a6")
 static var _serif: SystemFont
 static var _serif_regular: SystemFont
 static var _sprites: Dictionary = {}
+static var _portraits: Dictionary = {}
+
+
+static func portrait_texture(id: StringName) -> Texture2D:
+	if _portraits.has(id):
+		return _portraits[id]
+	var path := PORTRAIT_DIR + String(id) + ".png"
+	var tex: Texture2D
+	if ResourceLoader.exists(path):
+		tex = load(path)
+	else:
+		var atlas := AtlasTexture.new()
+		atlas.atlas = AssetRegistry.cards[id].texture
+		var w := float(atlas.atlas.get_width())
+		atlas.region = Rect2(w * 0.237, w * 0.336, w * 0.535, w * 0.535)
+		tex = atlas
+	_portraits[id] = tex
+	return tex
 
 
 static func sprite(name: String) -> Texture2D:
@@ -344,15 +363,15 @@ static func picture(parent: Node, texture: Texture2D, size: Vector2) -> TextureR
 
 
 static func card(parent: Node, id: StringName, width: float) -> TextureRect:
-	return picture(parent, AssetRegistry.cards[id].texture, Vector2(width, width * 4.0 / 3.0))
+	var rect := picture(parent, AssetRegistry.cards[id].texture, Vector2(width, width * 4.0 / 3.0))
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return rect
 
 
 static func portrait(parent: Node, id: StringName, size: float) -> TextureRect:
-	var atlas := AtlasTexture.new()
-	atlas.atlas = AssetRegistry.cards[id].texture
-	var w := float(atlas.atlas.get_width())
-	atlas.region = Rect2(w * 0.237, w * 0.336, w * 0.535, w * 0.535)
-	return picture(parent, atlas, Vector2.ONE * size)
+	var rect := picture(parent, portrait_texture(id), Vector2.ONE * size)
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return rect
 
 
 static func round_portrait(parent: Node, id: StringName, diameter: float, accent := BRASS) -> Control:
@@ -376,6 +395,15 @@ static func round_portrait(parent: Node, id: StringName, diameter: float, accent
 	var mat := ShaderMaterial.new()
 	mat.shader = PORTRAIT_SHADER
 	mat.set_shader_parameter("rim_color", BRASS_LIGHT)
+	if pic.texture is AtlasTexture:
+		var atlas := pic.texture as AtlasTexture
+		var aw := maxf(float(atlas.atlas.get_width()), 1.0)
+		var ah := maxf(float(atlas.atlas.get_height()), 1.0)
+		mat.set_shader_parameter("uv_rect", Vector4(
+				atlas.region.position.x / aw, atlas.region.position.y / ah,
+				atlas.region.size.x / aw, atlas.region.size.y / ah))
+	else:
+		mat.set_shader_parameter("uv_rect", Vector4(0.0, 0.0, 1.0, 1.0))
 	pic.material = mat
 	return holder
 
