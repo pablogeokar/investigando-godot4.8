@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://gs5rw57amuxv"
 path.s3tc="res://.godot/imported/sala_de_musica_Piso_sala_de_musica.png-044dac1afac69cc5c068f7c187993822.s3tc.ctex"
+path.etc2="res://.godot/imported/sala_de_musica_Piso_sala_de_musica.png-044dac1afac69cc5c068f7c187993822.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mansion/sala_de_musica_Piso_sala_de_musica.png"
-dest_files=["res://.godot/imported/sala_de_musica_Piso_sala_de_musica.png-044dac1afac69cc5c068f7c187993822.s3tc.ctex"]
+dest_files=["res://.godot/imported/sala_de_musica_Piso_sala_de_musica.png-044dac1afac69cc5c068f7c187993822.s3tc.ctex", "res://.godot/imported/sala_de_musica_Piso_sala_de_musica.png-044dac1afac69cc5c068f7c187993822.etc2.ctex"]
 
 [params]
 

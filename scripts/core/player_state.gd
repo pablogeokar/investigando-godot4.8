@@ -12,6 +12,8 @@ extends Resource
 @export_storage var last_room_left_this_turn: StringName
 @export_storage var last_suggestion_key: String
 @export_storage var notepad: DeductionNotepad
+# Apenas partidas online: false enquanto o jogador está sem conexão.
+var connected: bool = true
 
 
 func public_copy() -> PlayerState:

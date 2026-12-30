@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://d1nf7mecgm66b"
 path.s3tc="res://.godot/imported/jardim_de_inverno_Piso_jardim_de_inverno.png-1db761da6a52caf259d19284008d134f.s3tc.ctex"
+path.etc2="res://.godot/imported/jardim_de_inverno_Piso_jardim_de_inverno.png-1db761da6a52caf259d19284008d134f.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mansion/jardim_de_inverno_Piso_jardim_de_inverno.png"
-dest_files=["res://.godot/imported/jardim_de_inverno_Piso_jardim_de_inverno.png-1db761da6a52caf259d19284008d134f.s3tc.ctex"]
+dest_files=["res://.godot/imported/jardim_de_inverno_Piso_jardim_de_inverno.png-1db761da6a52caf259d19284008d134f.s3tc.ctex", "res://.godot/imported/jardim_de_inverno_Piso_jardim_de_inverno.png-1db761da6a52caf259d19284008d134f.etc2.ctex"]
 
 [params]
 

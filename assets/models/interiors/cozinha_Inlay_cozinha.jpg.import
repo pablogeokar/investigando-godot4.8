@@ -3,9 +3,11 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ct6a4mseqq1jh"
-path="res://.godot/imported/cozinha_Inlay_cozinha.jpg-6c0c71865ff647f2ba189cd6c674a0d1.ctex"
+path.s3tc="res://.godot/imported/cozinha_Inlay_cozinha.jpg-6c0c71865ff647f2ba189cd6c674a0d1.s3tc.ctex"
+path.etc2="res://.godot/imported/cozinha_Inlay_cozinha.jpg-6c0c71865ff647f2ba189cd6c674a0d1.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "e48fcd36cca92f1e77226961a1f88619"
@@ -14,11 +16,11 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/interiors/cozinha_Inlay_cozinha.jpg"
-dest_files=["res://.godot/imported/cozinha_Inlay_cozinha.jpg-6c0c71865ff647f2ba189cd6c674a0d1.ctex"]
+dest_files=["res://.godot/imported/cozinha_Inlay_cozinha.jpg-6c0c71865ff647f2ba189cd6c674a0d1.s3tc.ctex", "res://.godot/imported/cozinha_Inlay_cozinha.jpg-6c0c71865ff647f2ba189cd6c674a0d1.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -43,4 +45,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bsxi5k1m6sxrd"
 path.s3tc="res://.godot/imported/adega_Piso_adega.png-921b14fdff300b0d459553a8e05ac0db.s3tc.ctex"
+path.etc2="res://.godot/imported/adega_Piso_adega.png-921b14fdff300b0d459553a8e05ac0db.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mansion/adega_Piso_adega.png"
-dest_files=["res://.godot/imported/adega_Piso_adega.png-921b14fdff300b0d459553a8e05ac0db.s3tc.ctex"]
+dest_files=["res://.godot/imported/adega_Piso_adega.png-921b14fdff300b0d459553a8e05ac0db.s3tc.ctex", "res://.godot/imported/adega_Piso_adega.png-921b14fdff300b0d459553a8e05ac0db.etc2.ctex"]
 
 [params]
 

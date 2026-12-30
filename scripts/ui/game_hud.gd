@@ -26,6 +26,8 @@ var _delay := 0.0
 var _close := Callable()
 var _shown: SuggestionRecord
 var _eliminated := -1
+var _eliminated_self := -1
+var _abandoned := false
 var _notice := ""
 var _suggestion := ""
 var _hand := false
@@ -43,7 +45,7 @@ func _ready() -> void:
 	for player: PlayerState in game.state.players:
 		if not player.is_ai:
 			_human_count += 1
-	_shared = _human_count > 1
+	_shared = _human_count > 1 and not game.is_remote()
 	for layer: Control in [hud, drawer, overlay]:
 		add_child(layer)
 		U.fill(layer)
@@ -55,10 +57,21 @@ func _ready() -> void:
 	tray.settled.connect(_settled)
 	tray.impact.connect(func(force: float) -> void: AudioManager.play("dice", force / 6))
 	game.no_moves_available.connect(func(_i: int) -> void: _notice = "Sem movimentos disponíveis")
-	game.player_eliminated.connect(func(index: int, _guess: Dictionary) -> void: _eliminated = index)
+	game.player_eliminated.connect(func(index: int, guess: Dictionary) -> void:
+		_eliminated = index
+		_abandoned = guess.get("abandoned", false))
 	game.suggestion_announced.connect(_announce)
 	game.refutation_completed.connect(_on_refuted)
 	game.turn_started.connect(_turn)
+	if game.is_remote():
+		game.dice_rolled.connect(_remote_dice)
+		game.remote_changed.connect(func() -> void: _refresh = true)
+		game.remote_notice.connect(func(text: String) -> void:
+			_notice = text
+			_refresh = true)
+		game.player_connection_changed.connect(_connection_changed)
+		game.remote.gate = func() -> bool:
+			return not (waiting or world.busy or _finished)
 	_delay = 0.65
 
 
@@ -91,12 +104,42 @@ func _on_refuted(record: SuggestionRecord, _redacted: StringName) -> void:
 	if record.refuter_index == -1:
 		_notice = "Ninguém contestou o palpite!"
 		AudioManager.play("sting", 0.52)
+	elif game.is_remote():
+		if record.suggester_index == game.remote.my_index:
+			_shown = game.suggestion_for(game.state.history.size() - 1, record.suggester_index)
+		else:
+			_notice = game.state.players[record.refuter_index].name + " contestou o palpite."
 	elif game.state.active().is_ai:
 		_notice = game.state.players[record.refuter_index].name + " contestou o palpite."
 	else:
 		_shown = game.suggestion_for(game.state.history.size() - 1, record.suggester_index)
 
 
+func _my_turn() -> bool:
+	return game.is_local_turn()
+func _connection_changed(index: int, connected: bool) -> void:
+	var who := game.state.players[index].name
+	_notice = "%s voltou à partida." % who if connected else "%s perdeu a conexão." % who
+func _remote_dice(index: int, values: Array[int], total: int) -> void:
+	# O servidor já rolou os dados. Mostramos o resultado a todos os jogadores.
+	waiting = true
+	_hand = false
+	U.clear(hud)
+	var badge := U.ornate_panel(hud, 14, Color("#241710f7"), 20.0)
+	U.anchor(badge, PRESET_CENTER, Vector2(0, 192))
+	var row := U.box(badge, true, 12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	U.picture(row, U.sprite("dice_pair"), Vector2(46, 36))
+	var who := game.state.players[index].name
+	U.label(row, "%s   •   %s   •   %d %s" % [who, " + ".join(values), total, "passo" if total == 1 else "passos"],
+			24, U.BRASS_LIGHT, true)
+	AudioManager.play("dice", 0.6)
+	await get_tree().create_timer(1.6 if not world.reduce_motion else 0.8).timeout
+	U.clear(hud)
+	if game.state.phase == Phase.SELECTING_MOVE and _my_turn() and world.transitions.active:
+		await world.transitions.leave(world.animation_speed)
+	waiting = false
+	_refresh = true
 func _roll(count: int) -> void:
 	waiting = true
 	_hand = false
@@ -127,7 +170,7 @@ func _process(delta: float) -> void:
 		_watch_timer += delta
 		_watch_hand.rotation = floorf(_watch_timer) * (TAU / 60.0)
 	world.rig.input_enabled = not (locked or waiting or world.busy or _finished or world.transitions.active)
-	if locked or waiting or world.busy or _finished:
+	if locked or waiting or world.busy or _finished or (game.is_remote() and game.remote.awaiting):
 		return
 	if _refresh:
 		_refresh = false
@@ -142,7 +185,7 @@ func _process(delta: float) -> void:
 func _is_ai() -> bool:
 	var state := game.state
 	if state.phase == Phase.REFUTATION_WAITING:
-		return state.players[state.pending.refuter_index].is_ai
+		return state.pending.refuter_index >= 0 and state.players[state.pending.refuter_index].is_ai
 	return state.active().is_ai
 
 
@@ -167,14 +210,18 @@ func _dispatch() -> void:
 	var state := game.state
 	if _eliminated >= 0:
 		var out := state.players[_eliminated]
+		_eliminated_self = _eliminated
 		_eliminated = -1
 		_dialog()
-		var body := U.modal(overlay, "Acusação incorreta", 590)
+		var body := U.modal(overlay, "Jogador saiu da partida" if _abandoned else "Acusação incorreta", 590)
 		var stamp_row := U.box(body, true, 12)
 		stamp_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		U.picture(stamp_row, U.sprite("icon_wax_seal"), Vector2(46, 46))
 		U.label(U.panel(stamp_row, 12, U.RED), "ELIMINADO   •   " + out.name, 22, U.CREAM, true)
-		U.label(body, "Você continua contestando os palpites dos demais.")
+		if game.is_remote() and _eliminated_self != game.remote.my_index:
+			U.label(body, "%s não participa mais das acusações." % out.name)
+		else:
+			U.label(body, "Você continua contestando os palpites dos demais.")
 		U.button(body, "Continuar", _resume, U.GOLD)
 		AudioManager.play("stamp")
 		return
@@ -182,23 +229,40 @@ func _dispatch() -> void:
 		_ending()
 		return
 	if _shown:
-		_curtain(state.current_index, _reveal)
+		if game.is_remote():
+			_hide_private()
+			_dialog()
+			viewer = game.remote.my_index
+			_reveal()
+		else:
+			_curtain(state.current_index, _reveal)
 		return
 	if state.phase == Phase.REFUTATION_WAITING and not _is_ai():
-		_curtain(state.pending.refuter_index, _choose_refutation)
-		return
+		if not game.is_remote():
+			_curtain(state.pending.refuter_index, _choose_refutation)
+			return
+		if state.pending.refuter_index == game.remote.my_index:
+			_hide_private()
+			_dialog()
+			viewer = game.remote.my_index
+			_choose_refutation()
+			return
 	if _is_ai():
 		_hide_private()
 		_delay = (0.98 if state.phase in [Phase.TURN_START, Phase.SUGGESTION_PHASE, Phase.ACCUSATION_PHASE] else 0.42) / settings.get_value("ai", 1.0)
 	elif _shared and viewer != state.current_index:
 		_curtain(state.current_index, _resume)
 		return
+	elif game.is_remote():
+		viewer = game.remote.my_index
 	else:
 		viewer = state.current_index
-	if state.phase == Phase.SELECTING_MOVE:
+	if state.phase == Phase.SELECTING_MOVE and _my_turn():
 		highlights.display(game.movement_targets(), world.rig.camera)
+	elif game.is_remote():
+		highlights.clear()
 	_draw_hud()
-	if state.phase == Phase.SUGGESTION_PHASE and not _is_ai():
+	if state.phase == Phase.SUGGESTION_PHASE and not _is_ai() and _my_turn():
 		_guess(false)
 
 
@@ -323,7 +387,7 @@ func _build_map_coins(actions: Dictionary) -> void:
 	U.coin_button(zoom_row, "coin_zoom_out", "Afastar câmera", func() -> void: world.rig.zoom_step(1.18), 52.0)
 	var extra_row := U.box(cluster, true, 8)
 	extra_row.alignment = BoxContainer.ALIGNMENT_END
-	if actions.get("can_secret_passage", false) and not _is_ai():
+	if actions.get("can_secret_passage", false) and _my_turn():
 		var target_name := AssetRegistry.cards[actions.secret_target].display_name
 		U.coin_button(extra_row, "coin_passage", "Passagem secreta → " + target_name,
 				_execute.bind(game.use_secret_passage), 56.0)
@@ -348,7 +412,7 @@ func _draw_hud() -> void:
 	else:
 		U.button(nav, "Vista", _camera, U.WALNUT, CaseIcons.texture(CaseIcons.Kind.EYE, 32, U.BRASS_LIGHT), 22)
 	U.button(nav, "Histórico", _history, U.WALNUT, U.sprite("icon_dossier"), 22)
-	if viewer == state.current_index and not player.is_ai:
+	if game.is_remote() or (viewer == state.current_index and not player.is_ai):
 		U.button(nav, "Bloco", _notes, U.WALNUT, U.sprite("icon_notepad"), 22)
 	U.button(nav, "Pausa", _pause, U.WALNUT, CaseIcons.texture(CaseIcons.Kind.PAUSE, 28, U.BRASS_LIGHT), 18)
 
@@ -371,7 +435,7 @@ func _draw_hud() -> void:
 		var message := U.panel(lower, 9, Color("#162130f4"))
 		message.size_flags_horizontal = SIZE_SHRINK_CENTER
 		_distance = U.label(message, _move_hint(0), 17, U.BRASS_LIGHT)
-		if not _is_ai():
+		if _my_turn():
 			var entries: Dictionary = highlights.routes.room_entries
 			if not entries.is_empty():
 				var destinations := U.box(lower, true, 6)
@@ -380,7 +444,7 @@ func _draw_hud() -> void:
 					var btn := U.button(destinations, "Entrar  ·  " + AssetRegistry.cards[id].display_name,
 							_execute.bind(game.move_to.bind(id)), U.JADE)
 					btn.mouse_entered.connect(_room_path.bind(id))
-	if state.phase == Phase.REFUTATION_WAITING:
+	if state.phase == Phase.REFUTATION_WAITING and state.pending.refuter_index >= 0:
 		var who := state.players[state.pending.refuter_index]
 		var wait_panel := U.panel(lower, 8, Color("#1a2433f4"))
 		wait_panel.size_flags_horizontal = SIZE_SHRINK_CENTER
@@ -400,7 +464,7 @@ func _draw_hud() -> void:
 		rack.add_child(fan)
 		fan.size_flags_horizontal = SIZE_SHRINK_CENTER
 		fan.selected.connect(_zoom)
-		fan.deal(player.hand)
+		fan.deal(game.local_player().hand)
 		var nameplate := U.brass_plaque(tray_wrap, "MINHAS CARTAS", 13, 18, 3)
 		nameplate.size_flags_horizontal = SIZE_SHRINK_CENTER
 	var bar_frame := U.ornate_panel(lower, 10, Color("#25170ef5"), 18.0, U.BRASS)
@@ -409,6 +473,8 @@ func _draw_hud() -> void:
 	bar.alignment = BoxContainer.ALIGNMENT_CENTER
 	U.button(bar, "Ocultar cartas" if _hand else "Ver minhas cartas", _toggle_hand,
 			U.WALNUT, CaseIcons.texture(CaseIcons.Kind.CARDS, 36, U.BRASS_LIGHT), 26)
+	if game.is_remote() and not _my_turn():
+		return
 	if actions.can_roll:
 		U.button(bar, "Jogar dados" if state.config.dice_count == 2 else "Jogar dado",
 				_execute.bind(game.roll_dice), U.GOLD, U.sprite("dice_pair"), 30)
@@ -481,6 +547,9 @@ func _notes() -> void:
 	if _notes_visible:
 		_close_drawer()
 		return
+	if game.is_remote():
+		_open_notes(game.local_player())
+		return
 	if viewer != game.state.current_index or _is_ai():
 		return
 	_open_notes(game.state.active())
@@ -541,6 +610,9 @@ func _pause() -> void:
 	var body := U.modal(overlay, "Investigação pausada", 480)
 	U.button(body, "Retomar", _dismiss, U.GOLD)
 	U.button(body, "Configurações", _preferences, U.WALNUT)
+	if game.is_remote():
+		U.button(body, "Abandonar a partida", menu_requested.emit, U.RED)
+		return
 	U.button(body, "Salvar e voltar ao menu", _save, U.WALNUT)
 	U.button(body, "Sair sem salvar", menu_requested.emit, U.RED)
 
@@ -584,13 +656,16 @@ func _ending() -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	if _human_count > 0:
 		U.button(row, "Ver bloco final", _final_notes, U.WALNUT, U.sprite("icon_notepad"), 22)
-	U.button(row, "Nova partida", restart_requested.emit, U.GOLD)
+	U.button(row, "Voltar à sala" if game.is_remote() else "Nova partida", restart_requested.emit, U.GOLD)
 	U.button(row, "Menu", menu_requested.emit, U.WALNUT)
 
 
 func _final_notes() -> void:
 	_close_drawer()
 	U.clear(overlay)
+	if game.is_remote():
+		_open_notes(game.local_player())
+		return
 	var body := U.modal(overlay, "Escolha seu bloco")
 	for player: PlayerState in game.state.players:
 		if not player.is_ai:
@@ -621,9 +696,9 @@ func _unhandled_input(event: InputEvent) -> void:
 				_pause()
 		elif not locked and event.keycode == KEY_B:
 			_notes()
-		elif not locked and event.keycode == KEY_SPACE and not _is_ai() and game.available_actions().can_roll:
+		elif not locked and event.keycode == KEY_SPACE and _my_turn() and game.available_actions().can_roll:
 			_execute(game.roll_dice)
-	if locked or _is_ai() or game.state.phase != Phase.SELECTING_MOVE:
+	if locked or not _my_turn() or game.state.phase != Phase.SELECTING_MOVE:
 		return
 	if event is InputEventMouseMotion and is_instance_valid(_distance):
 		_distance.text = _move_hint(highlights.hover(event.position))

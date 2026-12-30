@@ -30,6 +30,8 @@ func _ready() -> void:
 	screen.theme = U.THEME
 	U.fill(screen)
 	_build_world()
+	NetClient.match_started.connect(_remote_started)
+	NetClient.match_resumed.connect(_remote_resumed)
 	if DisplayServer.get_name() != "headless":
 		add_child(preload("res://scripts/board3d/render_warmup.gd").new())
 	var background := U.shade(screen, Color("#070d16"))
@@ -77,6 +79,7 @@ func menu() -> void:
 	page.resume_match.connect(resume_saved)
 	page.preferences.connect(_options)
 	page.preview.connect(_explore)
+	page.online.connect(open_lobby)
 	screen.add_child(page)
 
 
@@ -111,6 +114,49 @@ func setup() -> void:
 	screen.add_child(page)
 
 
+func open_lobby() -> void:
+	AudioManager.start()
+	_splash = false
+	orbit = not world.reduce_motion
+	U.clear(screen)
+	if world.game.state.phase != GameController.TurnPhase.IDLE:
+		_build_world()
+		world.rig.cancel()
+		world.rig.distance = 39
+		world.rig.focus = Vector3(0, 0.5, 0)
+	var page := LobbyScreen.new()
+	page.back_requested.connect(menu)
+	screen.add_child(page)
+func _remote_started(message: Dictionary) -> void:
+	_start_remote(message, true)
+func _remote_resumed(message: Dictionary) -> void:
+	_start_remote(message, false)
+func _start_remote(message: Dictionary, fresh: bool) -> void:
+	orbit = false
+	_splash = false
+	U.clear(screen)
+	_build_world()
+	world.rig.select_view(CameraRig3D.View.BOARD_DIORAMA)
+	if world.reduce_motion:
+		world.rig.snap_to_target()
+	var remote := world.game.attach_remote()
+	remote.load_snapshot(message.state, fresh, message.get("order", []), message.get("rolls", {}),
+			int(message.get("seq", 0)))
+	if fresh:
+		await _deal()
+	else:
+		world.present_restored()
+	var page: GameHud = HUD.instantiate()
+	page.save_path = save_path
+	page.world = world
+	page.settings = settings
+	page.menu_requested.connect(leave_remote)
+	page.restart_requested.connect(open_lobby)
+	screen.add_child(page)
+func leave_remote() -> void:
+	if NetClient.in_room():
+		NetClient.send("room.leave")
+	menu()
 func start_match(config: MatchConfig, saved: MatchState = null) -> void:
 	orbit = false
 	U.clear(screen)

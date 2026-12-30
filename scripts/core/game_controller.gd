@@ -17,6 +17,10 @@ signal refutation_step_passed(player_index: int)
 signal refutation_completed(record: SuggestionRecord, revealed_card_to_suggester: StringName)
 signal player_eliminated(player_index: int, wrong_accusation: Dictionary)
 signal game_over(winner_index: int, solution: Dictionary, reason: String)
+# Partidas online
+signal remote_changed
+signal remote_notice(text: String)
+signal player_connection_changed(player_index: int, connected: bool)
 
 enum TurnPhase {
 	IDLE, SETUP, ROLL_FOR_ORDER, TURN_START, ROLLING_DICE, SELECTING_MOVE,
@@ -27,6 +31,24 @@ var state: MatchState = MatchState.new()
 var graph: BoardGraph
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _targets: Dictionary = {}
+# Preenchido apenas em partidas online. O servidor decide; este objeto envia comandos e aplica eventos.
+var remote: RemoteMatch = null
+func attach_remote() -> RemoteMatch:
+	if remote == null:
+		remote = RemoteMatch.new()
+		remote.game = self
+		add_child(remote)
+	return remote
+func is_remote() -> bool:
+	return remote != null
+# Verdadeiro quando esta tela controla o jogador da vez (humano local ou o próprio jogador online).
+func is_local_turn() -> bool:
+	if remote:
+		return state.current_index == remote.my_index
+	return not state.active().is_ai
+# Jogador cujas cartas e bloco esta tela pode mostrar.
+func local_player() -> PlayerState:
+	return state.players[remote.my_index] if remote else state.active()
 
 
 func start_match(config: MatchConfig) -> String:
@@ -112,6 +134,8 @@ func _routes(steps: int) -> Dictionary:
 
 
 func roll_dice() -> bool:
+	if remote:
+		return remote.send_action("roll_dice")
 	if state.phase != TurnPhase.TURN_START or not available_actions().can_roll:
 		return false
 	state.phase = TurnPhase.ROLLING_DICE
@@ -121,6 +145,10 @@ func roll_dice() -> bool:
 	return finish_roll(GameRules.roll(state.config.dice_count, _rng))
 
 
+func _remote_move(destination: Variant) -> bool:
+	if destination is Vector2i:
+		return remote.send_action("move_to", {"cell": [destination.x, destination.y]})
+	return remote.send_action("move_to", {"room": String(destination)})
 func movement_targets() -> Dictionary:
 	if state.phase != TurnPhase.SELECTING_MOVE:
 		return {}
@@ -151,6 +179,8 @@ func finish_roll(values: Array[int]) -> bool:
 
 
 func move_to(destination: Variant) -> bool:
+	if remote:
+		return _remote_move(destination)
 	if state.phase != TurnPhase.SELECTING_MOVE:
 		return false
 	var path: Array[Vector2i]
@@ -175,6 +205,8 @@ func move_to(destination: Variant) -> bool:
 
 
 func use_secret_passage() -> bool:
+	if remote:
+		return remote.send_action("secret_passage")
 	if state.phase != TurnPhase.TURN_START or not available_actions().can_secret_passage:
 		return false
 	var origin: StringName = state.room()
@@ -188,6 +220,8 @@ func use_secret_passage() -> bool:
 
 
 func stay_if_summoned() -> bool:
+	if remote:
+		return remote.send_action("stay_suggest")
 	if state.phase != TurnPhase.TURN_START or not available_actions().can_stay_suggest:
 		return false
 	state.phase = TurnPhase.SUGGESTION_PHASE
@@ -195,6 +229,8 @@ func stay_if_summoned() -> bool:
 
 
 func skip_suggestion() -> bool:
+	if remote:
+		return remote.send_action("skip_suggestion")
 	if state.phase != TurnPhase.SUGGESTION_PHASE:
 		return false
 	state.phase = TurnPhase.ACCUSATION_PHASE
@@ -202,6 +238,8 @@ func skip_suggestion() -> bool:
 
 
 func suggest(suspect: StringName, weapon: StringName) -> bool:
+	if remote:
+		return remote.send_action("suggest", {"suspect": String(suspect), "weapon": String(weapon)})
 	if state.phase != TurnPhase.SUGGESTION_PHASE:
 		return false
 	var room: StringName = state.room()
@@ -243,12 +281,16 @@ func suggest(suspect: StringName, weapon: StringName) -> bool:
 
 
 func matching_cards(index: int) -> Array[StringName]:
+	if remote:
+		return remote.matching.duplicate() if index == remote.my_index else []
 	if index < 0 or state.pending == null or state.pending.refuter_index != index:
 		return []
 	return GameRules.matches(state.players[index].hand, state.pending.ids())
 
 
 func refute(index: int, card: StringName) -> bool:
+	if remote:
+		return remote.send_action("refute", {"card": String(card)})
 	if state.phase != TurnPhase.REFUTATION_WAITING or card not in matching_cards(index):
 		return false
 	_complete_refutation(card)
@@ -274,6 +316,8 @@ func _complete_refutation(card: StringName) -> void:
 
 
 func accuse(suspect: StringName, weapon: StringName, room: StringName) -> bool:
+	if remote:
+		return remote.send_action("accuse", {"suspect": String(suspect), "weapon": String(weapon), "room": String(room)})
 	if state.phase not in [TurnPhase.TURN_START, TurnPhase.ACCUSATION_PHASE] or not available_actions().can_accuse:
 		return false
 	var guess: Dictionary = GameRules.combination(suspect, weapon, room)
@@ -290,6 +334,8 @@ func accuse(suspect: StringName, weapon: StringName, room: StringName) -> bool:
 
 
 func end_turn() -> bool:
+	if remote:
+		return remote.send_action("end_turn")
 	if state.phase != TurnPhase.ACCUSATION_PHASE and not (
 			state.phase == TurnPhase.TURN_START and available_actions().doors_blocked):
 		return false
@@ -331,6 +377,8 @@ func restore(saved: MatchState) -> void:
 
 # Um único comando por chamada. A apresentação decide quando avançar.
 func step_ai() -> bool:
+	if remote:
+		return false
 	if state.phase in [TurnPhase.IDLE, TurnPhase.GAME_OVER]:
 		return false
 	var player: PlayerState = state.active()

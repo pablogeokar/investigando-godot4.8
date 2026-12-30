@@ -1,6 +1,7 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+/build/
 
 # Backups automáticos do Blender
 /tools/blender/*.blend[0-9]*

@@ -5,6 +5,7 @@ signal new_match
 signal resume_match
 signal preferences
 signal preview
+signal online
 const U = preload("res://scripts/ui/case_ui.gd")
 var can_continue := false
 var dialog := Control.new()
@@ -29,6 +30,7 @@ func _ready() -> void:
 	var buttons := U.box(menu, false, 9)
 	buttons.custom_minimum_size.x = 365
 	U.button(buttons, "Nova partida", new_match.emit, U.GOLD, U.sprite("icon_magnifier"), 22)
+	U.button(buttons, "Multiplayer", online.emit, U.TEAL, U.sprite("icon_handcuffs"), 22)
 	U.button(buttons, "Continuar", resume_match.emit, U.WALNUT, U.sprite("icon_dossier"), 22).disabled = not can_continue
 	U.button(buttons, "Como jogar", _help.bind(0), U.WALNUT, U.sprite("icon_notepad"), 22)
 	U.button(buttons, "Explorar mansão", preview.emit, U.WALNUT, CaseIcons.texture(CaseIcons.Kind.EYE, 30, U.BRASS_LIGHT), 22)

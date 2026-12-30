@@ -1,0 +1,207 @@
+extends Node
+# Teste de integração: cliente Godot real contra o servidor Node e dois jogadores automáticos.
+# Execute com tests/run_multiplayer.sh.
+const Phase = GameController.TurnPhase
+@onready var app: InvestigationApp = $App
+var failures := 0
+var my_turns := 0
+var resynced := false
+var last_action_frame := 0
+func check(condition: bool, detail: String) -> void:
+	if not condition:
+		failures += 1
+		push_error(detail)
+# Usa o relógio real: a rede não acompanha quadros simulados.
+func until(condition: Callable, seconds := 20.0) -> bool:
+	var deadline := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not condition.call():
+		await get_tree().process_frame
+		if Time.get_ticks_msec() > deadline:
+			return false
+	return true
+func frames(count: int) -> void:
+	for i in range(count):
+		await get_tree().process_frame
+func press(prefix: String) -> bool:
+	for button: Button in app.screen.find_children("*", "Button", true, false):
+		if button.text.begins_with(prefix) and button.is_visible_in_tree() and not button.disabled:
+			button.pressed.emit()
+			return true
+	return false
+func hud() -> GameHud:
+	var found := app.screen.find_children("*", "GameHud", true, false)
+	return found[0] as GameHud if not found.is_empty() else null
+func _ready() -> void:
+	var url := "ws://127.0.0.1:3055/ws"
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--server="):
+			url = argument.trim_prefix("--server=")
+	var watchdog := get_tree().create_timer(260.0, true, false, true)
+	watchdog.timeout.connect(func() -> void:
+		push_error("Tempo esgotado.")
+		get_tree().quit(1))
+	await run(url)
+	DirAccess.remove_absolute(NetClient.config_path)
+	if failures == 0:
+		print("Multiplayer aprovado.")
+	get_tree().quit(0 if failures == 0 else 1)
+func run(url: String) -> void:
+	await frames(20)
+	NetClient.config_path = "user://multiplayer_test.cfg"
+	DirAccess.remove_absolute(NetClient.config_path)
+	app.settings.config.set_value("settings", "reduce", true)
+	app.open_lobby()
+	await frames(3)
+	var lobby := app.screen.get_child(0) as LobbyScreen
+	check(lobby != null, "A tela de multiplayer não abriu.")
+	if lobby == null:
+		return
+	lobby._url.text = url
+	lobby._name.text = "Godot"
+	lobby._connect()
+	check(await until(NetClient.is_online), "Não conectou ao servidor.")
+	await frames(3)
+	check(lobby._view == LobbyScreen.View.ROOMS, "Deveria mostrar a lista de salas.")
+	check(not NetClient.player_id.is_empty(), "Sem identificador de jogador.")
+	check(press("Criar sala"), "Botão de criar sala.")
+	check(await until(func() -> bool: return NetClient.in_room()), "Sala não criada.")
+	await frames(3)
+	check(lobby._view == LobbyScreen.View.ROOM and NetClient.is_host(), "Deveria estar na sala como anfitrião.")
+	check(not NetClient.room.can_start, "Não pode iniciar sozinho.")
+	check(await until(func() -> bool: return NetClient.room.get("can_start", false), 30.0), "Os bots não ficaram prontos: " + JSON.stringify(NetClient.room))
+	await frames(3)
+	check(NetClient.room.members.size() == 3, "Esperava 3 membros.")
+	check(press("Iniciar partida"), "Botão de iniciar.")
+	check(await until(func() -> bool: return hud() != null, 30.0), "A partida não começou.")
+	await frames(10)
+	var game := hud().world.game
+	var state := game.state
+	check(game.is_remote() and state.players.size() == 3, "Estado remoto.")
+	check(state.envelope.is_empty(), "O envelope não deve chegar ao cliente.")
+	var me := game.local_player()
+	check(not me.hand.is_empty() and me.notepad != null, "Mão e bloco do jogador.")
+	var hidden := 0
+	for player: PlayerState in state.players:
+		if player.index != me.index and player.hand.is_empty() and player.notepad == null:
+			hidden += 1
+	check(hidden == 2, "Mãos alheias devem ficar ocultas.")
+	await play()
+	await finish()
+func play() -> void:
+	var started := Time.get_ticks_msec()
+	var frame := 0
+	while Time.get_ticks_msec() - started < 200000:
+		await get_tree().process_frame
+		frame += 1
+		var screen := hud()
+		if screen == null:
+			continue
+		var game := screen.game
+		if game.state.phase == Phase.GAME_OVER:
+			return
+		if screen.waiting or screen.world.busy or game.remote.awaiting or game.remote.pending_events() > 0 \
+				or frame - last_action_frame < 12:
+			continue
+		if not resynced and game.state.turn_number >= 4 and game.state.phase == Phase.TURN_START:
+			await resync(screen)
+			continue
+		if _modal(screen):
+			last_action_frame = frame
+			continue
+		if not game.is_local_turn():
+			continue
+		var actions := game.available_actions()
+		match game.state.phase:
+			Phase.TURN_START:
+				last_action_frame = frame
+				screen._execute(game.roll_dice if actions.can_roll else game.end_turn)
+			Phase.SELECTING_MOVE:
+				last_action_frame = frame
+				var targets := game.movement_targets()
+				var rooms: Array = targets.room_entries.keys()
+				if not rooms.is_empty():
+					screen._execute(game.move_to.bind(rooms[0]))
+				else:
+					var cells: Array = targets.corridor_paths.keys()
+					screen._execute(game.move_to.bind(cells[cells.size() / 2]))
+			Phase.ACCUSATION_PHASE:
+				last_action_frame = frame
+				if my_turns >= 3 and not game.local_player().eliminated:
+					screen._execute(game.accuse.bind(&"srta_rosa", &"faca", &"cozinha"))
+				elif not game.local_player().eliminated:
+					screen._execute(game.end_turn)
+func _modal(screen: GameHud) -> bool:
+	var game := screen.game
+	for modal: SuggestionModal in screen.overlay.find_children("*", "SuggestionModal", true, false):
+		var room := game.state.room()
+		var suspects := [&"dra_verde", &"dona_branca", &"srta_rosa"]
+		var weapons := [&"corda", &"punhal", &"veneno"]
+		var ids: Array[StringName] = [suspects[game.state.turn_number % 3], weapons[game.state.turn_number % 3], room]
+		my_turns += 1
+		modal.submitted.emit(ids)
+		return true
+	for modal: RefutationModal in screen.overlay.find_children("*", "RefutationModal", true, false):
+		for button: TextureButton in modal.find_children("*", "TextureButton", true, false):
+			button.pressed.emit()
+			return true
+		for button: Button in modal.find_children("*", "Button", true, false):
+			if button.text.begins_with("Registrar"):
+				button.pressed.emit()
+				return true
+	for button: Button in screen.overlay.find_children("*", "Button", true, false):
+		if button.text == "Continuar":
+			button.pressed.emit()
+			return true
+	return false
+func resync(screen: GameHud) -> void:
+	resynced = true
+	var game := screen.game
+	var before := {
+		"cells": game.state.pawn_cells.duplicate(), "rooms": game.state.pawn_rooms.duplicate(),
+		"weapons": game.state.weapons.duplicate(), "turn": game.state.current_index,
+		"history": game.state.history.size(), "hand": game.local_player().hand.duplicate(),
+		"phase": game.state.phase,
+	}
+	var events := [0]
+	var counter := func(_n: String, _d: Dictionary, _s: int) -> void: events[0] += 1
+	NetClient.game_event.connect(counter)
+	# Simula uma queda: o servidor reenvia o retrato e o cliente reconstrói a tela.
+	NetClient.send("match.sync")
+	var old_id := screen.get_instance_id()
+	check(await until(func() -> bool: return hud() != null and hud().get_instance_id() != old_id, 10.0), "A retomada não reconstruiu a tela.")
+	NetClient.game_event.disconnect(counter)
+	await frames(15)
+	var fresh := hud().game
+	check(fresh.local_player().hand == before.hand, "Mão diverge.")
+	check(fresh.local_player().notepad != null, "Bloco ausente após retomar.")
+	if events[0] > 0:
+		# Outro jogador agiu durante a retomada: a comparação estrutural seria injusta.
+		resynced = false
+		return
+	check(fresh.state.pawn_cells == before.cells, "Peões divergem após ressincronizar.")
+	check(fresh.state.pawn_rooms == before.rooms, "Peões em salas divergem.")
+	check(fresh.state.weapons == before.weapons, "Armas divergem.")
+	check(fresh.state.current_index == before.turn, "Jogador da vez diverge.")
+	check(fresh.state.history.size() == before.history, "Histórico diverge.")
+	check(fresh.local_player().hand == before.hand, "Mão diverge.")
+	check(fresh.state.phase == before.phase, "Fase diverge: %d -> %d" % [before.phase, fresh.state.phase])
+	print("Retomada conferida no turno %d." % fresh.state.turn_number)
+func finish() -> void:
+	var screen := hud()
+	check(screen != null and screen.game.state.phase == Phase.GAME_OVER, "A partida não terminou.")
+	if screen == null:
+		return
+	var game := screen.game
+	check(not game.state.envelope.is_empty(), "O envelope deveria ser revelado no fim.")
+	# Uma acusação errada final mostra o aviso de eliminação antes da revelação.
+	check(await until(func() -> bool:
+		if not screen._finished:
+			_modal(screen)
+		return screen._finished and screen.hud.get_child_count() > 0, 30.0), "Tela final.")
+	check(await until(func() -> bool: return NetClient.room.get("status", "") == "waiting", 10.0), "A sala deveria voltar a esperar.")
+	check(press("Voltar à sala"), "Botão de voltar à sala.")
+	await frames(5)
+	var lobby := app.screen.get_child(0) as LobbyScreen
+	check(lobby != null and lobby._view == LobbyScreen.View.ROOM, "Deveria voltar à sala de espera.")
+	check(press("Sair da sala"), "Botão de sair da sala.")
+	check(await until(func() -> bool: return not NetClient.in_room(), 10.0), "Não saiu da sala.")

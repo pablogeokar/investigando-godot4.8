@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bb5qhdbs3hdm0"
 path.s3tc="res://.godot/imported/area_da_piscina_Piso_area_da_piscina.png-a520ab6c611441750cc838ee48a2e58c.s3tc.ctex"
+path.etc2="res://.godot/imported/area_da_piscina_Piso_area_da_piscina.png-a520ab6c611441750cc838ee48a2e58c.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mansion/area_da_piscina_Piso_area_da_piscina.png"
-dest_files=["res://.godot/imported/area_da_piscina_Piso_area_da_piscina.png-a520ab6c611441750cc838ee48a2e58c.s3tc.ctex"]
+dest_files=["res://.godot/imported/area_da_piscina_Piso_area_da_piscina.png-a520ab6c611441750cc838ee48a2e58c.s3tc.ctex", "res://.godot/imported/area_da_piscina_Piso_area_da_piscina.png-a520ab6c611441750cc838ee48a2e58c.etc2.ctex"]
 
 [params]
 

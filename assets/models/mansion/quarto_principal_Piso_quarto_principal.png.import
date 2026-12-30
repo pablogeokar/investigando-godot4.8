@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://oe6m6yioo853"
 path.s3tc="res://.godot/imported/quarto_principal_Piso_quarto_principal.png-eb945dbc3bfcdfea9df648eb95aa7308.s3tc.ctex"
+path.etc2="res://.godot/imported/quarto_principal_Piso_quarto_principal.png-eb945dbc3bfcdfea9df648eb95aa7308.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mansion/quarto_principal_Piso_quarto_principal.png"
-dest_files=["res://.godot/imported/quarto_principal_Piso_quarto_principal.png-eb945dbc3bfcdfea9df648eb95aa7308.s3tc.ctex"]
+dest_files=["res://.godot/imported/quarto_principal_Piso_quarto_principal.png-eb945dbc3bfcdfea9df648eb95aa7308.s3tc.ctex", "res://.godot/imported/quarto_principal_Piso_quarto_principal.png-eb945dbc3bfcdfea9df648eb95aa7308.etc2.ctex"]
 
 [params]
 

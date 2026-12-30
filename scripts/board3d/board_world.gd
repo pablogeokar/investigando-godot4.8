@@ -51,6 +51,9 @@ func _ready() -> void:
 
 func resume_match(saved: MatchState) -> void:
 	game.restore(saved)
+	present_restored()
+# Também usado ao retomar uma partida online, cujo estado já foi aplicado ao motor.
+func present_restored() -> void:
 	if game.state.phase == Phase.SELECTING_MOVE:
 		board.sync(game.state)
 		var targets := game.movement_targets()
@@ -141,7 +144,7 @@ func _on_finish(winner: int, _solution: Dictionary, _reason: String) -> void:
 
 func _targets(cells: Array[Vector2i], rooms: Array[StringName]) -> void:
 	var state := game.state
-	if _auto_camera() and not state.active().is_ai:
+	if _auto_camera() and game.is_local_turn():
 		# Reserve espaço para as casas, placas das portas e controles do HUD.
 		var origin := BoardLayout.grid_to_world(state.cell()) if state.room().is_empty() else board.rooms[state.room()].position
 		var bounds := AABB(origin, Vector3.UP * 1.3)

@@ -4,8 +4,9 @@ importer="texture"
 type="CompressedTexture2D"
 uid="uid://bptv0d1wlnhc6"
 path.s3tc="res://.godot/imported/escritorio_Piso_escritorio.png-a67a4e7934fe7bcfe2846aca8d8884d0.s3tc.ctex"
+path.etc2="res://.godot/imported/escritorio_Piso_escritorio.png-a67a4e7934fe7bcfe2846aca8d8884d0.etc2.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
@@ -15,7 +16,7 @@ generator_parameters={
 [deps]
 
 source_file="res://assets/models/mansion/escritorio_Piso_escritorio.png"
-dest_files=["res://.godot/imported/escritorio_Piso_escritorio.png-a67a4e7934fe7bcfe2846aca8d8884d0.s3tc.ctex"]
+dest_files=["res://.godot/imported/escritorio_Piso_escritorio.png-a67a4e7934fe7bcfe2846aca8d8884d0.s3tc.ctex", "res://.godot/imported/escritorio_Piso_escritorio.png-a67a4e7934fe7bcfe2846aca8d8884d0.etc2.ctex"]
 
 [params]
 
