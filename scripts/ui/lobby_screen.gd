@@ -118,22 +118,18 @@ func _show_connect(message := "") -> void:
 	var body := U.modal(_content, "Multiplayer", 640)
 	var intro := U.label(body, "Conecte-se a um servidor para jogar com outros detetives.", 15 if compact else 17, U.CREAM)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_url = U.text_field(NetClient.server_url, 0, NetClient.DEFAULT_URL)
+	_url.virtual_keyboard_type = LineEdit.KEYBOARD_TYPE_URL
+	_url.size_flags_horizontal = SIZE_EXPAND_FILL
+	_name = U.text_field(NetClient.player_name, 22, "Detetive")
+	_name.size_flags_horizontal = SIZE_EXPAND_FILL
 	if narrow:
 		var stack := U.box(body, false, 6)
 		var l1 := U.label(stack, "Servidor", 15, U.BRASS_LIGHT, true)
 		l1.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_url = LineEdit.new()
-		_url.text = NetClient.server_url
-		_url.placeholder_text = NetClient.DEFAULT_URL
-		_url.size_flags_horizontal = SIZE_EXPAND_FILL
 		stack.add_child(_url)
 		var l2 := U.label(stack, "Seu nome", 15, U.BRASS_LIGHT, true)
 		l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_name = LineEdit.new()
-		_name.text = NetClient.player_name
-		_name.max_length = 22
-		_name.placeholder_text = "Detetive"
-		_name.size_flags_horizontal = SIZE_EXPAND_FILL
 		stack.add_child(_name)
 	else:
 		var form := GridContainer.new()
@@ -142,19 +138,10 @@ func _show_connect(message := "") -> void:
 		form.add_theme_constant_override("v_separation", 10)
 		body.add_child(form)
 		U.label(form, "Servidor", 16, U.BRASS_LIGHT, true)
-		_url = LineEdit.new()
-		_url.text = NetClient.server_url
 		_url.custom_minimum_size.x = 300 if compact else 400
-		_url.size_flags_horizontal = SIZE_EXPAND_FILL
-		_url.placeholder_text = NetClient.DEFAULT_URL
 		form.add_child(_url)
 		U.label(form, "Seu nome", 16, U.BRASS_LIGHT, true)
-		_name = LineEdit.new()
-		_name.text = NetClient.player_name
-		_name.max_length = 22
-		_name.placeholder_text = "Detetive"
 		_name.custom_minimum_size.x = 300 if compact else 400
-		_name.size_flags_horizontal = SIZE_EXPAND_FILL
 		form.add_child(_name)
 	_url.custom_minimum_size.y = 44 if compact else 0
 	_name.custom_minimum_size.y = 44 if compact else 0
@@ -188,11 +175,9 @@ func _show_rooms() -> void:
 	if join_row is BoxContainer:
 		(join_row as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
 	U.label(join_row, "Código", 15 if compact else 16, U.BRASS_LIGHT, true)
-	var code := LineEdit.new()
+	var code := U.text_field("", 8, "ABCDE")
 	_join_code = code
 	code.custom_minimum_size.y = 44 if compact else 0
-	code.max_length = 8
-	code.placeholder_text = "ABCDE"
 	code.custom_minimum_size.x = 120 if compact else 140
 	join_row.add_child(code)
 	var join := func() -> void:

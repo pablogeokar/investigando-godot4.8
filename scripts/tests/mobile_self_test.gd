@@ -48,6 +48,19 @@ func _rotate(stage: String) -> void:
 		_check_bounds(stage)
 
 
+func _type_in(field: LineEdit, value: String) -> void:
+	await _layout()
+	viewport.gui_disable_input = false
+	field.grab_focus()
+	field.edit()
+	for letter in value:
+		var key := InputEventKey.new()
+		key.unicode = letter.unicode_at(0)
+		key.pressed = true
+		viewport.push_input(key, true)
+	viewport.gui_disable_input = true
+
+
 func _ready() -> void:
 	viewport.size = SIZES[0]
 	viewport.own_world_3d = true
@@ -65,18 +78,20 @@ func _ready() -> void:
 	await _rotate("ajuda")
 	app.open_lobby()
 	var lobby: LobbyScreen = app.screen.get_child(0)
-	lobby._name.text = "Mariana"
+	await _type_in(lobby._url, "ws://127.0.0.1:18582/ws")
+	await _type_in(lobby._name, "João Luís")
 	await _rotate("conexão")
-	check(lobby._name.text == "Mariana", "Nome perdido na conexão.")
+	check(lobby._url.text == "ws://127.0.0.1:18582/ws", "Substituição do endereço do servidor.")
+	check(lobby._name.text == "João Luís", "Nome perdido na conexão.")
 	lobby._show_rooms()
-	lobby._join_code.text = "K7P2Q"
+	await _type_in(lobby._join_code, "K7P2Q123456")
 	await _rotate("salas")
-	check(lobby._join_code.text == "K7P2Q", "Código perdido após girar.")
+	check(lobby._join_code.text == "K7P2Q123", "Limite e preservação do código após girar.")
 	app.setup()
 	var setup: MatchSetup = app.screen.get_child(0)
 	setup.count.select(5)
 	setup._refresh()
-	setup.seats[0].field.text = "Maria Clara de Almeida"
+	await _type_in(setup.seats[0].field, "Maria Clara de Almeida!")
 	setup.rules.rosa_starts.button_pressed = true
 	await _rotate("participantes")
 	check(setup.configuration().players.size() == 8 and setup.configuration().rosa_starts

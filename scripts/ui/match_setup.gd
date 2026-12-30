@@ -130,9 +130,7 @@ func _seat(i: int) -> void:
 		suspect.fit_to_longest_item = false
 		var bottom := U.box(stack, true, 6)
 		var kind := U.option(bottom, ["Humano", "IA"], mini(i, 1))
-		var field := LineEdit.new()
-		field.text = names[i]
-		field.max_length = 22
+		var field := U.text_field(names[i], 22)
 		field.custom_minimum_size.y = 44
 		field.size_flags_horizontal = SIZE_EXPAND_FILL
 		bottom.add_child(field)
@@ -151,9 +149,7 @@ func _seat(i: int) -> void:
 	var portrait := U.portrait(row, ids[i], 42 if compact else 50)
 	var suspect := U.option(row, names, i)
 	suspect.custom_minimum_size.x = 160 if compact else 223
-	var field := LineEdit.new()
-	field.text = names[i]
-	field.max_length = 22
+	var field := U.text_field(names[i], 22)
 	field.custom_minimum_size.x = 130 if compact else 181
 	if compact:
 		field.size_flags_horizontal = SIZE_EXPAND_FILL

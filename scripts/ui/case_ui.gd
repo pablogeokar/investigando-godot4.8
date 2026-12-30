@@ -410,6 +410,35 @@ static func footer(body: BoxContainer) -> HFlowContainer:
 	return flow(body.get_parent().get_parent(), 8, 6)
 
 
+static func text_field(value: String, limit: int, placeholder := "") -> LineEdit:
+	var field := LineEdit.new()
+	field.max_length = limit
+	field.text = value
+	field.placeholder_text = placeholder
+	field.select_all_on_focus = true
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		field.gui_input.connect(_sync_web_input.bind(field), CONNECT_DEFERRED)
+	return field
+
+
+static func _sync_web_input(event: InputEvent, field: LineEdit) -> void:
+	if not (event is InputEventMouseButton or event is InputEventScreenTouch) or event.pressed:
+		return
+	if not is_instance_valid(field) or not field.has_focus():
+		return
+	# O Godot reutiliza o mesmo input HTML para todos os campos no teclado
+	# virtual. Sem o limite, o Backspace apaga primeiro caracteres invisíveis.
+	var element = JavaScriptBridge.get_interface("document").activeElement
+	if element == null or element.tagName != "INPUT" or element.value != field.text:
+		return
+	if field.max_length > 0:
+		element.maxLength = field.max_length
+	else:
+		element.removeAttribute("maxlength")
+	element.setAttribute("autocorrect", "off")
+	element.spellcheck = false
+
+
 static func paragraph(parent: Node, value: String, size := 17, color := CREAM, serif := false) -> Label:
 	var text := label(parent, value, size, color, serif)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
