@@ -11,13 +11,15 @@ signal match_resumed(message: Dictionary)
 signal game_event(event_name: String, data: Dictionary, seq: int)
 signal server_error(code: String, message: String)
 enum Status { OFFLINE, CONNECTING, AUTHENTICATING, ONLINE }
-const DEFAULT_URL := "ws://127.0.0.1:3000/ws"
+const ONLINE_URL := "wss://investigando.onrender.com/ws"
+const LOCAL_HOST := "127.0.0.1:3000"
+const PREFERENCES_FILE := "user://preferences.cfg"
 const PING_INTERVAL := 15.0
 const RECONNECT_DELAY := 2.0
 const AUTH_TIMEOUT := 8.0
 const REPLACED_CODE := 4000
 var config_path := "user://multiplayer.cfg"
-var server_url := DEFAULT_URL
+var server_url := ONLINE_URL
 var player_name := ""
 var player_id := ""
 var status := Status.OFFLINE
@@ -36,10 +38,37 @@ var _ever_online := false
 var _attempts := 0
 func _ready() -> void:
 	set_process(false)
+	server_url = default_url()
 	var config := ConfigFile.new()
 	if config.load(config_path) == OK:
-		server_url = config.get_value("server", "url", DEFAULT_URL)
 		player_name = config.get_value("server", "name", "")
+# Modo debug (Configurações): usa o servidor local; caso contrário, o online.
+static func debug_mode() -> bool:
+	var prefs := ConfigFile.new()
+	if prefs.load(PREFERENCES_FILE) != OK:
+		return false
+	return prefs.get_value("settings", "debug", false)
+# Aceita "192.168.0.10", "192.168.0.10:3000" ou uma URL ws:// completa.
+static func normalize_local_host(value: String) -> String:
+	var host := value.strip_edges()
+	for prefix: String in ["ws://", "wss://", "http://", "https://"]:
+		if host.begins_with(prefix):
+			host = host.trim_prefix(prefix)
+	host = host.get_slice("/", 0)
+	if host.is_empty():
+		return LOCAL_HOST
+	if not ":" in host:
+		host += ":3000"
+	return host
+static func local_host() -> String:
+	var prefs := ConfigFile.new()
+	prefs.load(PREFERENCES_FILE)
+	return normalize_local_host(str(prefs.get_value("settings", "debug_host", LOCAL_HOST)))
+static func default_url() -> String:
+	return "ws://%s/ws" % local_host() if debug_mode() else ONLINE_URL
+func apply_default_url() -> void:
+	if status == Status.OFFLINE:
+		server_url = default_url()
 func is_online() -> bool:
 	return status == Status.ONLINE
 func is_reconnecting() -> bool:

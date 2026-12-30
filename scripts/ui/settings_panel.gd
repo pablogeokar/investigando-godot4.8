@@ -33,13 +33,22 @@ func show_panel(parent: Node, done: Callable) -> void:
 	_slider(body, "Velocidade da IA", "ai", 0.5, 3.0, 1.0)
 	var quality := U.toggle(body, "Sombras e suavização de bordas", get_value("quality", true))
 	var reduce := U.toggle(body, "Reduzir movimentos de câmera", get_value("reduce", false))
-	for option: CheckButton in [quality, reduce]:
+	var debug := U.toggle(body, "Modo debug (servidor na rede local)", get_value("debug", false))
+	U.label(body, "IP do servidor local (modo debug)", 15, U.BRASS_LIGHT, true).horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var host := U.text_field(str(get_value("debug_host", NetClient.LOCAL_HOST)), 64, NetClient.LOCAL_HOST)
+	host.custom_minimum_size.y = 44
+	host.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(host)
+	for option: CheckButton in [quality, reduce, debug]:
 		option.add_theme_font_size_override("font_size", 14)
 		option.custom_minimum_size.y = 44
 	U.button(U.footer(body), "Aplicar", func() -> void:
 		config.set_value("settings", "quality", quality.button_pressed)
 		config.set_value("settings", "reduce", reduce.button_pressed)
+		config.set_value("settings", "debug", debug.button_pressed)
+		config.set_value("settings", "debug_host", NetClient.normalize_local_host(host.text))
 		config.save(FILE)
+		NetClient.apply_default_url()
 		done.call(), U.GOLD)
 
 
