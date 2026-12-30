@@ -12,10 +12,10 @@ config_version=5
 
 config/name="Investigando"
 run/main_scene="res://scenes/main/boot.tscn"
-boot_splash/bg_color=Color(0.027, 0.065, 0.09, 1)
-boot_splash/image="res://assets/images/ui/pocket_watch.png"
-boot_splash/fullsize=false
 config/features=PackedStringArray("4.8", "GL Compatibility")
+boot_splash/bg_color=Color(0.027, 0.065, 0.09, 1)
+boot_splash/stretch_mode=0
+boot_splash/image="res://assets/images/ui/pocket_watch.png"
 config/icon="res://icon.svg"
 
 [autoload]
