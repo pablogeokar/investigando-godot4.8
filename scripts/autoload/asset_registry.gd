@@ -8,6 +8,12 @@ var board: BoardLayout
 
 
 func _ready() -> void:
+	# A fonte padrão do Godot não tem ✓ ✗ ◆ ★ →. No desktop o sistema supre, no navegador não.
+	var symbols: Font = load("res://assets/fonts/DejaVuSans.ttf")
+	if symbols and symbols not in ThemeDB.fallback_font.fallbacks:
+		var fallbacks := ThemeDB.fallback_font.fallbacks
+		fallbacks.append(symbols)
+		ThemeDB.fallback_font.fallbacks = fallbacks
 	var error: String = _load_assets()
 	if not error.is_empty():
 		push_error("Falha ao carregar os dados de Investigando: " + error)

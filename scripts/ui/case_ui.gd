@@ -28,8 +28,13 @@ const RED_DARK := Color("#531015")
 const JADE := Color("#246f55")
 const TEAL := Color("#2eb8a6")
 
-static var _serif: SystemFont
-static var _serif_regular: SystemFont
+# Fontes embutidas: o navegador não expõe fontes do sistema, e Georgia/Open Sans não têm ✓ ✗ ◆ ★ →.
+const SERIF_FILE := preload("res://assets/fonts/DejaVuSerif.ttf")
+const SERIF_BOLD_FILE := preload("res://assets/fonts/DejaVuSerif-Bold.ttf")
+# DejaVu Serif não tem ✓ ✗ ★: a DejaVu Sans completa os símbolos.
+const SYMBOLS_FILE := preload("res://assets/fonts/DejaVuSans.ttf")
+static var _serif: Font
+static var _serif_regular: Font
 static var _sprites: Dictionary = {}
 static var _portraits: Dictionary = {}
 
@@ -62,17 +67,21 @@ static func sprite(name: String) -> Texture2D:
 static func serif_font(bold := true) -> Font:
 	if bold:
 		if not _serif:
-			_serif = SystemFont.new()
-			_serif.font_names = PackedStringArray(["Georgia", "Palatino", "Liberation Serif", "DejaVu Serif"])
-			_serif.font_weight = 700
+			_serif = _make_serif(700, SERIF_BOLD_FILE)
 		return _serif
 	if not _serif_regular:
-		_serif_regular = SystemFont.new()
-		_serif_regular.font_names = PackedStringArray(["Georgia", "Palatino", "Liberation Serif", "DejaVu Serif"])
-		_serif_regular.font_weight = 400
+		_serif_regular = _make_serif(400, SERIF_FILE)
 	return _serif_regular
-
-
+static func _make_serif(weight: int, embedded: FontFile) -> Font:
+	if OS.has_feature("web"):
+		var web := embedded.duplicate() as FontFile
+		web.fallbacks = [SYMBOLS_FILE]
+		return web
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["Georgia", "Palatino", "Liberation Serif", "DejaVu Serif"])
+	font.font_weight = weight
+	font.fallbacks = [embedded, SYMBOLS_FILE]
+	return font
 static func clear(parent: Node) -> void:
 	for child: Node in parent.get_children():
 		parent.remove_child(child)
