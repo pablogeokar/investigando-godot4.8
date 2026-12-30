@@ -3,8 +3,8 @@
 blender -b --factory-startup --python-exit-code 1 -P tools/blender/check_deformation.py
 """
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import bpy
 import numpy as np
@@ -56,6 +56,26 @@ def check_sleeves(model, edges):
     raise AssertionError(f"{model.name}: disconnected sleeves")
 
 
+def check_portrait(model, name):
+    """The jaw uses vertex paint where the portrait texture fades to white."""
+    mesh = model.data
+    index = mesh.materials.find(name + "_portrait")
+    assert index >= 0, (name, "missing portrait material")
+    nodes = mesh.materials[index].node_tree.nodes
+    (image,) = [n.image for n in nodes if n.type == "TEX_IMAGE"]
+    assert image.name == "Rosto_" + name and image.packed_file, (name, image.name)
+    assert mesh.uv_layers.active, (name, "missing face UVs")
+    color = mesh.color_attributes.active_color
+    assert color, (name, "missing vertex colour")
+    samples = set()
+    for face in mesh.polygons:
+        if face.material_index == index:
+            samples.update(face.vertices if color.domain == "POINT" else face.loop_indices)
+    assert samples, (name, "empty portrait")
+    paint = np.array([color.data[i].color[:3] for i in samples])
+    assert paint.min() < 0.8 and paint.max() > 0.98, (name, "lost jaw tint")
+
+
 def load_character(name):
     scene = bpy.context.scene
     before = set(scene.objects)
@@ -82,6 +102,7 @@ def load_character(name):
 
     edges = np.empty((len(mesh.edges), 2), dtype=np.int32)
     mesh.edges.foreach_get("vertices", edges.ravel())
+    check_portrait(model, name)
     check_sleeves(model, edges)
     rest = np.maximum(lengths(coordinates(mesh), edges), MIN_EDGE)
     return model, data, actions, edges, rest

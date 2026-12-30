@@ -1,156 +1,34 @@
-"""Blender 5.3. Run from the repository with blender -b -t 4 -P tools/blender/suspects.py.
+"""Blender 5.3. Run from the repository with blender -b --factory-startup -P tools/blender/suspects.py.
+Append -- --save-blend to also regenerate the editable lineup.
 Coordinates in mm, x to portrait right, y forward, z up. Export facing Godot -Z.
 """
 
+import sys
 from itertools import pairwise
 from math import cos, exp, pi, radians, sin
 from pathlib import Path
 
 import bpy
-import numpy as np
 from mathutils import Quaternion, Vector
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import suspect_faces
+import suspect_hair
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/models/characters"
-# Height, tailoring, hair, complexion, eyes y, portrait silhouette
-# measured on a 345 x 460 reference grid. The final point is the chin.
+# Height, tailoring and complexion. Face profiles are in suspect_faces.
 CARDS = {
-    "coronel_brandao": (
-        1800,
-        "594b31",
-        "736556",
-        "b98769",
-        162,
-        [
-            (104, 161, 181),
-            (109, 147, 194),
-            (123, 136, 207),
-            (151, 135, 211),
-            (175, 139, 207),
-            (198, 143, 199),
-            (210, 150, 187),
-            (216, 157, 173),
-        ],
-    ),
-    "delegado_moura": (
-        1780,
-        "997246",
-        "37261d",
-        "ab7455",
-        157,
-        [
-            (126, 157, 196),
-            (139, 150, 204),
-            (153, 150, 203),
-            (171, 154, 201),
-            (187, 164, 198),
-            (197, 175, 192),
-            (199, 180, 188),
-        ],
-    ),
-    "dona_branca": (
-        1700,
-        "ecd9b6",
-        "c6b7a4",
-        "e3b396",
-        161,
-        [
-            (102, 159, 180),
-            (108, 146, 197),
-            (126, 131, 213),
-            (145, 127, 220),
-            (162, 133, 217),
-            (175, 141, 203),
-            (195, 144, 195),
-            (206, 152, 181),
-            (209, 159, 170),
-        ],
-    ),
-    "dra_verde": (
-        1720,
-        "215237",
-        "291b19",
-        "d7a17e",
-        140,
-        [
-            (91, 165, 183),
-            (97, 150, 196),
-            (111, 139, 205),
-            (131, 136, 205),
-            (148, 144, 200),
-            (164, 153, 196),
-            (177, 165, 188),
-            (179, 177, 186),
-        ],
-    ),
-    "madame_violeta": (
-        1740,
-        "481c3d",
-        "251623",
-        "dfaa86",
-        165,
-        [
-            (116, 157, 179),
-            (124, 145, 195),
-            (143, 136, 205),
-            (158, 138, 206),
-            (178, 151, 198),
-            (195, 161, 192),
-            (202, 173, 187),
-            (203, 178, 184),
-        ],
-    ),
-    "professor_lima": (
-        1770,
-        "68432a",
-        "3c281e",
-        "c69473",
-        143,
-        [
-            (82, 162, 191),
-            (90, 147, 202),
-            (110, 135, 213),
-            (131, 137, 209),
-            (156, 144, 208),
-            (180, 154, 201),
-            (192, 169, 194),
-            (195, 177, 188),
-        ],
-    ),
-    "sr_marinho": (
-        1790,
-        "192539",
-        "a69b8d",
-        "c49476",
-        133,
-        [
-            (87, 161, 178),
-            (92, 150, 190),
-            (106, 140, 199),
-            (130, 141, 199),
-            (148, 145, 194),
-            (165, 149, 187),
-            (176, 156, 179),
-            (178, 161, 171),
-        ],
-    ),
-    "srta_rosa": (
-        1710,
-        "82151b",
-        "311c17",
-        "e0ab89",
-        175,
-        [
-            (118, 161, 180),
-            (125, 147, 199),
-            (142, 135, 213),
-            (165, 129, 214),
-            (180, 142, 208),
-            (198, 153, 204),
-            (216, 165, 196),
-            (221, 178, 191),
-        ],
-    ),
+    "coronel_brandao": (1800, "594b31", "b98769"),
+    "delegado_moura": (1780, "997246", "ab7455"),
+    "dona_branca": (1700, "ecd9b6", "e3b396"),
+    "dra_verde": (1720, "215237", "d7a17e"),
+    "madame_violeta": (1740, "481c3d", "dfaa86"),
+    "professor_lima": (1770, "68432a", "c69473"),
+    "sr_marinho": (1790, "192539", "c49476"),
+    "srta_rosa": (1710, "82151b", "e0ab89"),
 }
 GOLD, PEARL, INK, IVORY = "ce9b52", "ffedca", "20191a", "f0dfbf"
 
@@ -171,7 +49,7 @@ def section(rows, z):
 class Figure:
     def __init__(self, name):
         self.name = name
-        complexion = CARDS[name][3]
+        complexion = CARDS[name][2]
         self.skin = tint(complexion)
         self.polished = set()
         self.tweed = set()
@@ -301,230 +179,12 @@ class Figure:
         if trim:
             self.tube(pts + [pts[0]], 1.8, trim)
 
-    def portrait(self, image):
-        self.bone = "head"
-        _, _, hair, _, eyes, outline = CARDS[self.name]
-        # Each feature has its own axis on the three-quarter portraits. Preserve
-        # the interocular distance and lip width independently of the silhouette.
-        # left and right pupils, nose (u,v), mouth (u,v), chin, half-width, jaw ratio
-        left, right, tip, lip, chin, width, jaw = {
-            "srta_rosa": (173, 201, (189, 193), (185, 205), (183, 221), 73, 0.82),
-            "madame_violeta": (173, 195, (185, 179), (182, 189), (180, 203), 74, 0.86),
-            "dona_branca": (149, 177, (162, 178), (164, 191), (165, 209), 75, 0.90),
-            "dra_verde": (172, 195, (183, 155), (181, 164), (180, 179), 73, 0.84),
-            "sr_marinho": (155, 176, (164, 149), (165, 161), (166, 178), 77, 0.94),
-            "professor_lima": (173, 201, (189, 163), (185, 175), (183, 195), 76, 0.91),
-            "delegado_moura": (175, 196, (186, 172), (184, 183), (183, 199), 80, 0.98),
-            "coronel_brandao": (150, 178, (162, 180), (163, 195), (164, 216), 81, 0.99),
-        }[self.name]
-        eye_x = (left + right) / 2
-        forehead = outline[0][0]
-        # Longitudinal stations (rise from chin, width, front, back).
-        # Keep the jaw hinge higher than the chin. No flat shelf below the ears.
-        profile = [
-            (0, 0.22, 76, 43),
-            (4, 0.46, 84, 23),
-            (11, 0.61, 89, 1),
-            (19, 0.72, 89, -18),
-            (32, 0.79, 89, -35),
-            (48, 0.86, 92, -50),
-            (67, 0.92, 92, -66),
-            (90, 0.98, 90, -83),
-            (110, 1, 89, -98),
-            (131, 1, 92, -105),
-            (151, 1, 91, -109),
-            (169, 0.98, 87, -108),
-            (187, 0.93, 78, -101),
-            (204, 0.83, 65, -91),
-            (219, 0.66, 47, -74),
-            (231, 0.44, 26, -53),
-            (240, 0.08, -6, -20),
-        ]
-        photo = [
-            (0, *chin, 0.41),
-            (15, chin[0], chin[1] - (chin[1] - lip[1]) * 0.34, 0.77),
-            (43, *lip, 0.95),
-            (70, *tip, 1.0),
-            (111, eye_x, eyes, 1.0),
-            (146, eye_x, eyes - (eyes - forehead) * 0.26, 1.02),
-            (190, eye_x, eyes - (eyes - forehead) * 0.57, 1.04),
-            (240, (outline[0][1] + outline[0][2]) * 0.5, forehead + 2, 1.0),
-        ]
-        # Nasion, tip height, tip projection, bridge, alar width, lip fullness,
-        # chin projection, cheek prominence and brow relief in profile (mm).
-        root, apex, tip_depth, bridge, wing, lips, chin_depth, cheekbone, brow_depth = {
-            "coronel_brandao": (109, 68, 21, 16, 14, 4, 6, 6, 7),
-            "delegado_moura": (108, 68, 19, 15, 15, 4, 8, 4, 8),
-            "dona_branca": (112, 72, 16, 10, 12, 4, 3, 6, 3),
-            "dra_verde": (111, 71, 16, 12, 11, 5, 2, 5, 4),
-            "madame_violeta": (110, 70, 15, 10, 11, 6, 4, 7, 4),
-            "professor_lima": (113, 67, 21, 16, 12, 3, 3, 5, 5),
-            "sr_marinho": (111, 71, 17, 14, 13, 4, 6, 5, 5),
-            "srta_rosa": (112, 73, 15, 9, 10, 7, 2, 6, 3),
-        }[self.name]
+    def ears(self, width, ear_z):
         skin = self.skin
-        ear_z = 1599
-        n = 80
-        # For the wire frames, retain the sampled face surface in local space.
-        face_grid = []
-        # Outside the painted cheeks, bake a narrow transition to the skin
-        # and sideburn colours. Use scene-linear samples so the edge matches
-        # the sRGB texture in Blender and glTF without a second UV layer.
-        iw, ih = image.size
-        pixels = np.empty((ih, iw, 4), dtype=np.float32)
-        image.pixels.foreach_get(pixels.ravel())
-
-        def temple(u, v, h, b):
-            shade = 0.70 + 0.18 * min(1, h / 75)
-            skin_color = tint(CARDS[self.name][3], shade)
-            hairline = max(0, min(1, (h - 102 - 47 * max(0, b)) / 19))
-            tone = tuple(c + (d - c) * hairline for c, d in zip(skin_color, tint(hair, 0.91)))
-            if not -0.20 < b < 0.50:
-                return tone
-            x, y = u * iw - 0.5, v * ih - 0.5
-            i, j = int(x), int(y)
-            sample = pixels[j : j + 2, i : i + 2]
-            rgb = (1 - x + i) * sample[:, 0] + (x - i) * sample[:, 1]
-            paint = (1 - y + j) * rgb[0] + (y - j) * rgb[1]
-            # Byte-backed JPEG pixels are returned in the original sRGB space.
-            paint = np.where(paint <= 0.04045, paint / 12.92, ((paint + 0.055) / 1.055) ** 2.4)
-            t = min(1, (b + 0.20) / 0.65)
-            t = t * t * (3 - 2 * t)
-            return tuple(c + (d - c) * t for c, d in zip(tone, paint))
-
-        prev = None
-        for i in range(61):
-            h = i * 4
-            w, front, back = section(profile, h)
-            w *= width * (1 - (1 - jaw) * max(0, 1 - h / 108))
-            cu, cy, k = section(photo, h)
-            # Shrink only the last few pixels next to the painted ears. The
-            # central face stays on an undistorted grid all the way to the brow.
-            l, r = section(outline, cy)
-            if self.rosa or self.violet or self.professor or self.doctor or self.detective:
-                l += 4 * exp(-(((h - 103) / 37) ** 2))
-            else:
-                r -= 3 * exp(-(((h - 103) / 37) ** 2))
-            if self.colonel:
-                # Exclude the painted ear from the cheek next to the modelled ear.
-                r -= 3.5 * exp(-(((h - 86) / 19) ** 2))
-            if h < 85:
-                l += 3 * max(0, 1 - abs(h - 42) / 44)
-                r -= 1.8 * max(0, 1 - abs(h - 42) / 44)
-            ring = []
-            face_grid.append([])
-            for j in range(n):
-                angle = 2 * pi * j / n
-                a, b = sin(angle), cos(angle)
-                x = w * a
-                depth = (front - back) * 0.5
-                y = back + depth * (1 + b)
-                z = 1500 + h + (1 - b) * max(0, 1 - h / 91) ** 2 * 6
-                if b > 0:
-                    # Flatten the facial plane. Round the jaw into the
-                    # masseter, projecting the zygoma and recessing the eyes.
-                    y += depth * 0.34 * b * a * a
-
-                    def sculpt(u, v, sx, sy, x=x, h=h):
-                        return exp(-(((x - u) / sx) ** 2) - ((h - v) / sy) ** 2)
-
-                    # Round the bridge into a distinct tip and recess the
-                    # underside of the nose before the two philtrum ridges.
-                    y += tip_depth * sculpt(0, apex, wing * 0.96, 10)
-                    y += bridge * sculpt(0, (apex + root) / 2, 10, 23)
-                    y += 4 * sculpt(0, root, 13, 16) - 2.5 * sculpt(0, apex - 10, 12, 4)
-                    y += lips * (sculpt(0, 47, 20, 5.5) + 0.94 * sculpt(0, 39, 17, 5))
-                    y -= 1.6 * sculpt(0, 43, 18, 2.7)
-                    y += chin_depth * sculpt(0, 17, 24, 12) - 2 * sculpt(0, 30, 20, 5)
-                    for side in (-1, 1):
-                        y += 6 * sculpt(side * wing, 67, 7, 7) + 1.4 * sculpt(side * 4, 54, 3, 7)
-                        y += cheekbone * sculpt(side * 40, 88, 20, 16)
-                        y += brow_depth * sculpt(side * 29, 126, 24, 10)
-                        y -= 6 * sculpt(side * 31, 111, 19, 11)
-                        y += 2.8 * sculpt(side * 31, 109, 12, 6)
-                        if not self.woman:
-                            y -= 3 * sculpt(side * 48, 62, 16, 17)
-                        if self.colonel or self.detective or self.marine:
-                            y += (4 if self.marine else 7) * sculpt(side * 16, 52, 18, 8)
-                face_grid[-1].append((x, y, z))
-                # Separate the central features from the contour. The nearer
-                # and farther cheeks occupy different widths in the painting.
-                far = (
-                    1
-                    if self.rosa or self.violet or self.professor or self.doctor or self.detective
-                    else -1
-                )
-                distance = abs(a)
-                full = abs(x) * (right - left) / 63 * k
-                if self.white:
-                    cu2 = cu + 2 * exp(-(((h - 114) / 23) ** 2))
-                    span = max(0.2, cu2 - l if x < 0 else r - cu2)
-                    raw = full + (span - w * (right - left) / 63 * k) * distance**2.5
-                    u = cu2 + (-raw if x < 0 else raw)
-                    if h > 145:
-                        alpha = min(1, (h - 145) / 48)
-                        u = (1 - alpha) * u + alpha * ((r + l) / 2 + (r - l) * a * 0.5)
-                else:
-                    # The temple on the far side is hidden by perspective.
-                    # Reuse the unobscured side rather than stretching an eye.
-                    brow = exp(-(((h - 129) / 17) ** 2))
-                    cheek = exp(-(((h - 60) / 29) ** 2))
-                    mouth_offset = {
-                        "srta_rosa": 1.7,
-                        "madame_violeta": 1.4,
-                        "dra_verde": 1.7,
-                        "professor_lima": 1,
-                        "delegado_moura": 1.8,
-                        "sr_marinho": 0.6,
-                        "coronel_brandao": 0.65,
-                    }[self.name]
-                    cu2 = cu + far * (
-                        mouth_offset * cheek + (1.4 if self.detective else 2.3) * brow
-                    )
-                    span = cu2 - l if far > 0 else r - cu2
-                    raw = full
-                    outer = max(0, (distance - 0.31) / 0.69) ** 2.6
-                    raw += (span - (right - left) / 63 * k * w) * outer
-                    u = cu2 - far * raw
-                    if h > 151:
-                        alpha = min(1, (h - 151) / 47)
-                        u = (1 - alpha) * u + alpha * ((r + l) / 2 - far * (r - l) * distance * 0.5)
-                if self.woman:
-                    # Soften the parting over the brow and break perfect symmetry.
-                    cy2 = cy + 3.8 * exp(-(((h - 171) / 16) ** 2)) * exp(-(((x + 6) / 18) ** 2))
-                    cy2 += 0.55 * sin(x / 25) * exp(-(((h - 105) / 53) ** 2))
-                else:
-                    cy2 = cy + 0.48 * sin(x / 24) * exp(-(((h - 110) / 64) ** 2))
-                uv = u / 345, 1 - cy2 / 460
-                ring.append(self.point((x, y, z), temple(*uv, h, b), uv))
-            if i:
-                for j in range(n):
-                    self.face(
-                        (prev[j - 1], prev[j], ring[j], ring[j - 1]),
-                        int(cos((j - 0.5) * 2 * pi / n) > 0.425),
-                    )
-            else:
-                self.face(ring[::-1])
-            prev = ring
-        self.face(prev)
         for s in (-1, 1):
             x = s * (width - 2)
             self.oval(x, -2, ear_z, 13, 16, 28, skin)
-            if not self.woman:
-                for j in range(4):
-                    self.lock(
-                        [
-                            (x * 0.8, 54 - j * 6, 1692),
-                            (x * 0.96, 45 - j * 5, 1659),
-                            (x * 0.98, 36 - j * 4, 1636),
-                            (x, 26 - j * 3, 1615),
-                            (x * 0.99, 24 - j * 2, 1599 + j * 2),
-                        ],
-                        [2, 6, 5, 4, 1],
-                        tint(hair, 0.75 + 0.12 * (j % 2)),
-                        6,
-                    )
-            self.oval(x + s * 11, 0, ear_z, 3, 10, 17, tint(CARDS[self.name][3], 0.68))
+            self.oval(x + s * 11, 0, ear_z, 3, 10, 17, tint(CARDS[self.name][2], 0.68))
             self.tube(
                 [
                     (x + s * 9, 10, ear_z + 5),
@@ -549,8 +209,8 @@ class Figure:
             )
             if self.woman:
                 px = x + s * 7
-                py = 36 if self.rosa else 26 if not self.white else 24
-                self.oval(x, 15, ear_z - 14, 9, 11, 13, skin)
+                py = 41 if self.rosa else 29 if self.violet else 23
+                self.oval(x, 17, ear_z - 14, 10, min(23, py - 9), 13, skin)
                 self.tube([(x, 5, ear_z - 20), (px, py, ear_z - 21)], 2, GOLD)
                 self.oval(px, py, ear_z - 21, 7, 5, 7, GOLD)
                 self.oval(px, py + 4, ear_z - 21, 5, 4, 5, PEARL if not self.violet else "7c3685")
@@ -570,41 +230,6 @@ class Figure:
                         ],
                         PEARL if not self.violet else "7c3685",
                     )
-        if self.professor or self.doctor:
-            self.spectacles(face_grid)
-        self.hair(hair, width, ear_z)
-
-    def spectacles(self, grid):
-        # Follow the rim already visible in the portrait. The bridge bows
-        # forward over the nose, and the stems tuck behind the helix.
-        wire = "5b3a25" if self.professor else "997149"
-
-        def depth(x, rise):
-            row = grid[round(rise / 4)]
-            return section(row[: len(row) // 4 + 1], abs(x))[0]
-
-        for s in (-1, 1):
-            rim = []
-            for j in range(33):
-                angle = j * pi / 16
-                x = s * (29 + (21.5 if self.professor else 20) * cos(angle))
-                h = 109 + (21 if self.professor else 20) * sin(angle) + 3 * cos(angle)
-                y = max(depth(x, h) + 2, 96 - 0.006 * x * x)
-                rim.append((x, y, 1500 + h))
-            self.tube(rim, 1.6 if self.professor else 1.25, wire)
-            self.oval(*rim[0], 3, 3, 3, GOLD, 7)
-            self.tube(
-                [
-                    rim[0],
-                    (s * 60, 78, 1615),
-                    (s * 73, 52, 1619),
-                    (s * 81, 10, 1622),
-                    (s * 82, -16, 1612),
-                ],
-                1.7,
-                wire,
-            )
-            self.tube([rim[16], (s * 6, 105, 1613), (0, 106, 1614)], 1.6, wire)
 
     def lock(self, points, widths, color, sides):
         curve = []
@@ -614,252 +239,6 @@ class Figure:
                 curve.append(Vector(points[i]).lerp(Vector(points[i + 1]), t))
                 radii.append(widths[i] * (1 - t) + widths[i + 1] * t)
         self.tube(curve, radii, color, sides)
-
-    def hair(self, hair, width, ear_z):
-        if self.detective:
-            self.oval(0, -52, 1607, 76, 55, 46, hair, 18)
-            # Fedora: dipped front brim, raised sides, pinched felt and a
-            # recessed crown. The band follows the same asymmetric block.
-            for rows, color in [
-                (
-                    [
-                        (1668, 95, 107),
-                        (1667, 139, 154),
-                        (1670, 145, 160),
-                        (1674, 145, 159),
-                        (1675, 139, 153),
-                        (1677, 94, 105),
-                    ],
-                    "654832",
-                ),
-                (
-                    [
-                        (1670, 99, 113),
-                        (1696, 95, 109),
-                        (1728, 89, 103),
-                        (1755, 82, 96),
-                        (1768, 78, 90),
-                        (1773, 69, 83),
-                        (1770, 58, 71),
-                        (1750, 46, 59),
-                        (1746, 22, 38),
-                    ],
-                    "72543b",
-                ),
-                ([(1674, 101, 116), (1678, 102, 117), (1702, 98, 112), (1705, 96, 111)], "32231d"),
-            ]:
-                prev = None
-                for i, (h, w, d) in enumerate(rows):
-                    ring = []
-                    for j in range(48):
-                        t = j * pi / 24
-                        pinch = exp(-(((abs(sin(t)) - 0.57) / 0.23) ** 2) - ((h - 1750) / 29) ** 2)
-                        pinch *= 0.25 + max(0, cos(t))
-                        slope = max(0, (w - 100) / 45) * (11 * sin(t) ** 2 - 7 * cos(t))
-                        dent = max(0, (h - 1705) / 70) * (5 * sin(t) - 9 * cos(t) ** 4)
-                        ring.append(
-                            self.point(
-                                (
-                                    (w - 14 * pinch) * sin(t),
-                                    (d - 10 * pinch) * cos(t),
-                                    h + slope + dent,
-                                ),
-                                tint(color, 1 - 0.35 * pinch),
-                            )
-                        )
-                    if i:
-                        self.link(prev, ring)
-                    prev = ring
-                self.face(prev)
-            self.panel([(-95, 47, 1677), (-84, 65, 1703), (-102, 7, 1693)], "261917")
-        # A continuous scalp, stroked from hairline to crown. Sweep the part
-        # diagonally rather than stacking horizontal rings over the temples.
-        shades = {"coronel_brandao": "615349", "dona_branca": "c2b5a2", "sr_marinho": "a59684"}
-        hair = shades.get(self.name, hair)
-        top = 1696 if self.detective else 1746
-        n = 88
-        for step in range(19):
-            f = step / 18
-            ring = []
-            for j in range(n):
-                t = j * 2 * pi / n
-                a, b = sin(t), cos(t)
-                wave = sin(3 * t + 0.2)
-                base = 1592 + max(0, b) ** 0.85 * (120 + 7 * wave) + min(0, b) * 26
-                if self.woman:
-                    base -= max(0, 1 - b * 1.5) * 12
-                elif self.detective:
-                    base = min(1674, base - 15)
-                z = base + (top - base) * sin(f * 1.55)
-                w, y1, y2 = section(
-                    [
-                        (1490, 66, 79, -95),
-                        (1570, width - 1, 88, -105),
-                        (1610, width + 5, 95, -116),
-                        (1655, width + 6, 96, -117),
-                        (1680, width + 5, 92, -114),
-                        (1700, width, 84, -105),
-                        (1720, width * 0.82, 68, -92),
-                        (1737, width * 0.55, 40, -66),
-                        (1747, 2, -10, -14),
-                    ],
-                    z,
-                )
-                phase = 28 * t - 7 * f + sin(5 * t + 4 * f) * 0.6
-                ripple = (2.8 if self.woman else 1.4) * cos(phase) * (1 - f)
-                ring.append(
-                    self.point(
-                        (
-                            a * (w + ripple - 17 * (1 - f) ** 9) + 7 * f,
-                            (y1 + y2) / 2 + b * ((y1 - y2) / 2 + ripple - 21 * (1 - f) ** 9),
-                            z,
-                        ),
-                        tint(hair, 0.95 + 0.17 * cos(phase) + 0.1 * wave),
-                    )
-                )
-            if step:
-                self.link(prev, ring)
-            prev = ring
-        self.face(prev)
-        if not self.detective:
-            # Locks follow the swept part, tapering into the scalp.
-            part = -1 if self.rosa or self.doctor or self.violet or self.professor else 1
-            for s in (-1, 1):
-                long = s == part
-                for j in range(5):
-                    t = j / 4
-                    path = [
-                        (-part * 24, 64 - 23 * t, 1704 + 23 * t),
-                        (s * (7 if long else 46), 78 - 32 * t, 1716 + 20 * t),
-                        (s * 46, 70 - 32 * t, 1705 + 18 * t),
-                        (s * 67, 44 - 16 * t, 1686 + 25 * t),
-                        (s * (width + 1), 7, 1659 + 37 * t),
-                        (s * (width - 2), -42, 1641 + 49 * t),
-                        (s * 46, -95, 1619 + 58 * t),
-                        (s * 12, -107, 1599 + 48 * t),
-                    ]
-                    if not long:
-                        path = path[1:]
-                    path = [
-                        (x, y, z + 6 * sin(index * 2.2 + 1.4 * t))
-                        for index, (x, y, z) in enumerate(path)
-                    ]
-                    radius = 11 if self.woman else 7
-                    if long:
-                        # Left parting on the three-quarter portraits. The top
-                        # locks overlap the painted hairline, swept off the brow.
-                        wave = 16 if self.rosa or self.violet else 8 if self.woman else 4
-                        path[0:4] = [
-                            (-part * 34, 68 - 26 * t, 1691 + 25 * t),
-                            (-part * 15, 82 - 26 * t, 1700 + 24 * t),
-                            (part * 12, 88 - 24 * t, 1703 + 26 * t),
-                            (part * 41, 80 - 20 * t, 1698 - wave + 31 * t),
-                            (part * 62, 57 - 16 * t, 1687 - wave + 28 * t),
-                            (part * 72, 40 - 14 * t, 1692 + 23 * t),
-                        ]
-                    else:
-                        path[0] = (s * 31, 68 - 24 * t, 1690 + 27 * t)
-                    self.lock(
-                        path,
-                        [2] + [radius] * (len(path) - 2) + [1],
-                        tint(hair, 0.74 + 0.18 * (j % 3)),
-                        9,
-                    )
-        if self.rosa or self.violet or self.white:
-            # A soft finger wave over one temple breaks the mirrored hairline.
-            for j in range(5):
-                f = j / 4
-                self.lock(
-                    [
-                        (28, 69, 1697),
-                        (16, 85, 1701 + 7 * f),
-                        (-8, 90, 1693 + 12 * f),
-                        (-19, 94, 1668 + 12 * f),
-                        (-44, 81, 1652 + 10 * f),
-                        (-62, 66, 1656 + 12 * f),
-                        (-66, 46, 1673 + 8 * f),
-                        (-54, 51, 1678 + 9 * f),
-                    ],
-                    [2, 5, 6, 6, 6, 6, 4, 1],
-                    tint(hair, 0.8 + 0.28 * (j % 2)),
-                    7,
-                )
-        if self.woman:
-            # Nape and side curls are continuous vertical waves. Vary the cut
-            # between the pinned hair, the short silver waves and the long bob.
-            bob = self.rosa
-            self.oval(0, -90, 1570 if bob else 1586, 79, 42, 69 if bob else 55, hair, 20)
-            if self.doctor:
-                self.oval(0, -118, 1577, 61, 36, 51, hair, 18)
-            for s in (-1, 1):
-                for j in range(8):
-                    a = j * 0.202
-                    path = []
-                    for k in range(10):
-                        f = k / 9
-                        pa = a + 0.22 * sin(f * 8 + 0.28 * j) + 0.26 * f
-                        curl = sin(f * 12 + 1.5 * a)
-                        dx = (
-                            width
-                            + (3 if self.doctor else 9)
-                            + curl * (12 if bob else 8)
-                            - 15 * f**4
-                        )
-                        x = s * dx * cos(pa)
-                        y = 40 - (122 if bob else 116) * sin(pa) - (29 if bob else 52) * f
-                        height = (
-                            1696 - 13 * j / 8 - f * (166 if bob else 139) + 7 * cos(a * 3 + f * 3)
-                        )
-                        path.append((x * (0.68 + 0.32 * min(f * 4, 1)), y, height))
-                    self.lock(
-                        path,
-                        [2, 11, 15, 16, 17, 19, 19, 17, 13, 3],
-                        tint(hair, 0.87 + 0.12 * (j % 3)),
-                        9,
-                    )
-
-        if self.violet:
-            # Velvet headband and two tapered, curved plumes with a gold rachis.
-            self.lock(
-                [
-                    (-83, 10, 1647),
-                    (-79, 39, 1689),
-                    (-51, 50, 1726),
-                    (0, 51, 1742),
-                    (52, 45, 1725),
-                    (79, 34, 1688),
-                    (82, 9, 1652),
-                ],
-                [5, 8, 8, 9, 9, 7, 4],
-                "4e2346",
-                9,
-            )
-            for k in (0, 1):
-                stem = []
-                for i in range(19):
-                    f = i / 18
-                    x = 74 + 32 * f - (105 - 60 * k) * f * f
-                    z = 1691 + (111 - 6 * k) * sin(f * 1.87)
-                    p = Vector((x, 44 - 31 * f - k * 9, z))
-                    stem.append(p)
-                    if i:
-                        tangent = (p - stem[-2]).normalized()
-                        across = Vector((tangent.z, 0, -tangent.x))
-                        for side in (-1, 1):
-                            size = (14 if k == 0 else 11) * sin(f * pi) ** 0.72
-                            self.tube(
-                                [
-                                    p,
-                                    p + (side * across + tangent) * size * 0.65,
-                                    p + (side * across + tangent * 1.7) * size,
-                                ],
-                                [2.6, 3.5, 0.35],
-                                "54204e" if (i + side) % 3 else "733364",
-                                5,
-                            )
-                self.tube(stem, 1.35, "ac7184", 5)
-            self.oval(76, 52, 1695, 11, 7, 15, GOLD)
-            self.oval(76, 58, 1695, 8, 5, 11, "7c3685")
 
     def tailoring(self, coat, waist, shoulder, hem):
         dress = self.rosa or self.violet
@@ -1738,7 +1117,7 @@ class Figure:
 
         if not self.violet:
             # Nail plate tangent to the distal pad, including the rotated thumb.
-            nail = "8d292b" if self.rosa else tint(CARDS[self.name][3], 1.17)
+            nail = "8d292b" if self.rosa else tint(CARDS[self.name][2], 1.17)
             center = points[3].lerp(points[4], 0.57)
             r = radii[3]
             for k, scale in enumerate((1, 0.68, 0.18)):
@@ -2382,12 +1761,13 @@ class Figure:
                 self.parts[i] = knee
                 if z > 410:
                     self.blends[i] = (part, (z - 410) / 120)
-        image_id = self.name.replace("professor", "prof")
-        card = bpy.data.images.load(
-            str(ROOT / f"assets/images/suspeitos/carta_suspeito_{image_id}.jpeg")
+        sheet = bpy.data.images.load(
+            str(ROOT / "assets/images/suspeitos/fotos_3x4.jpeg"), check_existing=True
         )
-        card.pack()
-        self.portrait(card)
+        face = suspect_faces.portrait(self, sheet)
+        width = suspect_faces.STUDIES[self.name].skull[0]
+        self.ears(width, 1599)
+        suspect_hair.hair(self, width)
         mesh = bpy.data.meshes.new(self.name)
         mesh.from_pydata(self.vertices, [], self.faces)
         mesh.update()
@@ -2412,7 +1792,24 @@ class Figure:
                 bsdf.inputs["Metallic"].default_value = 0.48
             if m == "portrait":
                 tex = nodes.new("ShaderNodeTexImage")
-                tex.image = card
+                tex.image = face
+                tex.location = (-830, 140)
+                vertex = nodes.new("ShaderNodeVertexColor")
+                vertex.layer_name = "paint"
+                vertex.location = (-830, -210)
+                # glTF exports a vertex-colour multiplier from the modern Mix
+                # node. Legacy MixRGB bakes a white border instead.
+                mul = nodes.new("ShaderNodeMix")
+                mul.data_type = "RGBA"
+                mul.blend_type = "MULTIPLY"
+                mul.location = (-480, 70)
+                mul.inputs[0].default_value = 1
+                colors = [s for s in mul.inputs if s.type == "RGBA"]
+                mat.node_tree.links.new(tex.outputs[0], colors[0])
+                mat.node_tree.links.new(vertex.outputs[0], colors[1])
+                mat.node_tree.links.new(
+                    next(s for s in mul.outputs if s.type == "RGBA"), bsdf.inputs[0]
+                )
             elif m == "tweed":
                 # A packed, seamless herringbone weave for Lima's jacket.
                 # Texture coordinates follow the cloth in the rest pose.
@@ -2429,7 +1826,8 @@ class Figure:
             else:
                 tex = nodes.new("ShaderNodeVertexColor")
                 tex.layer_name = "paint"
-            mat.node_tree.links.new(tex.outputs[0], bsdf.inputs[0])
+            if m != "portrait":
+                mat.node_tree.links.new(tex.outputs[0], bsdf.inputs[0])
             mesh.materials.append(mat)
         for p, i in zip(mesh.polygons, self.materials):
             p.material_index = i
@@ -2487,10 +1885,14 @@ class Figure:
         return rig, obj
 
 
-def generate():
+def generate(save_blend=False):
+    if save_blend and (not bpy.app.background or bpy.data.filepath):
+        raise RuntimeError(
+            "Save the lineup only from a fresh --factory-startup background session."
+        )
     window = bpy.context.window
     previous = window.scene
-    scene = bpy.data.scenes.new("Investigando")
+    scene = bpy.data.scenes.new("Suspeitos")
     window.scene = scene
     try:
         OUT.mkdir(parents=True, exist_ok=True)
@@ -2517,7 +1919,23 @@ def generate():
             rig.data.display_type = "STICK"
     finally:
         window.scene = previous
+    if save_blend:
+        window.scene = scene
+        bpy.data.scenes.remove(previous)
+        for area in bpy.context.screen.areas:
+            if area.type == "VIEW_3D":
+                view = area.spaces.active
+                view.overlay.show_overlays = False
+                view.shading.type = "MATERIAL"
+                view.region_3d.view_perspective = "ORTHO"
+                view.region_3d.view_rotation = Quaternion((1, 0, 0), pi / 2)
+                view.region_3d.view_location = (0, 0, 0.90)
+                view.region_3d.view_distance = 2.25
+        bpy.context.view_layer.update()
+        bpy.ops.wm.save_as_mainfile(
+            filepath=str(Path(__file__).with_name("Personagens.blend")), compress=True
+        )
 
 
 if __name__ == "__main__":
-    generate()
+    generate(save_blend="--save-blend" in sys.argv)
