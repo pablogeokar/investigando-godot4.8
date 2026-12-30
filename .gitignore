@@ -2,6 +2,8 @@
 .godot/
 /android/
 /build/
+/server/node_modules/
+/server/data/
 
 # Backups automáticos do Blender
 /tools/blender/*.blend[0-9]*
