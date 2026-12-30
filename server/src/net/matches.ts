@@ -303,7 +303,7 @@ export class MatchManager {
     }
   }
 
-  private broadcast(live: LiveMatch, events: GameEvent[], baseSeq = live.seq): void {
+  private broadcast(live: LiveMatch, events: GameEvent[], baseSeq?: number): void {
     events.forEach((event, i) => {
       live.seats.forEach((playerId, seat) => {
         if (live.left.has(seat)) return;
@@ -311,7 +311,8 @@ export class MatchManager {
         this.o.hub.send(playerId, {
           type: 'game_event',
           name: event.type,
-          seq: baseSeq + i + 1,
+          // Presença não é persistida e não pode consumir a próxima sequência da partida.
+          seq: baseSeq === undefined ? 0 : baseSeq + i + 1,
           data: { ...event.data, ...extra },
         });
       });

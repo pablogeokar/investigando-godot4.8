@@ -1,12 +1,15 @@
 class_name TileHighlighter3D
 extends Node3D
 
+signal exit_previewed(first_cell: Vector2i)
+
 var tiles := MultiMeshInstance3D.new()
 var path := MultiMeshInstance3D.new()
 var routes: Dictionary = {}
 var _entries: Dictionary = {}
 var _last: Variant
 var _camera: Camera3D
+var _marker: Label3D
 
 
 func _ready() -> void:
@@ -32,10 +35,15 @@ func _ready() -> void:
 	hide()
 
 
-func display(targets: Dictionary, camera: Camera3D) -> void:
+func display(targets: Dictionary, camera: Camera3D, pawn: Pawn3D) -> void:
 	clear()
 	routes = targets
 	_camera = camera
+	_marker = ModelKit.label(pawn, "▼", Vector3.UP * 2.55, 0.48, CaseUI.GOLD, 0)
+	_marker.font = CaseUI.SYMBOLS_FILE
+	_marker.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_marker.outline_size = 22
+	_marker.no_depth_test = true
 	var batch := tiles.multimesh
 	batch.instance_count = targets.corridor_paths.size() + targets.room_entries.size()
 	var i := 0
@@ -58,6 +66,9 @@ func display(targets: Dictionary, camera: Camera3D) -> void:
 
 func clear() -> void:
 	hide()
+	if is_instance_valid(_marker):
+		_marker.queue_free()
+		_marker = null
 	_entries.clear()
 	for child: Node in tiles.get_children():
 		child.queue_free()
@@ -97,6 +108,8 @@ func preview(destination: Variant) -> int:
 	if typeof(_last) == typeof(destination) and _last == destination:
 		return steps.size()
 	_last = destination
+	if not steps.is_empty():
+		exit_previewed.emit(steps[0])
 	var dots := path.multimesh
 	var count := 4 * steps.size() + 1 if not steps.is_empty() else 0
 	if count > dots.instance_count:

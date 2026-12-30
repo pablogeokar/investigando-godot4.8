@@ -155,6 +155,7 @@ func _ready() -> void:
 	var cell: Vector2i = hud.game.movement_targets().corridor_paths.keys()[0]
 	var point := app.world.rig.camera.unproject_position(BoardLayout.grid_to_world(cell))
 	var event := InputEventScreenTouch.new()
+	event.index = 31
 	event.position = point
 	event.pressed = true
 	hud._unhandled_input(event)
@@ -170,8 +171,43 @@ func _ready() -> void:
 	hud._unhandled_input(event)
 	check(hud._pending_move == cell, "Prévia da casa tocada.")
 	await _rotate("destino")
+	await _room_exit(hud)
 	AudioManager.stop()
 	await _layout()
 	if failures == 0:
 		print("Interface móvel aprovada em %d tamanhos." % SIZES.size())
 	get_tree().quit(0 if failures == 0 else 1)
+
+
+func _room_exit(hud: GameHud) -> void:
+	viewport.size = Vector2i(390, 670)
+	await _layout()
+	var world := hud.world
+	var game := hud.game
+	var saved := game.snapshot()
+	var actor := saved.active().suspect_id
+	saved.place_in_room(actor, &"salao_de_festas")
+	saved.dice.assign([3, 2])
+	hud._pending_move = null
+	world.resume_match(saved)
+	hud._refresh = true
+	await _layout()
+	var pawn := world.board.pawns[actor]
+	check(pawn.is_visible_in_tree() and pawn.ring.visible, "Peão oculto na saída da sala.")
+	var finger := 30
+	viewport.gui_disable_input = false
+	for door: RoomData.Door in AssetRegistry.board.rooms[&"salao_de_festas"].doors:
+		var point := world.rig.camera.unproject_position(BoardLayout.grid_to_world(door.outside))
+		finger += 1
+		for pressed in [true, false]:
+			var event := InputEventScreenTouch.new()
+			event.index = finger
+			event.position = point
+			event.pressed = pressed
+			viewport.push_input(event, true)
+		await _layout()
+		check(hud._pending_move == door.outside, "Toque ignorado na saída " + str(door.outside))
+		check(BoardLayout.world_to_grid(pawn.position) == door.cell, "Peão na porta errada.")
+		check(game.state.room() == &"salao_de_festas" and not game.state.pawn_cells.has(actor),
+				"A prévia alterou a posição da partida.")
+	viewport.gui_disable_input = true

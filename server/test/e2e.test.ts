@@ -212,7 +212,10 @@ describe('partida completa', () => {
         if (m.name === 'turn_started') {
           v.phase = 'TURN_START';
           v.current = d.player_index;
-          if (v.current === me) void x.request({ type: 'game.roll_dice' }).catch(() => undefined);
+          if (v.current === me) {
+            const action = liveOf(x).match.actions().can_roll ? 'game.roll_dice' : 'game.end_turn';
+            await x.request({ type: action });
+          }
         } else if (m.name === 'dice_rolled' && d.player_index === me) {
           if (d.no_moves) {
             v.phase = 'ACCUSATION_PHASE';
@@ -223,9 +226,13 @@ describe('partida completa', () => {
           }
         } else if (m.name === 'pawn_moved' && d.player_index === me) {
           if (d.entered) {
-            void x.request({ type: 'game.suggest', suspect: 'dra_verde', weapon: ['faca', 'corda', 'punhal'][accusations++ % 3]! }).catch(() =>
-              x.request({ type: 'game.skip_suggestion' }).catch(() => undefined),
-            );
+            try {
+              await x.request({ type: 'game.suggest', suspect: 'dra_verde', weapon: ['faca', 'corda', 'punhal'][accusations++ % 3]! });
+            } catch (error) {
+              if (!(error instanceof Error) || !error.message.includes('repetir')) throw error;
+              await x.request({ type: 'game.skip_suggestion' });
+              await endOrAccuse(x);
+            }
           } else void endOrAccuse(x);
         } else if (m.name === 'refutation_requested') {
           if (d.refuter_index === me) {
@@ -253,14 +260,12 @@ describe('partida completa', () => {
       void me;
     }
     async function endOrAccuse(x: Client) {
-      // Após alguns turnos, o jogador A faz a acusação correta (conhece o envelope só no teste).
-      const env = liveOf(x).match.s.envelope;
-      const turn = view.get(x)!;
-      void turn;
-      if (Math.random() < 0.15) {
-        await x.request({ type: 'game.accuse', ...env }).catch(() => x.request({ type: 'game.end_turn' }).catch(() => undefined));
+      // Duas rodadas completas, sem depender do sorteio de uma acusação.
+      const state = liveOf(x).match.s;
+      if (state.turnNumber >= clients.length * 2) {
+        await x.request({ type: 'game.accuse', ...state.envelope });
       } else {
-        await x.request({ type: 'game.end_turn' }).catch(() => undefined);
+        await x.request({ type: 'game.end_turn' });
       }
     }
     void envelopeGuess;
@@ -302,17 +307,32 @@ describe('reconexão e abandono', () => {
     const starter = [a, b, c].find((x) => x.state!.current_index === x.state!.you)!;
     const others = [a, b, c].filter((x) => x !== starter);
 
-    // O jogador da vez cai e volta antes da tolerância: recebe o mesmo estado e a mesma mão.
+    // Queda entre os dados e a escolha da casa: a retomada deve permitir o movimento.
+    await starter.request({ type: 'game.roll_dice' });
+    const roll = await starter.waitFor((m) => m.type === 'game_event' && m.name === 'dice_rolled');
     const handBefore = starter.state!.hand;
     const token = starter.token;
     starter.close();
-    await others[0]!.waitFor((m) => m.type === 'game_event' && m.name === 'player_connection' && m.data.connected === false);
+    const away = await others[0]!.waitFor((m) => m.type === 'game_event' && m.name === 'player_connection' && m.data.connected === false);
+    expect(away.seq).toBe(0);
     const again = new Client(url, starter.name);
     await again.connect(token);
     const resumed = await again.waitFor((m) => m.type === 'match_resumed');
     expect(resumed.state.hand).toEqual(handBefore);
     expect(resumed.state.current_index).toBe(starter.state!.current_index);
     expect(again.playerId).toBe(starter.playerId);
+    expect(resumed.state.phase).toBe('SELECTING_MOVE');
+    expect(resumed.state.dice).toEqual(roll.data.values);
+    expect(resumed.seq).toBe(roll.seq);
+    const presence = await again.waitFor((m) => m.type === 'game_event' && m.name === 'player_connection' && m.data.connected);
+    expect(presence.seq).toBe(0);
+    const cell = liveOf(again).match.targets.corridorPaths.values().next().value.at(-1);
+    await again.request({ type: 'game.move_to', cell });
+    for (const x of [again, ...others]) {
+      const moved = await x.waitFor((m) => m.type === 'game_event' && m.name === 'pawn_moved');
+      expect(moved.seq).toBe(roll.seq + 1);
+      expect(moved.data.path.at(-1)).toEqual(cell);
+    }
 
     // Cai de novo e não volta: após a tolerância é eliminado e a vez passa.
     again.close();

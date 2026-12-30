@@ -20,6 +20,11 @@ const FURNITURE := {
 var data: RoomData
 var hatch: SecretHatch
 var plaque := Node3D.new()
+var previewing_exit := false:
+	set(value):
+		previewing_exit = value
+		plaque.visible = not value and _detail > 0.01
+var _detail := 1.0
 var occupants := Node3D.new()
 var caption: Label3D
 var _pins: Array[StringName] = []
@@ -79,8 +84,9 @@ func update_view(view: Transform3D, detail: float) -> void:
 	# No plano próximo, o vidro da estufa e as placas podem encobrir o corredor.
 	if _glass:
 		_glass.albedo_color.a = _glass_opacity * detail
-	plaque.visible = detail > 0.01
-	if plaque.visible:
+	_detail = detail
+	plaque.visible = not previewing_exit and detail > 0.01
+	if detail > 0.01:
 		var gap := view.origin.distance_to(plaque.global_position)
 		plaque.global_basis = view.basis.scaled(Vector3.ONE * detail * clampf(gap / 18.0, 0.55, 1.0))
 

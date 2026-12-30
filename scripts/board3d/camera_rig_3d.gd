@@ -247,12 +247,21 @@ func _orbit(delta: Vector2) -> void:
 	pitch = clampf(pitch - delta.y * 0.25, 28, 82)
 
 
+func _input(event: InputEvent) -> void:
+	# O dedo pode terminar sobre um botão que consome o evento antes do
+	# _unhandled_input. Não deixe a câmera presa em um gesto de pinça.
+	if not event is InputEventScreenTouch or event.pressed or not _touches.erase(event.index):
+		return
+	if _touch_dragged:
+		_ignore_next_tap_ms = Time.get_ticks_msec() + 180
+	if _touches.size() < 2:
+		_last_pinch_dist = 0.0
+	if _touches.is_empty():
+		_touch_dragged = false
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled or _travelling:
-		if event is InputEventScreenTouch and not event.pressed:
-			_touches.erase(event.index)
-			if _touches.is_empty():
-				_touch_dragged = false
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed:
@@ -266,16 +275,10 @@ func _unhandled_input(event: InputEvent) -> void:
 				_last_two_center = ((pts[0] as Vector2) + (pts[1] as Vector2)) * 0.5
 				_touch_dragged = true
 				_ignore_next_tap_ms = Time.get_ticks_msec() + 180
-		else:
-			if _touch_dragged:
-				_ignore_next_tap_ms = Time.get_ticks_msec() + 180
-			_touches.erase(event.index)
-			if _touches.size() < 2:
-				_last_pinch_dist = 0.0
-			if _touches.is_empty():
-				_touch_dragged = false
 		return
 	elif event is InputEventScreenDrag:
+		if not _touches.has(event.index):
+			return
 		_touches[event.index] = event.position
 		if _touches.size() == 1:
 			if not _touch_dragged and event.position.distance_to(_touch_start) > 10.0:

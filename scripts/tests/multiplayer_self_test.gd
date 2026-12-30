@@ -6,6 +6,7 @@ const Phase = GameController.TurnPhase
 var failures := 0
 var my_turns := 0
 var resynced := false
+var moved_by_touch := false
 var last_action_frame := 0
 var suggestion_modals := 0
 var dice_animated := false
@@ -104,7 +105,7 @@ func play() -> void:
 			return
 		if screen.waiting or screen.world.busy or game.remote.awaiting or frame - last_action_frame < 12:
 			continue
-		if not resynced and game.state.turn_number >= 4 and game.state.phase == Phase.TURN_START \
+		if not resynced and game.is_local_turn() and game.state.phase == Phase.SELECTING_MOVE \
 				and game.remote.pending_events() == 0:
 			await resync(screen)
 			continue
@@ -120,10 +121,26 @@ func play() -> void:
 				last_action_frame = frame
 				screen._execute(game.roll_dice if actions.can_roll else game.end_turn)
 			Phase.SELECTING_MOVE:
+				if not screen.highlights.visible:
+					continue
 				last_action_frame = frame
 				var targets := game.movement_targets()
 				var rooms: Array = targets.room_entries.keys()
-				if not rooms.is_empty():
+				if not moved_by_touch and not targets.corridor_paths.is_empty():
+					var cell: Vector2i = targets.corridor_paths.keys()[0]
+					var tap := InputEventScreenTouch.new()
+					tap.index = 31
+					tap.position = screen.world.rig.camera.unproject_position(BoardLayout.grid_to_world(cell))
+					tap.pressed = true
+					screen._unhandled_input(tap)
+					tap.pressed = false
+					screen._unhandled_input(tap)
+					check(screen._pending_move == cell and not game.remote.awaiting, "Prévia após retomar.")
+					check(press("Confirmar movimento"), "Confirmação por toque.")
+					check(await until(func() -> bool: return game.state.phase == Phase.ACCUSATION_PHASE), "Servidor não confirmou o movimento.")
+					check(game.state.cell() == cell, "Posição confirmada diferente do destino.")
+					moved_by_touch = true
+				elif not rooms.is_empty():
 					screen._execute(game.move_to.bind(rooms[0]))
 				else:
 					var cells: Array = targets.corridor_paths.keys()
@@ -207,6 +224,7 @@ func finish() -> void:
 	check(not game.state.envelope.is_empty(), "O envelope deveria ser revelado no fim.")
 	check(suggestion_modals > 0, "Nenhum palpite foi feito pela interface.")
 	check(dice_animated, "A bandeja de dados não animou nenhuma jogada.")
+	check(resynced and moved_by_touch, "Movimento por toque após retomar a partida.")
 	# Uma acusação errada final mostra o aviso de eliminação antes da revelação.
 	check(await until(func() -> bool:
 		if not screen._finished:

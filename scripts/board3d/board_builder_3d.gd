@@ -16,7 +16,7 @@ const WEAPON_SLOTS := {
 		Vector3(0, FLOOR, 1.45), Vector3(-1.68, FLOOR, -1.76),
 	],
 	&"salao_de_festas": [
-		Vector3(3.16, FLOOR, 0.54), Vector3(-2.54, FLOOR, 0.82),
+		Vector3(3.16, FLOOR, -0.44), Vector3(-2.54, FLOOR, 0.82),
 		Vector3(2.83, FLOOR, -1.6), Vector3(1.86, FLOOR, -1.6),
 		Vector3(0.87, FLOOR, -1.6), Vector3(-0.17, FLOOR, -1.52),
 		Vector3(-2.54, FLOOR, 1.78), Vector3(3.16, FLOOR, 1.52),
@@ -28,7 +28,7 @@ const WEAPON_SLOTS := {
 		Vector3(-1.81, FLOOR, -1.85), Vector3(2.73, FLOOR, -1.81),
 	],
 	&"area_da_piscina": [
-		Vector3(-2.35, FLOOR, 0.64), Vector3(2.13, FLOOR, -0.98),
+		Vector3(-2.35, FLOOR, 0.64), Vector3(2.13, FLOOR, -1.27),
 		Vector3(-2.33, FLOOR, -0.18), Vector3(-2.25, FLOOR, -0.99),
 		Vector3(2.22, FLOOR, 2.14), Vector3(1.32, FLOOR, 2.14),
 		Vector3(-2.33, FLOOR, 2.28), Vector3(0.42, FLOOR, 2.14),
@@ -37,7 +37,7 @@ const WEAPON_SLOTS := {
 		Vector3(2.77, FLOOR, 0.05), Vector3(-2.72, FLOOR, 0.49),
 		Vector3(2.77, FLOOR, -0.89), Vector3(2.77, FLOOR, 0.85),
 		Vector3(-2.7, FLOOR, 1.34), Vector3(2.13, FLOOR, 1.39),
-		Vector3(-2.72, FLOOR, -1.28), Vector3(-2.72, FLOOR, -0.4),
+		Vector3(-2.72, FLOOR, -1.28), Vector3(-1.81, FLOOR, -1.28),
 	],
 	&"adega": [
 		Vector3(0, FLOOR, 0.42), Vector3(0, FLOOR, -0.52),
@@ -161,6 +161,7 @@ func sync(state: MatchState) -> void:
 		if pawn.visible:
 			pawn.position = BoardLayout.grid_to_world(state.pawn_cells[id])
 	for id: StringName in rooms:
+		rooms[id].previewing_exit = false
 		var inside: Array[StringName] = []
 		for suspect: StringName in state.pawn_rooms:
 			if state.pawn_rooms[suspect] == id:

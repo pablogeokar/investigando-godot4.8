@@ -36,6 +36,7 @@ var _finished := false
 var _notes_visible := false
 var _note_owner: PlayerState
 var _tap_start := Vector2.INF
+var _tap_id := -1
 var _human_count := 0
 var _watch_hand: Node2D = null
 var _watch_timer := 0.0
@@ -57,6 +58,7 @@ func _ready() -> void:
 	add_child(tray)
 	_fit_tray()
 	world.board.add_child(highlights)
+	highlights.exit_previewed.connect(world.preview_exit)
 	get_viewport().size_changed.connect(_on_viewport_resized, CONNECT_DEFERRED)
 	game.physical_roll_requested.connect(_roll)
 	tray.settled.connect(_settled)
@@ -123,6 +125,8 @@ func _fit_tray() -> void:
 
 func _turn(_index: int, _actions: Dictionary) -> void:
 	_hide_private()
+	highlights.clear()
+	_tap_id = -1
 	_notice = ""
 	_suggestion = ""
 	_pending_move = null
@@ -324,7 +328,7 @@ func _dispatch() -> void:
 	else:
 		viewer = state.current_index
 	if state.phase == Phase.SELECTING_MOVE and _my_turn():
-		highlights.display(game.movement_targets(), world.rig.camera)
+		highlights.display(game.movement_targets(), world.rig.camera, world.board.pawns[state.active().suspect_id])
 	elif game.is_remote():
 		highlights.clear()
 	_draw_hud()
@@ -751,6 +755,8 @@ func _room_path(id: StringName) -> void:
 
 func _move_hint(length: int) -> String:
 	var total := GameRules.total(game.state.dice)
+	if not _my_turn():
+		return "%s está escolhendo o destino" % game.state.active().name
 	if U.is_compact(self):
 		if length > 0:
 			return "Trajeto · %d de %d passos" % [length, total]
@@ -988,18 +994,20 @@ func _unhandled_input(event: InputEvent) -> void:
 			_notes()
 		elif not locked and event.keycode == KEY_SPACE and _my_turn() and game.available_actions().can_roll:
 			_execute(game.roll_dice)
-	if locked or not _my_turn() or game.state.phase != Phase.SELECTING_MOVE:
+	if locked or not _my_turn() or game.state.phase != Phase.SELECTING_MOVE or _remote_settling():
 		return
 	if event is InputEventMouseMotion and is_instance_valid(_distance):
 		if event.device != InputEvent.DEVICE_ID_EMULATION:
 			_distance.text = _move_hint(highlights.hover(event.position))
 		return
 	if event is InputEventScreenTouch:
+		# Na Web o identificador vem do navegador e pode mudar a cada toque.
 		if event.pressed:
-			_tap_start = event.position if event.index == 0 else Vector2.INF
+			_tap_id = event.index
+			_tap_start = event.position
 			return
-		var tap: bool = not event.canceled and event.index == 0 and _tap_start.distance_to(event.position) <= 10
-		_tap_start = Vector2.INF
+		var tap: bool = not event.canceled and event.index == _tap_id and _tap_start.distance_to(event.position) <= 10
+		_tap_id = -1
 		if not tap:
 			return
 	elif event is InputEventMouseButton:

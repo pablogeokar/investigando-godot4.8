@@ -145,14 +145,15 @@ static func _envelope(data: Dictionary) -> Dictionary:
 			"room": StringName(str(data.room))}
 # ---------------------------------------------------------------- eventos
 func _on_event(event_name: String, data: Dictionary, seq: int) -> void:
+	# Presença é efêmera. Servidores anteriores usavam o mesmo número
+	# para este aviso e para a jogada seguinte.
+	if event_name == "player_connection":
+		_apply(event_name, data)
+		return
 	if seq > 0 and seq <= last_seq:
 		return
 	if seq > 0:
 		last_seq = seq
-	if event_name == "player_connection":
-		# Presença não depende da apresentação.
-		_apply(event_name, data)
-		return
 	_queue.append({"name": event_name, "data": data, "seq": seq})
 func _apply(event_name: String, data: Dictionary) -> void:
 	if game == null or game.state.players.is_empty():

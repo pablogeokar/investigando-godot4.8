@@ -58,7 +58,8 @@ func resume_match(saved: MatchState) -> void:
 	present_restored()
 # Também usado ao retomar uma partida online, cujo estado já foi aplicado ao motor.
 func present_restored() -> void:
-	if game.state.phase == Phase.SELECTING_MOVE:
+	# Só o jogador da vez recebe rotas. Quem assiste retoma a câmera do turno.
+	if game.state.phase == Phase.SELECTING_MOVE and game.is_local_turn():
 		board.sync(game.state)
 		var targets := game.movement_targets()
 		var cells: Array[Vector2i] = []
@@ -148,7 +149,12 @@ func _on_finish(winner: int, _solution: Dictionary, _reason: String) -> void:
 
 func _targets(cells: Array[Vector2i], rooms: Array[StringName]) -> void:
 	var state := game.state
-	if _auto_camera() and game.is_local_turn():
+	if game.is_local_turn() and not preview_mode:
+		if not state.room().is_empty():
+			for exit: RoomData.Door in board.rooms[state.room()].data.doors:
+				if exit.outside in cells:
+					preview_exit(exit.outside)
+					break
 		# Reserve espaço para as casas, placas das portas e controles do HUD.
 		var origin := BoardLayout.grid_to_world(state.cell()) if state.room().is_empty() else board.rooms[state.room()].position
 		var bounds := AABB(origin, Vector3.UP * 1.3)
@@ -158,6 +164,8 @@ func _targets(cells: Array[Vector2i], rooms: Array[StringName]) -> void:
 		for room in rooms:
 			bounds = bounds.expand(BoardLayout.grid_to_world(entries[room].back(), 2.28))
 		rig.frame_routes(bounds.grow(0.5))
+		if reduce_motion:
+			rig.snap_to_target()
 	var occupied := state.occupied()
 	# Reserve o último passo para cruzar a soleira de cada porta.
 	var approach := game.graph.compute_reachable_targets(state.room(), state.cell(),
@@ -168,6 +176,22 @@ func _targets(cells: Array[Vector2i], rooms: Array[StringName]) -> void:
 		door.highlight(door.room_id in rooms and (adjacent or outside in approach.corridor_paths) and not occupied.has(outside))
 	if state.room() != &"" and board.rooms[state.room()].hatch:
 		board.rooms[state.room()].hatch.set_active(false)
+
+
+func preview_exit(first_cell: Vector2i) -> void:
+	# O peão continua dentro da sala até a confirmação. Mostre-o na soleira
+	# da saída usada pela rota, sem ocupar a primeira casa do corredor.
+	var room := game.state.room()
+	if room.is_empty():
+		return
+	for exit: RoomData.Door in board.rooms[room].data.doors:
+		if exit.outside == first_cell:
+			board.rooms[room].previewing_exit = true
+			var pawn := board.pawns[game.state.active().suspect_id]
+			pawn.position = BoardLayout.grid_to_world(exit.cell, 0.10)
+			pawn.face(BoardLayout.grid_to_world(exit.outside, 0.10))
+			pawn.show()
+			return
 
 
 func _summon(suspect: StringName, weapon: StringName, room: StringName) -> void:
