@@ -7,6 +7,7 @@ var failures := 0
 var my_turns := 0
 var resynced := false
 var last_action_frame := 0
+var suggestion_modals := 0
 func check(condition: bool, detail: String) -> void:
 	if not condition:
 		failures += 1
@@ -99,16 +100,17 @@ func play() -> void:
 		var game := screen.game
 		if game.state.phase == Phase.GAME_OVER:
 			return
-		if screen.waiting or screen.world.busy or game.remote.awaiting or game.remote.pending_events() > 0 \
-				or frame - last_action_frame < 12:
+		if screen.waiting or screen.world.busy or game.remote.awaiting or frame - last_action_frame < 12:
 			continue
-		if not resynced and game.state.turn_number >= 4 and game.state.phase == Phase.TURN_START:
+		if not resynced and game.state.turn_number >= 4 and game.state.phase == Phase.TURN_START \
+				and game.remote.pending_events() == 0:
 			await resync(screen)
 			continue
+		# Como uma pessoa: age sobre a janela que estiver aberta, mesmo com eventos ainda na fila.
 		if _modal(screen):
 			last_action_frame = frame
 			continue
-		if not game.is_local_turn():
+		if not game.is_local_turn() or game.remote.pending_events() > 0:
 			continue
 		var actions := game.available_actions()
 		match game.state.phase:
@@ -133,10 +135,18 @@ func play() -> void:
 func _modal(screen: GameHud) -> bool:
 	var game := screen.game
 	for modal: SuggestionModal in screen.overlay.find_children("*", "SuggestionModal", true, false):
+		suggestion_modals += 1
+		# O palpite deste turno já foi aceito pelo servidor: a janela não pode voltar.
+		var last: SuggestionRecord = game.state.history.back() if not game.state.history.is_empty() else null
+		var pending := game.state.pending
+		check(not (last and last.turn_number == game.state.turn_number and last.suggester_index == game.remote.my_index)
+				and not (pending and pending.suggester_index == game.remote.my_index),
+				"A janela de palpite reabriu depois de o palpite ser enviado (turno %d)." % game.state.turn_number)
 		var room := game.state.room()
 		var suspects := [&"dra_verde", &"dona_branca", &"srta_rosa"]
 		var weapons := [&"corda", &"punhal", &"veneno"]
-		var ids: Array[StringName] = [suspects[game.state.turn_number % 3], weapons[game.state.turn_number % 3], room]
+		# Varia a cada janela: repetir o palpite anterior é recusado pela regra da partida.
+		var ids: Array[StringName] = [suspects[suggestion_modals % 3], weapons[(suggestion_modals / 3) % 3], room]
 		my_turns += 1
 		modal.submitted.emit(ids)
 		return true
@@ -193,6 +203,7 @@ func finish() -> void:
 		return
 	var game := screen.game
 	check(not game.state.envelope.is_empty(), "O envelope deveria ser revelado no fim.")
+	check(suggestion_modals > 0, "Nenhum palpite foi feito pela interface.")
 	# Uma acusação errada final mostra o aviso de eliminação antes da revelação.
 	check(await until(func() -> bool:
 		if not screen._finished:

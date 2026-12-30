@@ -115,6 +115,10 @@ func _on_refuted(record: SuggestionRecord, _redacted: StringName) -> void:
 		_shown = game.suggestion_for(game.state.history.size() - 1, record.suggester_index)
 
 
+# Online, a interface só se redesenha quando a resposta do servidor e os eventos dela já foram aplicados.
+# Sem isso o HUD lia a fase antiga (ex.: SUGGESTION_PHASE) e reabria a janela de palpite já enviado.
+func _remote_settling() -> bool:
+	return game.is_remote() and (game.remote.awaiting or game.remote.pending_events() > 0)
 func _my_turn() -> bool:
 	return game.is_local_turn()
 func _connection_changed(index: int, connected: bool) -> void:
@@ -170,7 +174,7 @@ func _process(delta: float) -> void:
 		_watch_timer += delta
 		_watch_hand.rotation = floorf(_watch_timer) * (TAU / 60.0)
 	world.rig.input_enabled = not (locked or waiting or world.busy or _finished or world.transitions.active)
-	if locked or waiting or world.busy or _finished or (game.is_remote() and game.remote.awaiting):
+	if locked or waiting or world.busy or _finished or _remote_settling():
 		return
 	if _refresh:
 		_refresh = false
