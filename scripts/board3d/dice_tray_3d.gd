@@ -14,10 +14,20 @@ var _rng := RandomNumberGenerator.new()
 var _time := 0.0
 var _still := 0.0
 var _next_nudge := 3.0
+# Partidas online: o servidor sorteia o número. A bandeja reproduz uma rolagem gravada com esta mesma
+# física (tools/dice/record_dice_rolls.gd) e numera as faces antes do primeiro quadro, de modo que o dado
+# já nasce com o valor certo na face em que vai parar.
+const LIBRARY_PATH := "res://data/dice/dice_rolls.res"
+static var _library: DiceRollLibrary
+var _replay: Dictionary = {}
+var _replay_values: Array[int] = []
+var _replay_impact := 0
+var _replay_turn := Basis.IDENTITY
 
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(524, 358)
+	stretch = true
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_scene.size = Vector2i(524, 358)
 	_scene.own_world_3d = true
@@ -101,6 +111,7 @@ func _make_die() -> RigidBody3D:
 func roll(count: int) -> bool:
 	if rolling or count not in [1, 2]:
 		return false
+	_replay = {}
 	for die: RigidBody3D in bodies:
 		die.free()
 	bodies.clear()
@@ -131,8 +142,83 @@ static func top_face(basis: Basis) -> int:
 	return face
 
 
+static func library() -> DiceRollLibrary:
+	if _library == null and ResourceLoader.exists(LIBRARY_PATH):
+		_library = load(LIBRARY_PATH) as DiceRollLibrary
+	return _library
+# Reproduz uma rolagem gravada que termina em `values`. Sem gravações, cai na física ao vivo.
+func play(values: Array[int]) -> bool:
+	if rolling or values.size() not in [1, 2]:
+		return false
+	for value: int in values:
+		if value < 1 or value > 6:
+			return false
+	var source := library()
+	var take: Dictionary = source.pick(values.size(), _rng) if source else {}
+	if take.is_empty():
+		return roll(values.size())
+	for die: RigidBody3D in bodies:
+		die.free()
+	bodies.clear()
+	# A bandeja é simétrica: girar a gravação meia volta dobra a variedade sem sair das paredes.
+	_replay_turn = Basis(Vector3.UP, PI) if _rng.randi() % 2 else Basis.IDENTITY
+	var swapped := values.size() == 2 and _rng.randi() % 2 == 1
+	_replay_values = values.duplicate()
+	for i: int in range(values.size()):
+		var die := _make_die()
+		die.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		die.freeze = true
+		die.contact_monitor = false
+		bodies.append(die)
+	var tracks: Array = []
+	for i: int in range(values.size()):
+		var track: int = 1 - i if swapped else i
+		tracks.append(track)
+		_relabel(bodies[i], take.finals[track], values[i])
+	_replay = take.duplicate()
+	_replay.tracks = tracks
+	_replay_impact = 0
+	_time = 0.0
+	_pose(0.0)
+	rolling = true
+	show()
+	return true
+func _pose(time: float) -> void:
+	var frames: PackedFloat32Array = _replay.frames
+	var count: int = _replay.count
+	var stride := count * 7
+	var total := frames.size() / stride
+	var at := clampf(time * DiceRollLibrary.RATE, 0.0, total - 1.0)
+	var a := int(at)
+	var b := mini(a + 1, total - 1)
+	var w := at - a
+	for i: int in range(bodies.size()):
+		var track: int = _replay.tracks[i]
+		var p := a * stride + track * 7
+		var q := b * stride + track * 7
+		var from := Vector3(frames[p], frames[p + 1], frames[p + 2])
+		var to := Vector3(frames[q], frames[q + 1], frames[q + 2])
+		var r1 := Quaternion(frames[p + 3], frames[p + 4], frames[p + 5], frames[p + 6])
+		var r2 := Quaternion(frames[q + 3], frames[q + 4], frames[q + 5], frames[q + 6])
+		bodies[i].position = _replay_turn * from.lerp(to, w)
+		bodies[i].basis = _replay_turn * Basis(r1.slerp(r2, w))
+func _step_replay(delta: float) -> void:
+	_time += delta
+	_pose(_time)
+	var impacts: PackedFloat32Array = _replay.impacts
+	while _replay_impact * 2 < impacts.size() and impacts[_replay_impact * 2] <= _time:
+		impact.emit(impacts[_replay_impact * 2 + 1])
+		_replay_impact += 1
+	if _time >= _replay.duration:
+		rolling = false
+		_replay = {}
+		settled.emit(_replay_values.duplicate())
+func _process(delta: float) -> void:
+	# A reprodução acompanha os quadros de desenho para ficar suave em qualquer taxa de atualização.
+	if rolling and not _replay.is_empty():
+		_step_replay(delta)
 func _physics_process(delta: float) -> void:
-	if not rolling:
+	if not rolling or not _replay.is_empty():
 		return
 	_time += delta
 	var quiet := true
@@ -155,3 +241,22 @@ func _physics_process(delta: float) -> void:
 				die.apply_torque_impulse(Vector3(0.16, 0.08, -0.14))
 		_next_nudge = _time + 3.0
 		_still = 0.0
+# Troca os números das faces para que a face que vai parar em cima mostre `wanted`.
+# Feita antes do primeiro quadro, a troca é invisível.
+# Troca também as faces opostas, preservando a regra de que faces opostas somam 7.
+static func _relabel(die: RigidBody3D, shown: int, wanted: int) -> void:
+	if shown == wanted:
+		return
+	var faces: Array[MeshInstance3D] = []
+	for child: Node in die.get_children():
+		if child is MeshInstance3D:
+			faces.append(child)
+	var a := shown - 1
+	var b := wanted - 1
+	_swap(faces[a], faces[b])
+	if b != 5 - a:
+		_swap(faces[5 - a], faces[5 - b])
+static func _swap(first: MeshInstance3D, second: MeshInstance3D) -> void:
+	var mesh := first.mesh
+	first.mesh = second.mesh
+	second.mesh = mesh

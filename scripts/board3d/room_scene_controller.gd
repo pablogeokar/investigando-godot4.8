@@ -15,6 +15,32 @@ var _zoom := 1.0
 var _camera_motion: Tween
 var _door_motion: Tween
 var _hatch_motion: Tween
+var _base_overview_fov := 47.0
+var _base_entry_fov := 58.0
+var _base_suggestion_fov := 50.0
+
+
+func _aspect() -> float:
+	var sz := get_viewport().get_visible_rect().size
+	if sz.x <= 1.0 or sz.y <= 1.0:
+		return 16.0 / 10.0
+	return sz.x / sz.y
+
+
+func _sync_room_fov() -> void:
+	var aspect := _aspect()
+	var boost := 0.0
+	if aspect < 1.0:
+		boost = lerpf(21.0, 0.0, clampf((aspect - 0.45) / 0.55, 0.0, 1.0))
+	var overview := get_node_or_null("Cameras/CAM_OVERVIEW") as Camera3D
+	if overview:
+		overview.fov = _base_overview_fov + boost
+	var entry := get_node_or_null("Cameras/CAM_ENTRY") as Camera3D
+	if entry:
+		entry.fov = _base_entry_fov + boost * 0.85
+	var suggestion := get_node_or_null("Cameras/CAM_SUGGESTION") as Camera3D
+	if suggestion:
+		suggestion.fov = _base_suggestion_fov + boost * 0.9
 
 
 func has_contract(id: StringName) -> bool:
@@ -83,6 +109,11 @@ func _ready() -> void:
 	for camera: Camera3D in $Cameras.get_children():
 		if camera.environment == null:
 			camera.environment = env
+	_base_overview_fov = $Cameras/CAM_OVERVIEW.fov
+	_base_entry_fov = $Cameras/CAM_ENTRY.fov
+	_base_suggestion_fov = $Cameras/CAM_SUGGESTION.fov
+	_sync_room_fov()
+	get_viewport().size_changed.connect(_sync_room_fov)
 	_overview = $Cameras/CAM_OVERVIEW.transform
 	$Cameras/CAM_OVERVIEW.make_current()
 
@@ -213,6 +244,7 @@ func enter(actor: StringName, secret: bool, speed: float) -> void:
 	overview.make_current()
 	entry.transform = initial
 	entry.fov = fov
+	_sync_room_fov()
 
 
 func present_suggestion(state: MatchState, suspect: StringName, item: StringName, speed: float) -> void:
@@ -227,7 +259,9 @@ func present_suggestion(state: MatchState, suspect: StringName, item: StringName
 	var target := characters[suspect].global_position.lerp(weapons[item].global_position, 0.5)
 	target.y = 0.96
 	var separation := absf(characters[suspect].global_position.x - weapons[item].global_position.x)
-	var distance := clampf((separation + 1.8) / (0.81 * get_viewport().get_visible_rect().size.aspect()), 3.68, 7.15)
+	var aspect := _aspect()
+	var max_dist := 10.5 if aspect < 1.0 else 7.15
+	var distance := clampf((separation + 1.8) / (0.81 * aspect), 3.68, max_dist)
 	await _approach(target, distance, speed)
 	await door(false, 0.34 / speed).finished
 	_play(characters[suspect], &"Idle")
@@ -237,7 +271,8 @@ func present_suggestion(state: MatchState, suspect: StringName, item: StringName
 
 func focus_player(id: StringName, speed: float) -> void:
 	if characters.has(id):
-		await _approach(characters[id].global_position + Vector3.UP, 4.2, speed)
+		var narrow := 1.0 / clampf(_aspect(), 0.65, 1.0)
+		await _approach(characters[id].global_position + Vector3.UP, 4.2 * narrow, speed)
 
 
 func _approach(target: Vector3, distance: float, speed: float) -> void:

@@ -37,6 +37,147 @@ static var _serif: Font
 static var _serif_regular: Font
 static var _sprites: Dictionary = {}
 static var _portraits: Dictionary = {}
+static var _web_css_size := Vector2.ZERO
+static var _web_safe := Vector4.ZERO
+
+
+static func _read_web_viewport() -> void:
+	if not OS.has_feature("web") or not Engine.has_singleton("JavaScriptBridge"):
+		return
+	var raw: Variant = JavaScriptBridge.eval(
+		"JSON.stringify([window.innerWidth||0,window.innerHeight||0,parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat'))||0,parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sar'))||0,parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab'))||0,parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sal'))||0])"
+	)
+	if raw is String:
+		var parsed: Variant = JSON.parse_string(raw)
+		if parsed is Array and parsed.size() >= 6:
+			_web_css_size = Vector2(float(parsed[0]), float(parsed[1]))
+			_web_safe = Vector4(float(parsed[2]), float(parsed[3]), float(parsed[4]), float(parsed[5]))
+
+
+static func is_touch_device() -> bool:
+	if OS.has_feature("mobile") or DisplayServer.is_touchscreen_available():
+		return true
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge"):
+		var raw: Variant = JavaScriptBridge.eval(
+			"(('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches)) ? 1 : 0"
+		)
+		return int(raw) == 1
+	return false
+
+
+static func viewport_size(node: Node = null) -> Vector2:
+	if node and node.is_inside_tree():
+		var vp := node.get_viewport()
+		if vp:
+			var sz := vp.get_visible_rect().size
+			if sz.x > 1.0 and sz.y > 1.0:
+				return sz
+	var loop := Engine.get_main_loop()
+	if loop is SceneTree and (loop as SceneTree).root:
+		var sz := (loop as SceneTree).root.get_visible_rect().size
+		if sz.x > 1.0 and sz.y > 1.0:
+			return sz
+	return Vector2(1440.0, 900.0)
+
+
+static func physical_ui_size(window: Window) -> Vector2:
+	if OS.has_feature("web"):
+		_read_web_viewport()
+		if _web_css_size.x > 1.0 and _web_css_size.y > 1.0:
+			return _web_css_size
+	var scale := maxf(DisplayServer.screen_get_scale(), 1.0)
+	var win := Vector2(window.size)
+	if win.x <= 1.0 or win.y <= 1.0:
+		return Vector2(1440.0, 900.0)
+	return win / scale
+
+
+# Ajusta o content_scale_factor mantendo 1440x900 (f=1.0) no desktop e dando escala confortável no mobile.
+static func sync_viewport_scale(window: Window) -> float:
+	if not window or DisplayServer.get_name() == "headless":
+		return 1.0
+	var css := physical_ui_size(window)
+	var factor := 1.0
+	if css.x < 1100.0 or css.y < 620.0:
+		var base_w := 1440.0
+		var base_h := 900.0
+		var aspect := css.x / maxf(css.y, 1.0)
+		var base_aspect := base_w / base_h
+		var short_css := minf(css.x, css.y)
+		# Mantém UI legível (~0.84-1.0 CSS px por px lógico) em celulares e tablets.
+		var target_short := clampf(short_css * 1.12, 430.0, 900.0)
+		if short_css >= 680.0:
+			target_short = short_css
+		if aspect < base_aspect:
+			var unscaled_w := base_w
+			var unscaled_h := base_w / maxf(aspect, 0.25)
+			var target_w := target_short if css.x <= css.y else target_short * aspect
+			factor = clampf(unscaled_w / maxf(target_w, 360.0), 1.0, 3.6)
+			if css.y < css.x:
+				factor = clampf(unscaled_h / maxf(target_short, 380.0), 1.0, 3.2)
+		else:
+			var unscaled_h := base_h
+			factor = clampf(unscaled_h / maxf(target_short, 380.0), 1.0, 3.2)
+	if absf(window.content_scale_factor - factor) > 0.015:
+		window.content_scale_factor = factor
+	return factor
+
+
+# Safe margins (left, top, right, bottom) em coordenadas lógicas do viewport.
+static func safe_margins(node: Node = null) -> Vector4:
+	var vp := viewport_size(node)
+	var compact := vp.x < 920.0 or vp.y < 580.0
+	var pad := 10.0 if compact else 18.0
+	var top := pad
+	var right := pad
+	var bottom := pad
+	var left := pad
+	if OS.has_feature("web") and _web_css_size.x > 1.0 and _web_css_size.y > 1.0:
+		var sx := vp.x / _web_css_size.x
+		var sy := vp.y / _web_css_size.y
+		top = maxf(top, _web_safe.x * sy + 4.0)
+		right = maxf(right, _web_safe.y * sx + 4.0)
+		bottom = maxf(bottom, _web_safe.z * sy + 4.0)
+		left = maxf(left, _web_safe.w * sx + 4.0)
+	elif OS.has_feature("mobile"):
+		var area := Rect2(DisplayServer.get_display_safe_area())
+		var win := Vector2(DisplayServer.window_get_size())
+		if area.size.x > 0 and area.size.y > 0 and win.x > 0 and win.y > 0:
+			var sx := vp.x / win.x
+			var sy := vp.y / win.y
+			left = maxf(left, area.position.x * sx + 4.0)
+			top = maxf(top, area.position.y * sy + 4.0)
+			right = maxf(right, (win.x - area.end.x) * sx + 4.0)
+			bottom = maxf(bottom, (win.y - area.end.y) * sy + 4.0)
+	return Vector4(left, top, right, bottom)
+
+
+static func is_portrait(node: Node = null) -> bool:
+	var vp := viewport_size(node)
+	return vp.y > vp.x
+
+
+static func is_compact(node: Node = null) -> bool:
+	var vp := viewport_size(node)
+	return vp.x < 960.0 or vp.y < 600.0
+
+
+static func is_narrow(node: Node = null) -> bool:
+	return viewport_size(node).x < 680.0
+
+
+static func modal_width(parent: Node, desired: float, margin := 24.0) -> float:
+	var vp := viewport_size(parent)
+	return minf(desired, maxf(vp.x - margin * 2.0, 280.0))
+
+
+static func flow(parent: Node, h_gap := 8, v_gap := 8) -> HFlowContainer:
+	var node := HFlowContainer.new()
+	node.add_theme_constant_override("h_separation", h_gap)
+	node.add_theme_constant_override("v_separation", v_gap)
+	node.alignment = FlowContainer.ALIGNMENT_CENTER
+	parent.add_child(node)
+	return node
 
 
 static func portrait_texture(id: StringName) -> Texture2D:
@@ -105,6 +246,16 @@ static func anchor(node: Control, preset: Control.LayoutPreset, offset := Vector
 		node.grow_vertical = Control.GROW_DIRECTION_BOTH
 
 
+# Ancora pelo tamanho mínimo final. Rótulos com quebra automática inflam o tamanho na primeira
+# passada de layout (largura zero, uma palavra por linha) e o Control não encolhe sozinho.
+static func fit(node: Control, preset: Control.LayoutPreset, offset := Vector2.ZERO) -> void:
+	var refit := func() -> void:
+		if is_instance_valid(node) and node.is_inside_tree():
+			node.reset_size()
+			anchor(node, preset, offset)
+	anchor(node, preset, offset)
+	refit.call_deferred()
+	node.minimum_size_changed.connect(refit, CONNECT_DEFERRED)
 static func shade(parent: Node, color := Color("#080b13bc")) -> ColorRect:
 	var rect := ColorRect.new()
 	rect.color = color
@@ -222,17 +373,57 @@ static func brass_plaque(parent: Node, title: String, font_size := 24, pad_h := 
 
 
 static func modal(parent: Node, title: String, width := 540, color := Color("#080b13c4")) -> BoxContainer:
+	var vp := viewport_size(parent)
+	var compact := is_compact(parent)
+	var margins := safe_margins(parent)
+	var avail_w := maxf(vp.x - margins.x - margins.z - (16.0 if compact else 48.0), 260.0)
+	var avail_h := maxf(vp.y - margins.y - margins.w - (16.0 if compact else 48.0), 240.0)
+	var pad := 16 if compact else 28
+	var corner := 20.0 if compact else 28.0
 	var layer := shade(parent, color)
-	var frame := ornate_panel(layer, 28, Color("#291a10f9"), 28.0)
-	frame.custom_minimum_size.x = width
+	var frame := ornate_panel(layer, pad, Color("#291a10f9"), corner)
+	var target_w := minf(float(width), avail_w)
+	frame.custom_minimum_size.x = target_w
+	if compact:
+		# Permite rolagem vertical em telas baixas (ex.: celular na horizontal).
+		var scroll := ScrollContainer.new()
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.custom_minimum_size = Vector2(maxf(target_w - pad * 2.0, 220.0), 0.0)
+		frame.add_child(scroll)
+		var inner := box(scroll, false, 10)
+		inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if not title.is_empty():
+			var head := box(inner, false, 3)
+			var lbl := label(head, title, 22, BRASS_LIGHT, true)
+			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
+			lbl.add_theme_constant_override("shadow_offset_y", 2)
+			divider(head, false, minf(target_w * 0.56, 200.0), 16.0)
+		# Ajusta a altura máxima da moldura depois do layout.
+		var clamp_height := func() -> void:
+			if not is_instance_valid(frame) or not is_instance_valid(scroll):
+				return
+			var wanted := inner.get_combined_minimum_size().y + pad * 2.0
+			var final_h := minf(wanted, avail_h)
+			scroll.custom_minimum_size.y = maxf(final_h - pad * 2.0, 60.0)
+			frame.offset_left = -target_w * 0.5
+			frame.offset_right = target_w * 0.5
+			frame.offset_top = -final_h * 0.5
+			frame.offset_bottom = final_h * 0.5
+		inner.minimum_size_changed.connect(clamp_height)
+		anchor(frame, Control.PRESET_CENTER)
+		clamp_height.call_deferred()
+		return inner
 	anchor(frame, Control.PRESET_CENTER)
 	var body := box(frame, false, 14)
 	if not title.is_empty():
 		var head := box(body, false, 4)
 		var lbl := label(head, title, 30, BRASS_LIGHT, true)
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
 		lbl.add_theme_constant_override("shadow_offset_y", 2)
-		divider(head, false, minf(width * 0.58, 280.0), 22.0)
+		divider(head, false, minf(target_w * 0.58, 280.0), 22.0)
 	return body
 
 
@@ -314,13 +505,16 @@ static func button(parent: Node, title: String, action: Callable, color := BLUE,
 	node.focus_mode = Control.FOCUS_NONE
 	node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	node.add_theme_font_override("font", serif_font(true))
-	node.add_theme_font_size_override("font_size", 16)
+	var compact := is_compact(parent)
+	node.add_theme_font_size_override("font_size", 15 if compact else 16)
+	if compact:
+		node.custom_minimum_size.y = maxf(node.custom_minimum_size.y, 44.0)
 	_apply_button_palette(node, color)
 	if icon_tex:
 		node.icon = icon_tex
 		node.expand_icon = true
-		node.add_theme_constant_override("icon_max_width", icon_max_width)
-		node.add_theme_constant_override("h_separation", 8)
+		node.add_theme_constant_override("icon_max_width", mini(icon_max_width, 22) if compact else icon_max_width)
+		node.add_theme_constant_override("h_separation", 6 if compact else 8)
 	node.pressed.connect(action)
 	parent.add_child(node)
 	return node

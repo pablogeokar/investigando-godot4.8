@@ -13,21 +13,25 @@ var _body_margin_top := 34
 
 func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callable) -> void:
 	_notes = player.notepad
+	var vp := U.viewport_size(self)
+	var margins := U.safe_margins(self)
+	var compact := U.is_compact(self)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#f3e6ca")
 	style.border_color = Color("#4a301d")
-	style.border_width_left = 8
-	style.border_width_right = 8
-	style.border_width_bottom = 8
-	style.border_width_top = 14
+	var border_sz := 5 if compact else 8
+	style.border_width_left = border_sz
+	style.border_width_right = border_sz
+	style.border_width_bottom = border_sz
+	style.border_width_top = 10 if compact else 14
 	style.set_corner_radius_all(10)
 	style.shadow_color = Color(0, 0, 0, 0.56)
 	style.shadow_size = 14
 	style.shadow_offset = Vector2(0, 5)
-	style.content_margin_left = 18
-	style.content_margin_right = 18
-	style.content_margin_top = _body_margin_top
-	style.content_margin_bottom = 10
+	style.content_margin_left = 10 if compact else 18
+	style.content_margin_right = 10 if compact else 18
+	style.content_margin_top = 28 if compact else _body_margin_top
+	style.content_margin_bottom = 8 if compact else 10
 	var paper := ShaderMaterial.new()
 	paper.shader = preload("res://assets/shaders/notepad_paper.gdshader")
 	material = paper
@@ -35,21 +39,25 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 
 	var body := U.box(self, false, 3)
 	# Vintage serif heading with magnifying glass icon and antique close button.
-	var heading := U.box(body, true, 10)
+	var heading := U.box(body, true, 8)
 	heading.alignment = BoxContainer.ALIGNMENT_CENTER
-	var title_wrap := U.box(heading, true, 8)
+	var title_wrap := U.box(heading, true, 6)
 	title_wrap.size_flags_horizontal = SIZE_EXPAND_FILL
 	title_wrap.alignment = BoxContainer.ALIGNMENT_CENTER
-	U.label(title_wrap, "Bloco de " + player.name, 21, U.INK, true)
-	U.picture(title_wrap, U.sprite("icon_magnifier"), Vector2(24, 24))
+	var heading_lbl := U.label(title_wrap, "Bloco de " + player.name, 17 if compact else 21, U.INK, true)
+	# Com reticências o tamanho mínimo é zero; o rótulo precisa expandir para aparecer.
+	heading_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	heading_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
+	U.picture(title_wrap, U.sprite("icon_magnifier"), Vector2(20, 20) if compact else Vector2(24, 24))
 	var close_btn := U.button(heading, "Fechar", close, U.WALNUT)
 	close_btn.add_theme_font_size_override("font_size", 13)
-	U.divider(body, false, 220.0, 14.0)
+	U.divider(body, false, 180.0 if compact else 220.0, 12.0 if compact else 14.0)
 
-	_summary = U.label(body, "", 14, U.SEPIA, false)
+	_summary = U.label(body, "", 12 if compact else 14, U.SEPIA, false)
+	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var toggle := U.toggle(body, "Destacar cartas em aberto", false)
 	toggle.add_theme_font_override("font", U.serif_font(false))
-	toggle.add_theme_font_size_override("font_size", 14)
+	toggle.add_theme_font_size_override("font_size", 13 if compact else 14)
 	toggle.add_theme_color_override("font_color", U.INK)
 	toggle.add_theme_color_override("font_hover_color", U.RED)
 	toggle.add_theme_color_override("font_pressed_color", U.RED)
@@ -63,20 +71,29 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 	for seat: PlayerState in players:
 		if seat.index != _notes.viewer:
 			columns.append(seat)
+	var grid_parent: Node = body
+	if compact:
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = SIZE_EXPAND_FILL
+		var avail_w := maxf(vp.x - margins.x - margins.z - 36.0, 240.0)
+		var avail_h := maxf(vp.y - margins.y - margins.w - 170.0, 160.0)
+		scroll.custom_minimum_size = Vector2(avail_w, avail_h)
+		body.add_child(scroll)
+		grid_parent = scroll
 	var grid := GridContainer.new()
 	grid.columns = columns.size() + 1
-	grid.add_theme_constant_override("h_separation", 4)
-	grid.add_theme_constant_override("v_separation", 0)
-	body.add_child(grid)
-	U.label(grid, "Carta", 15, U.INK, true).custom_minimum_size.x = 186
-	var own := U.label(grid, "Eu", 15, U.INK, true)
-	own.custom_minimum_size.x = 46
+	grid.add_theme_constant_override("h_separation", 6 if compact else 4)
+	grid.add_theme_constant_override("v_separation", 4 if compact else 0)
+	grid_parent.add_child(grid)
+	U.label(grid, "Carta", 14 if compact else 15, U.INK, true).custom_minimum_size.x = 128 if compact else 186
+	var own := U.label(grid, "Eu", 14 if compact else 15, U.INK, true)
+	own.custom_minimum_size.x = 42 if compact else 46
 	own.mouse_filter = MOUSE_FILTER_STOP
 	own.tooltip_text = AssetRegistry.cards[player.suspect_id].display_name
 	var headers: Array[Control] = [own]
 	for seat: PlayerState in columns:
 		if seat.index != _notes.viewer:
-			headers.append(_character_header(grid, seat, columns.size() > 5))
+			headers.append(_character_header(grid, seat, columns.size() > 5 or compact, compact))
 
 	var empty := StyleBoxEmpty.new()
 	var titles: Array[Label] = []
@@ -90,7 +107,7 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 	grid.sort_children.connect(grid.queue_redraw)
 
 	for category: int in range(3):
-		var cat_lbl := U.label(grid, ["SUSPEITOS", "ARMAS", "LOCAIS"][category], 13, Color("#6b1e1a"), true)
+		var cat_lbl := U.label(grid, ["SUSPEITOS", "ARMAS", "LOCAIS"][category], 12 if compact else 13, Color("#6b1e1a"), true)
 		cat_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		for j: int in range(columns.size()):
 			U.label(grid, "—", 12, Color("#9e7a54"))
@@ -105,16 +122,17 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 				cell.flat = true
 				cell.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 				cell.focus_mode = FOCUS_NONE
-				cell.custom_minimum_size.x = 34
+				cell.custom_minimum_size = Vector2(44, 34) if compact else Vector2(34, 0)
 				cell.tooltip_text = "%s • %s" % [_identity(seat), title.text]
-				cell.add_theme_font_size_override("font_size", 13)
+				cell.add_theme_font_size_override("font_size", 16 if compact else 13)
 				for key: String in ["normal", "pressed", "hover"]:
 					cell.add_theme_stylebox_override(key, empty)
 				cell.pressed.connect(_mark.bind(id, seat.index))
 				grid.add_child(cell)
 				buttons[seat.index] = cell
 			_rows[id] = [title, category, buttons]
-	var legend := U.label(body, "✗ Não tem     ✓ Tem     ? Talvez     · Sem marca", 13, U.SEPIA)
+	var legend := U.label(body, "✗ Não tem     ✓ Tem     ? Talvez     · Sem marca", 12 if compact else 13, U.SEPIA)
+	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	legend.add_theme_font_override("font", U.serif_font(false))
 	_refresh()
 
@@ -126,17 +144,19 @@ func _identity(seat: PlayerState) -> String:
 	return "%s (%s)" % [character, seat.name]
 
 
-func _character_header(grid: GridContainer, seat: PlayerState, compact: bool) -> VBoxContainer:
+func _character_header(grid: GridContainer, seat: PlayerState, compact: bool, mobile := false) -> VBoxContainer:
 	var header := U.box(grid, false, 0) as VBoxContainer
-	header.custom_minimum_size.x = 136 if compact else 152
+	header.custom_minimum_size.x = 92 if mobile else (136 if compact else 152)
 	header.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.mouse_filter = MOUSE_FILTER_STOP
 	header.tooltip_text = _identity(seat)
 	var character := AssetRegistry.cards[seat.suspect_id].display_name
-	var title := U.label(header, character, 13 if compact else 14, U.INK, true)
+	var title := U.label(header, character, 11 if mobile else (13 if compact else 14), U.INK, true)
 	title.mouse_filter = MOUSE_FILTER_IGNORE
+	if mobile:
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if not seat.is_ai:
-		var human := U.label(header, seat.name, 12, Color("#734227"))
+		var human := U.label(header, seat.name, 11 if mobile else 12, Color("#734227"))
 		human.mouse_filter = MOUSE_FILTER_IGNORE
 		human.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		human.max_lines_visible = 2

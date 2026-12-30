@@ -8,7 +8,9 @@ static func present(world: BoardWorld) -> void:
 	rig.yaw = 0
 	rig.pitch = 32
 	rig.focus = Vector3(-1.48, 1.24, 15.4)
-	rig.distance = 8.2
+	var vp := world.get_viewport().get_visible_rect().size
+	var aspect := vp.x / maxf(vp.y, 1.0)
+	rig.distance = 8.2 * (1.0 / clampf(aspect, 0.56, 1.0)) if aspect < 1.0 else 8.2
 	if world.reduce_motion:
 		rig.snap_to_target()
 	var frame: Node3D = world.board.get_node("Frame")

@@ -37,6 +37,8 @@ var _notes_visible := false
 var _human_count := 0
 var _watch_hand: Node2D = null
 var _watch_timer := 0.0
+var _pending_move: Variant = null
+var _lower_bar: Control = null
 
 
 func _ready() -> void:
@@ -51,8 +53,9 @@ func _ready() -> void:
 		U.fill(layer)
 		layer.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(tray)
-	U.anchor(tray, PRESET_CENTER)
+	_fit_tray()
 	world.board.add_child(highlights)
+	get_viewport().size_changed.connect(_on_viewport_resized)
 	game.physical_roll_requested.connect(_roll)
 	tray.settled.connect(_settled)
 	tray.impact.connect(func(force: float) -> void: AudioManager.play("dice", force / 6))
@@ -75,10 +78,44 @@ func _ready() -> void:
 	_delay = 0.65
 
 
+func _on_viewport_resized() -> void:
+	_fit_tray()
+	if _finished or waiting or world.busy:
+		return
+	if not locked and hud.get_child_count() > 0:
+		_draw_hud()
+	if _notes_visible and drawer.get_child_count() > 0:
+		var player := game.local_player() if game.is_remote() else game.state.active()
+		_open_notes(player)
+
+
+func _fit_tray() -> void:
+	if not is_instance_valid(tray):
+		return
+	var vp := U.viewport_size(self)
+	var compact := U.is_compact(self)
+	var w := 524.0
+	var h := 358.0
+	if compact:
+		var max_w := vp.x * 0.90
+		var max_h := vp.y * 0.56
+		var scale := minf(max_w / w, max_h / h)
+		w *= minf(scale, 1.0)
+		h *= minf(scale, 1.0)
+	tray.custom_minimum_size = Vector2(w, h)
+	tray.size = Vector2(w, h)
+	tray.set_anchors_preset(PRESET_CENTER)
+	tray.offset_left = -w * 0.5
+	tray.offset_right = w * 0.5
+	tray.offset_top = -h * 0.5
+	tray.offset_bottom = h * 0.5
+
+
 func _turn(_index: int, _actions: Dictionary) -> void:
 	_hide_private()
 	_notice = ""
 	_suggestion = ""
+	_pending_move = null
 
 
 func _hide_private() -> void:
@@ -125,39 +162,50 @@ func _connection_changed(index: int, connected: bool) -> void:
 	var who := game.state.players[index].name
 	_notice = "%s voltou à partida." % who if connected else "%s perdeu a conexão." % who
 func _remote_dice(index: int, values: Array[int], total: int) -> void:
-	# O servidor já rolou os dados. Mostramos o resultado a todos os jogadores.
+	# O servidor já rolou os dados: a bandeja reproduz uma rolagem gravada que para nos valores recebidos.
 	waiting = true
 	_hand = false
+	_watch_hand = null
 	U.clear(hud)
-	var badge := U.ornate_panel(hud, 14, Color("#241710f7"), 20.0)
-	U.anchor(badge, PRESET_CENTER, Vector2(0, 192))
-	var row := U.box(badge, true, 12)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	U.picture(row, U.sprite("dice_pair"), Vector2(46, 36))
-	var who := game.state.players[index].name
-	U.label(row, "%s   •   %s   •   %d %s" % [who, " + ".join(values), total, "passo" if total == 1 else "passos"],
-			24, U.BRASS_LIGHT, true)
-	AudioManager.play("dice", 0.6)
-	await get_tree().create_timer(1.6 if not world.reduce_motion else 0.8).timeout
+	highlights.clear()
+	if tray.play(values):
+		await tray.settled
+	_show_dice_badge(game.state.players[index].name, values, total)
+	await get_tree().create_timer(0.71 if not world.reduce_motion else 0.4).timeout
+	tray.hide()
 	U.clear(hud)
 	if game.state.phase == Phase.SELECTING_MOVE and _my_turn() and world.transitions.active:
 		await world.transitions.leave(world.animation_speed)
 	waiting = false
 	_refresh = true
+func _show_dice_badge(who: String, values: Array[int], total: int) -> void:
+	var vp := U.viewport_size(self)
+	var compact := U.is_compact(self)
+	var badge := U.ornate_panel(hud, 10 if compact else 14, Color("#241710f7"), 14.0 if compact else 20.0)
+	var max_w := vp.x - 24.0
+	var row := U.box(badge, true, 8 if compact else 12)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	U.picture(row, U.sprite("dice_pair"), Vector2(34, 26) if compact else Vector2(46, 36))
+	var prefix := "" if who.is_empty() else who + "   •   "
+	var text := U.label(row, "%s%s   •   %d %s" % [prefix, " + ".join(values), total, "passo" if total == 1 else "passos"],
+			17 if compact else 24, U.BRASS_LIGHT, true)
+	if compact:
+		badge.custom_minimum_size.x = minf(max_w, 320.0)
+		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var y_off := minf(tray.size.y * 0.5 + (24.0 if compact else 13.0), vp.y * 0.5 - 52.0) if compact else 192.0
+	U.anchor(badge, PRESET_CENTER, Vector2(0, y_off))
 func _roll(count: int) -> void:
 	waiting = true
 	_hand = false
+	_fit_tray()
 	tray.roll(count)
 
 
 func _settled(values: Array[int]) -> void:
+	if game.is_remote():
+		return
 	var total := GameRules.total(values)
-	var badge := U.ornate_panel(hud, 14, Color("#241710f7"), 20.0)
-	U.anchor(badge, PRESET_CENTER, Vector2(0, 192))
-	var row := U.box(badge, true, 12)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	U.picture(row, U.sprite("dice_pair"), Vector2(46, 36))
-	U.label(row, "%s   •   %d %s" % [" + ".join(values), total, "passo" if total == 1 else "passos"], 24, U.BRASS_LIGHT, true)
+	_show_dice_badge("", values, total)
 	await get_tree().create_timer(0.71).timeout
 	tray.hide()
 	_watch_hand = null
@@ -205,6 +253,7 @@ func _execute(action: Callable) -> void:
 	_close = Callable()
 	highlights.clear()
 	_hand = false
+	_pending_move = null
 	if not action.call():
 		_notice = "Ação indisponível neste momento."
 	_refresh = true
@@ -322,7 +371,54 @@ func _reveal() -> void:
 	_shown = null
 
 
-func _build_turn_banner(state: MatchState, player: PlayerState) -> void:
+func _build_turn_banner(state: MatchState, player: PlayerState, nav_reserve := 0.0) -> void:
+	var vp := U.viewport_size(self)
+	var margins := U.safe_margins(self)
+	var compact := U.is_compact(self)
+	var narrow := vp.x < 720.0
+	if compact:
+		var banner := Control.new()
+		banner.mouse_filter = MOUSE_FILTER_IGNORE
+		hud.add_child(banner)
+		U.anchor(banner, PRESET_TOP_LEFT, Vector2(margins.x, margins.y))
+		var port_sz := 48.0 if narrow else 56.0
+		var max_w := maxf(vp.x - margins.x - margins.z - nav_reserve - 8.0, 150.0)
+		var scroll := PanelContainer.new()
+		var s := U.style_box(U.PARCHMENT, U.BRASS, 2, 6, Color(0, 0, 0, 0.48), 6, 12, 5)
+		s.content_margin_left = port_sz * 0.5 + 10.0
+		s.content_margin_right = 12.0 if narrow else 18.0
+		s.border_width_top = 2
+		s.border_width_bottom = 2
+		scroll.add_theme_stylebox_override("panel", s)
+		banner.add_child(scroll)
+		scroll.position = Vector2(port_sz * 0.5, 4)
+		var info := U.box(scroll, false, 0)
+		info.size_flags_horizontal = SIZE_EXPAND_FILL
+		var name_text := player.name.to_upper() if not narrow else player.name
+		var title := U.label(info, name_text if narrow else "TURNO: " + name_text, 14 if narrow else 16, U.INK, true)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		title.clip_text = true
+		var sub := "T%d · %s" % [state.turn_number, PHASES[state.phase]] if narrow else \
+				"Turno %d  ·  %s  ·  %s" % [state.turn_number, "IA" if player.is_ai else "Humano", PHASES[state.phase]]
+		var subtitle := U.label(info, sub, 11 if narrow else 12, U.SEPIA)
+		subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		subtitle.clip_text = true
+		var max_scroll_w := maxf(max_w - port_sz * 0.5, 96.0)
+		# Com clip_text o tamanho mínimo dos rótulos é zero: mede o texto para a faixa abrir o necessário.
+		var text_w := maxf(_text_width(title), _text_width(subtitle))
+		var natural_w := text_w + s.content_margin_left + s.content_margin_right + 4.0
+		var scroll_w := clampf(natural_w, minf(118.0, max_scroll_w), max_scroll_w)
+		var scroll_h := maxf(scroll.get_combined_minimum_size().y, port_sz - 8.0)
+		scroll.custom_minimum_size = Vector2(scroll_w, scroll_h)
+		scroll.size = Vector2(scroll_w, scroll_h)
+		var portrait := U.round_portrait(banner, player.suspect_id, port_sz, AssetRegistry.cards[player.suspect_id].accent_color)
+		portrait.position = Vector2(0, 0)
+		banner.custom_minimum_size = Vector2(port_sz * 0.5 + scroll_w, maxf(port_sz, scroll_h + 8.0))
+		banner.size = banner.custom_minimum_size
+		return
+
 	# Concept-matched top-left banner: circular brass portrait + parchment scroll + pocket watch.
 	var banner := Control.new()
 	banner.mouse_filter = MOUSE_FILTER_IGNORE
@@ -381,123 +477,226 @@ func _build_turn_banner(state: MatchState, player: PlayerState) -> void:
 	banner.size = banner.custom_minimum_size
 
 
-func _build_map_coins(actions: Dictionary) -> void:
-	# Circular brushed-brass camera & zoom medallions matching ui.png / ui_conceitual.jpeg.
-	var cluster := U.box(hud, false, 8)
-	U.anchor(cluster, PRESET_BOTTOM_RIGHT, Vector2(-18, -18))
-	var zoom_row := U.box(cluster, true, 8)
+static func _text_width(label: Label) -> float:
+	var font := label.get_theme_font("font")
+	var size := label.get_theme_font_size("font_size")
+	return font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x if font else 0.0
+func _build_map_coins(actions: Dictionary, bottom_clear := 18.0) -> void:
+	var margins := U.safe_margins(self)
+	var compact := U.is_compact(self)
+	var portrait := U.is_portrait(self)
+	var coin_sz := 46.0 if compact else 52.0
+	var cluster := U.box(hud, false, 6 if compact else 8)
+	var right_off := -margins.z if compact else -18.0
+	var bot_off := -(margins.w + bottom_clear) if compact else -18.0
+	if portrait:
+		# No retrato empilha na lateral direita acima da barra de ações para não disputar largura.
+		U.coin_button(cluster, "coin_zoom_in", "Aproximar câmera", func() -> void: world.rig.zoom_step(0.84), coin_sz)
+		U.coin_button(cluster, "coin_zoom_out", "Afastar câmera", func() -> void: world.rig.zoom_step(1.18), coin_sz)
+		if actions.get("can_secret_passage", false) and _my_turn():
+			var target_name := AssetRegistry.cards[actions.secret_target].display_name
+			U.coin_button(cluster, "coin_passage", "Passagem secreta → " + target_name,
+					_execute.bind(game.use_secret_passage), coin_sz)
+		if not world.transitions.active:
+			U.coin_button(cluster, "coin_camera", "Alternar vista da câmera", _camera, coin_sz)
+		U.anchor(cluster, PRESET_BOTTOM_RIGHT, Vector2(right_off, bot_off))
+		if compact:
+			_stack_above_lower.call_deferred(cluster)
+		return
+	var zoom_row := U.box(cluster, true, 6 if compact else 8)
 	zoom_row.alignment = BoxContainer.ALIGNMENT_END
-	U.coin_button(zoom_row, "coin_zoom_in", "Aproximar câmera", func() -> void: world.rig.zoom_step(0.84), 52.0)
-	U.coin_button(zoom_row, "coin_zoom_out", "Afastar câmera", func() -> void: world.rig.zoom_step(1.18), 52.0)
-	var extra_row := U.box(cluster, true, 8)
+	U.coin_button(zoom_row, "coin_zoom_in", "Aproximar câmera", func() -> void: world.rig.zoom_step(0.84), coin_sz)
+	U.coin_button(zoom_row, "coin_zoom_out", "Afastar câmera", func() -> void: world.rig.zoom_step(1.18), coin_sz)
+	var extra_row := U.box(cluster, true, 6 if compact else 8)
 	extra_row.alignment = BoxContainer.ALIGNMENT_END
 	if actions.get("can_secret_passage", false) and _my_turn():
 		var target_name := AssetRegistry.cards[actions.secret_target].display_name
 		U.coin_button(extra_row, "coin_passage", "Passagem secreta → " + target_name,
-				_execute.bind(game.use_secret_passage), 56.0)
+				_execute.bind(game.use_secret_passage), coin_sz + (0.0 if compact else 4.0))
 	if not world.transitions.active:
-		U.coin_button(extra_row, "coin_camera", "Alternar vista da câmera", _camera, 52.0)
+		U.coin_button(extra_row, "coin_camera", "Alternar vista da câmera", _camera, coin_sz)
+	if compact:
+		# Celular deitado: a barra inferior ocupa quase toda a largura; as moedas vão para o meio da lateral.
+		U.anchor(cluster, PRESET_CENTER_RIGHT, Vector2(right_off, 0))
+	else:
+		U.anchor(cluster, PRESET_BOTTOM_RIGHT, Vector2(right_off, bot_off))
+# Depois do layout, sobe a coluna de moedas para logo acima do conteúdo inferior (barra, mão, rotas).
+func _stack_above_lower(cluster: Control) -> void:
+	await get_tree().process_frame
+	if not is_instance_valid(cluster) or not is_instance_valid(_lower_bar):
+		return
+	var margins := U.safe_margins(self)
+	var limit := _lower_bar.get_global_rect().position.y - 8.0
+	var top := maxf(limit - cluster.size.y, margins.y + 64.0)
+	cluster.global_position.y = top
+
+
+func _nav_button(parent: Node, title: String, action: Callable, icon_tex: Texture2D, icon_w: int, compact_icons: bool) -> Button:
+	var btn := U.button(parent, "" if compact_icons else title, action, U.WALNUT, icon_tex, icon_w)
+	btn.tooltip_text = title
+	if compact_icons:
+		btn.custom_minimum_size = Vector2(44, 44)
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var st := btn.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+		st.content_margin_left = 8
+		st.content_margin_right = 8
+		st.content_margin_top = 8
+		st.content_margin_bottom = 8
+		btn.add_theme_stylebox_override("normal", st)
+		for key: String in ["hover", "pressed", "disabled"]:
+			var sk := btn.get_theme_stylebox(key).duplicate() as StyleBoxFlat
+			sk.content_margin_left = 8
+			sk.content_margin_right = 8
+			sk.content_margin_top = 8
+			sk.content_margin_bottom = 8
+			btn.add_theme_stylebox_override(key, sk)
+	return btn
 
 
 func _draw_hud() -> void:
 	_watch_hand = null
 	U.clear(hud)
+	var vp := U.viewport_size(self)
+	var margins := U.safe_margins(self)
+	var compact := U.is_compact(self)
+	var narrow := vp.x < 720.0
 	var state := game.state
 	var player := state.active()
 	var actions := game.available_actions()
-	_build_turn_banner(state, player)
 
 	# Top-right dark walnut & brass system buttons with matching icons.
-	var nav := U.box(hud, true, 8)
-	U.anchor(nav, PRESET_TOP_RIGHT, Vector2(-18, 22))
+	var nav := U.box(hud, true, 5 if narrow else 8)
+	var nav_reserve := 0.0
 	if world.transitions.active:
-		var room_badge := U.brass_plaque(nav, AssetRegistry.cards[state.room()].display_name, 18, 20, 7)
-		room_badge.size_flags_vertical = SIZE_SHRINK_CENTER
+		if not narrow:
+			var room_badge := U.brass_plaque(nav, AssetRegistry.cards[state.room()].display_name, 14 if compact else 18, 12 if compact else 20, 5 if compact else 7)
+			room_badge.size_flags_vertical = SIZE_SHRINK_CENTER
 	else:
-		U.button(nav, "Vista", _camera, U.WALNUT, CaseIcons.texture(CaseIcons.Kind.EYE, 32, U.BRASS_LIGHT), 22)
-	U.button(nav, "Histórico", _history, U.WALNUT, U.sprite("icon_dossier"), 22)
+		_nav_button(nav, "Vista", _camera, CaseIcons.texture(CaseIcons.Kind.EYE, 32, U.BRASS_LIGHT), 20 if narrow else 22, narrow)
+	_nav_button(nav, "Histórico", _history, U.sprite("icon_dossier"), 20 if narrow else 22, narrow)
 	if game.is_remote() or (viewer == state.current_index and not player.is_ai):
-		U.button(nav, "Bloco", _notes, U.WALNUT, U.sprite("icon_notepad"), 22)
-	U.button(nav, "Pausa", _pause, U.WALNUT, CaseIcons.texture(CaseIcons.Kind.PAUSE, 28, U.BRASS_LIGHT), 18)
+		_nav_button(nav, "Bloco", _notes, U.sprite("icon_notepad"), 20 if narrow else 22, narrow)
+	_nav_button(nav, "Pausa", _pause, CaseIcons.texture(CaseIcons.Kind.PAUSE, 28, U.BRASS_LIGHT), 18, narrow)
+	nav_reserve = nav.get_combined_minimum_size().x + 8.0
+	U.anchor(nav, PRESET_TOP_RIGHT, Vector2(-margins.z if compact else -18.0, margins.y if compact else 22.0))
 
-	# Bottom-right circular brass map controls.
-	_build_map_coins(actions)
+	_build_turn_banner(state, player, nav_reserve)
+	if compact and world.transitions.active and narrow:
+		var room_tag := U.brass_plaque(hud, AssetRegistry.cards[state.room()].display_name, 12, 12, 4)
+		U.anchor(room_tag, PRESET_CENTER_TOP, Vector2(0, margins.y + 56.0))
 
 	# Bottom-center notifications, hand tray, and primary action bar.
-	var lower := U.box(hud, false, 8)
+	var max_lower_w := maxf(vp.x - margins.x - margins.z - (16.0 if compact else 160.0), 260.0)
+	var lower := U.box(hud, false, 6 if compact else 8)
 	lower.alignment = BoxContainer.ALIGNMENT_CENTER
-	U.anchor(lower, PRESET_CENTER_BOTTOM, Vector2(0, -16))
+	if compact:
+		lower.custom_minimum_size.x = max_lower_w
 	if not _suggestion.is_empty():
-		var sug_panel := U.panel(lower, 9, Color("#1a2433f2"))
+		var sug_panel := U.panel(lower, 7 if compact else 9, Color("#1a2433f2"))
 		sug_panel.size_flags_horizontal = SIZE_SHRINK_CENTER
-		U.label(sug_panel, _suggestion, 17, U.CREAM)
+		var sug_lbl := U.label(sug_panel, _suggestion, 13 if compact else 17, U.CREAM)
+		if compact:
+			sug_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sug_lbl.custom_minimum_size.x = minf(max_lower_w - 24.0, 520.0)
 	if not _notice.is_empty():
-		var banner := U.panel(lower, 8, Color("#1f2836f2"))
+		var banner := U.panel(lower, 6 if compact else 8, Color("#1f2836f2"))
 		banner.size_flags_horizontal = SIZE_SHRINK_CENTER
-		U.label(banner, _notice, 17, U.BRASS_LIGHT)
+		var note_lbl := U.label(banner, _notice, 13 if compact else 17, U.BRASS_LIGHT)
+		if compact:
+			note_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			note_lbl.custom_minimum_size.x = minf(max_lower_w - 24.0, 520.0)
 	if state.phase == Phase.SELECTING_MOVE:
-		var message := U.panel(lower, 9, Color("#162130f4"))
+		var message := U.panel(lower, 7 if compact else 9, Color("#162130f4"))
 		message.size_flags_horizontal = SIZE_SHRINK_CENTER
-		_distance = U.label(message, _move_hint(0), 17, U.BRASS_LIGHT)
+		var hint_len := 0
+		if _pending_move != null:
+			hint_len = highlights.preview(_pending_move)
+		_distance = U.label(message, _move_hint(hint_len), 13 if compact else 17, U.BRASS_LIGHT)
+		if compact:
+			_distance.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_distance.custom_minimum_size.x = minf(max_lower_w - 24.0, 500.0)
 		if _my_turn():
 			var entries: Dictionary = highlights.routes.room_entries
-			if not entries.is_empty():
-				var destinations := U.box(lower, true, 6)
-				destinations.alignment = BoxContainer.ALIGNMENT_CENTER
+			if _pending_move != null or not entries.is_empty():
+				var destinations: Container = U.flow(lower, 6, 6) if compact else U.box(lower, true, 6)
+				if destinations is BoxContainer:
+					(destinations as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+				if compact:
+					destinations.custom_minimum_size.x = max_lower_w
+				if _pending_move != null and (_pending_move is Vector2i or _pending_move is StringName):
+					var dest_label := "Confirmar movimento"
+					if _pending_move is StringName:
+						dest_label = "Entrar  ·  " + AssetRegistry.cards[_pending_move].display_name
+					U.button(destinations, dest_label + " (%d)" % hint_len,
+							_execute.bind(game.move_to.bind(_pending_move)), U.GOLD)
 				for id: StringName in entries:
-					var btn := U.button(destinations, "Entrar  ·  " + AssetRegistry.cards[id].display_name,
+					var room_name: String = AssetRegistry.cards[id].display_name
+					var btn := U.button(destinations, ("Entrar · " if compact else "Entrar  ·  ") + room_name,
 							_execute.bind(game.move_to.bind(id)), U.JADE)
 					btn.mouse_entered.connect(_room_path.bind(id))
 	if state.phase == Phase.REFUTATION_WAITING and state.pending.refuter_index >= 0:
 		var who := state.players[state.pending.refuter_index]
-		var wait_panel := U.panel(lower, 8, Color("#1a2433f4"))
+		var wait_panel := U.panel(lower, 6 if compact else 8, Color("#1a2433f4"))
 		wait_panel.size_flags_horizontal = SIZE_SHRINK_CENTER
-		U.label(wait_panel, who.name + " está contestando…", 17, U.BRASS_LIGHT)
+		U.label(wait_panel, who.name + " está contestando…", 14 if compact else 17, U.BRASS_LIGHT)
 	if _is_ai():
 		if state.phase == Phase.SUGGESTION_PHASE:
-			var ai_panel := U.panel(lower, 9, Color("#1a2433f4"))
+			var ai_panel := U.panel(lower, 7 if compact else 9, Color("#1a2433f4"))
 			ai_panel.size_flags_horizontal = SIZE_SHRINK_CENTER
-			U.label(ai_panel, "Investigando " + AssetRegistry.cards[state.room()].display_name, 17)
+			U.label(ai_panel, "Investigando " + AssetRegistry.cards[state.room()].display_name, 14 if compact else 17)
+		_lower_bar = lower
+		U.anchor(lower, PRESET_CENTER_BOTTOM, Vector2(0, -margins.w if compact else -16.0))
+		_build_map_coins(actions, (lower.get_combined_minimum_size().y + 10.0) if compact else 18.0)
 		return
 	if _hand:
 		# Walnut-and-brass player card rack inspired by "HUD DE CARTAS DO JOGADOR".
 		var tray_wrap := U.box(lower, false, 0)
 		tray_wrap.size_flags_horizontal = SIZE_SHRINK_CENTER
-		var rack := U.ornate_panel(tray_wrap, 14, Color("#2a1910eb"), 20.0, U.BRASS)
+		var rack := U.ornate_panel(tray_wrap, 8 if compact else 14, Color("#2a1910eb"), 14.0 if compact else 20.0, U.BRASS)
 		var fan := CardHandFan.new()
 		rack.add_child(fan)
 		fan.size_flags_horizontal = SIZE_SHRINK_CENTER
 		fan.selected.connect(_zoom)
-		fan.deal(game.local_player().hand)
-		var nameplate := U.brass_plaque(tray_wrap, "MINHAS CARTAS", 13, 18, 3)
+		fan.deal(game.local_player().hand, max_lower_w - 28.0 if compact else 960.0, compact)
+		var nameplate := U.brass_plaque(tray_wrap, "MINHAS CARTAS", 11 if compact else 13, 14 if compact else 18, 2 if compact else 3)
 		nameplate.size_flags_horizontal = SIZE_SHRINK_CENTER
-	var bar_frame := U.ornate_panel(lower, 10, Color("#25170ef5"), 18.0, U.BRASS)
+	var bar_frame := U.ornate_panel(lower, 7 if compact else 10, Color("#25170ef5"), 14.0 if compact else 18.0, U.BRASS)
 	bar_frame.size_flags_horizontal = SIZE_SHRINK_CENTER
-	var bar := U.box(bar_frame, true, 10)
-	bar.alignment = BoxContainer.ALIGNMENT_CENTER
-	U.button(bar, "Ocultar cartas" if _hand else "Ver minhas cartas", _toggle_hand,
-			U.WALNUT, CaseIcons.texture(CaseIcons.Kind.CARDS, 36, U.BRASS_LIGHT), 26)
-	if game.is_remote() and not _my_turn():
-		return
-	if actions.can_roll:
-		U.button(bar, "Jogar dados" if state.config.dice_count == 2 else "Jogar dado",
-				_execute.bind(game.roll_dice), U.GOLD, U.sprite("dice_pair"), 30)
-	if actions.can_secret_passage:
-		var room := AssetRegistry.board.rooms[state.room()]
-		U.button(bar, "Passagem  →  " + AssetRegistry.cards[actions.secret_target].display_name,
-				_execute.bind(game.use_secret_passage), U.TEAL if room.passage_pair == &"B" else U.JADE,
-				U.sprite("coin_passage"), 24)
-	if actions.can_stay_suggest:
-		U.button(bar, "Palpitar aqui", _execute.bind(game.stay_if_summoned), U.JADE,
-				U.sprite("icon_magnifier"), 22)
-	if state.phase == Phase.SUGGESTION_PHASE:
-		U.button(bar, "Palpitar aqui", _guess.bind(false), U.GOLD, U.sprite("icon_magnifier"), 22)
-		U.button(bar, "Passar", _execute.bind(game.skip_suggestion), U.WALNUT)
-	if actions.can_accuse:
-		U.button(bar, "Acusar!", _guess.bind(true), U.RED,
-				CaseIcons.texture(CaseIcons.Kind.GAVEL, 36, Color("#f2d07e")), 26)
-	if state.phase == Phase.ACCUSATION_PHASE or (actions.doors_blocked and state.phase == Phase.TURN_START):
-		U.button(bar, "Encerrar turno", _execute.bind(game.end_turn), U.JADE)
+	var bar: Container = U.flow(bar_frame, 6, 6) if narrow else U.box(bar_frame, true, 8 if compact else 10)
+	if bar is BoxContainer:
+		(bar as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+	if narrow:
+		bar.custom_minimum_size.x = minf(max_lower_w - 18.0, vp.x - 36.0)
+	U.button(bar, ("Ocultar" if _hand else "Cartas") if narrow else ("Ocultar cartas" if _hand else "Ver minhas cartas"), _toggle_hand,
+			U.WALNUT, CaseIcons.texture(CaseIcons.Kind.CARDS, 36, U.BRASS_LIGHT), 24 if narrow else 26)
+	if not (game.is_remote() and not _my_turn()):
+		if actions.can_roll:
+			U.button(bar, "Jogar dados" if state.config.dice_count == 2 else "Jogar dado",
+					_execute.bind(game.roll_dice), U.GOLD, U.sprite("dice_pair"), 26 if narrow else 30)
+		if actions.can_secret_passage:
+			var room := AssetRegistry.board.rooms[state.room()]
+			var pass_lbl := "Passagem → " + AssetRegistry.cards[actions.secret_target].display_name if compact else \
+					"Passagem  →  " + AssetRegistry.cards[actions.secret_target].display_name
+			U.button(bar, pass_lbl,
+					_execute.bind(game.use_secret_passage), U.TEAL if room.passage_pair == &"B" else U.JADE,
+					U.sprite("coin_passage"), 22 if narrow else 24)
+		if actions.can_stay_suggest:
+			U.button(bar, "Palpitar aqui", _execute.bind(game.stay_if_summoned), U.JADE,
+					U.sprite("icon_magnifier"), 20 if narrow else 22)
+		if state.phase == Phase.SUGGESTION_PHASE:
+			U.button(bar, "Palpitar aqui", _guess.bind(false), U.GOLD, U.sprite("icon_magnifier"), 20 if narrow else 22)
+			U.button(bar, "Passar", _execute.bind(game.skip_suggestion), U.WALNUT)
+		if actions.can_accuse:
+			U.button(bar, "Acusar!", _guess.bind(true), U.RED,
+					CaseIcons.texture(CaseIcons.Kind.GAVEL, 36, Color("#f2d07e")), 24 if narrow else 26)
+		if state.phase == Phase.ACCUSATION_PHASE or (actions.doors_blocked and state.phase == Phase.TURN_START):
+			U.button(bar, "Encerrar turno", _execute.bind(game.end_turn), U.JADE)
+	_lower_bar = lower
+	U.anchor(lower, PRESET_CENTER_BOTTOM, Vector2(0, -margins.w if compact else -16.0))
+	var clear_h := 18.0
+	if compact:
+		clear_h = minf(lower.get_combined_minimum_size().y + 10.0, vp.y * 0.42)
+	_build_map_coins(actions, clear_h)
 
 
 func _room_path(id: StringName) -> void:
@@ -527,8 +726,13 @@ func _toggle_hand() -> void:
 
 func _zoom(id: StringName) -> void:
 	_dialog(_dismiss)
-	var body := U.modal(overlay, "", 480)
-	U.card(body, id, 438)
+	var vp := U.viewport_size(self)
+	var compact := U.is_compact(self)
+	var max_card_h := maxf(vp.y - (180.0 if compact else 200.0), 180.0)
+	var card_w := minf(438.0, minf(vp.x - (72.0 if compact else 100.0), max_card_h * 0.75))
+	var body := U.modal(overlay, "", int(card_w + 42.0))
+	var img := U.card(body, id, card_w)
+	img.size_flags_horizontal = SIZE_SHRINK_CENTER
 	U.button(body, "Fechar", _dismiss)
 
 
@@ -564,7 +768,10 @@ func _open_notes(player: PlayerState) -> void:
 	var panel := NotepadPanel.new()
 	drawer.add_child(panel)
 	panel.draw_notes(player, game.state.players, _close_drawer)
-	U.anchor(panel, PRESET_CENTER_RIGHT, Vector2(-16, 0))
+	if U.is_compact(self):
+		U.fit(panel, PRESET_CENTER)
+	else:
+		U.fit(panel, PRESET_CENTER_RIGHT, Vector2(-16, 0))
 	_notes_visible = true
 
 
@@ -578,33 +785,43 @@ func _history() -> void:
 		_close_drawer()
 		return
 	_close_drawer()
-	var panel := U.ornate_panel(drawer, 18, Color("#22160ff7"), 22.0)
-	U.anchor(panel, PRESET_TOP_RIGHT, Vector2(-18, 86))
-	var body := U.box(panel, false, 10)
+	var vp := U.viewport_size(self)
+	var margins := U.safe_margins(self)
+	var compact := U.is_compact(self)
+	var panel_w := minf(429.0, vp.x - margins.x - margins.z - 12.0) if compact else 429.0
+	var scroll_h := clampf(vp.y - margins.y - margins.w - (200.0 if compact else 240.0), 140.0, 490.0)
+	var panel := U.ornate_panel(drawer, 14 if compact else 18, Color("#22160ff7"), 16.0 if compact else 22.0)
+	if compact:
+		U.fit(panel, PRESET_CENTER)
+	else:
+		U.anchor(panel, PRESET_TOP_RIGHT, Vector2(-18, 86))
+	var body := U.box(panel, false, 8 if compact else 10)
 	var head := U.box(body, true, 8)
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
-	U.picture(head, U.sprite("icon_dossier"), Vector2(28, 28))
-	U.label(head, "Registro de investigação", 21, U.BRASS_LIGHT, true)
-	U.divider(body, false, 260.0, 20.0)
+	U.picture(head, U.sprite("icon_dossier"), Vector2(24, 24) if compact else Vector2(28, 28))
+	U.label(head, "Registro de investigação", 17 if compact else 21, U.BRASS_LIGHT, true)
+	U.divider(body, false, minf(260.0, panel_w * 0.65), 16.0 if compact else 20.0)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(393, 490)
+	scroll.custom_minimum_size = Vector2(maxf(panel_w - 36.0, 220.0), scroll_h)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	var entries := U.box(scroll, false, 8)
-	entries.custom_minimum_size.x = 363
+	entries.size_flags_horizontal = SIZE_EXPAND_FILL
+	entries.custom_minimum_size.x = maxf(panel_w - 58.0, 200.0)
 	if game.state.history.is_empty():
-		U.label(entries, "Nenhum palpite registrado.", 16, U.CREAM)
+		U.label(entries, "Nenhum palpite registrado.", 15 if compact else 16, U.CREAM)
 	for i: int in range(game.state.history.size() - 1, -1, -1):
 		var record := game.suggestion_for(i)
 		var names: PackedStringArray = []
 		for id: StringName in record.ids():
 			names.append(AssetRegistry.cards[id].display_name)
-		U.label(entries, "%d   ·   %s" % [record.turn_number, game.state.players[record.suggester_index].name], 16, U.BRASS_LIGHT, true)
-		var items := U.label(entries, "  •  ".join(names), 15, U.CREAM)
+		U.label(entries, "%d   ·   %s" % [record.turn_number, game.state.players[record.suggester_index].name], 15 if compact else 16, U.BRASS_LIGHT, true)
+		var items := U.label(entries, "  •  ".join(names), 14 if compact else 15, U.CREAM)
 		items.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		for index: int in record.passed_player_indices:
-			U.label(entries, game.state.players[index].name + " passou", 14, Color("#c9b99c"))
+			U.label(entries, game.state.players[index].name + " passou", 13 if compact else 14, Color("#c9b99c"))
 		var result := "Ninguém contestou" if record.refuter_index < 0 else game.state.players[record.refuter_index].name + " contestou"
-		U.label(entries, result, 15, U.TEAL)
+		U.label(entries, result, 14 if compact else 15, U.TEAL)
 		entries.add_child(HSeparator.new())
 	U.button(body, "Fechar", _close_drawer, U.WALNUT)
 
@@ -642,22 +859,32 @@ func _ending() -> void:
 	AudioManager.ending(game.state.winner_index >= 0)
 	await RevealEnding.present(world)
 	var state := game.state
-	var top := U.ornate_panel(hud, 16, Color("#241710f5"), 22.0)
-	U.anchor(top, PRESET_CENTER_TOP, Vector2(0, 24))
-	var top_row := U.box(top, true, 12)
+	var vp := U.viewport_size(self)
+	var margins := U.safe_margins(self)
+	var compact := U.is_compact(self)
+	var top := U.ornate_panel(hud, 10 if compact else 16, Color("#241710f5"), 16.0 if compact else 22.0)
+	U.anchor(top, PRESET_CENTER_TOP, Vector2(0, margins.y if compact else 24.0))
+	var top_row := U.box(top, true, 8 if compact else 12)
 	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	U.picture(top_row, U.sprite("icon_wax_seal" if state.winner_index >= 0 else "icon_skull"), Vector2(36, 36))
+	U.picture(top_row, U.sprite("icon_wax_seal" if state.winner_index >= 0 else "icon_skull"), Vector2(28, 28) if compact else Vector2(36, 36))
 	var result := "O crime ficou sem solução…" if state.winner_index < 0 else "Vitória de " + state.players[state.winner_index].name
 	var turns := "1 turno" if state.turn_number == 1 else "%d turnos" % state.turn_number
-	U.label(top_row, result + "   •   " + turns, 27, U.BRASS_LIGHT, true)
-	var bottom_frame := U.ornate_panel(hud, 18, Color("#241710f5"), 22.0)
-	U.anchor(bottom_frame, PRESET_CENTER_BOTTOM, Vector2(0, -24))
-	var bottom := U.box(bottom_frame, false, 10)
+	var top_lbl := U.label(top_row, result + "   •   " + turns, 17 if compact else 27, U.BRASS_LIGHT, true)
+	if compact:
+		top_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		top_lbl.custom_minimum_size.x = minf(vp.x - margins.x - margins.z - 80.0, 520.0)
+	var bottom_frame := U.ornate_panel(hud, 12 if compact else 18, Color("#241710f5"), 16.0 if compact else 22.0)
+	U.anchor(bottom_frame, PRESET_CENTER_BOTTOM, Vector2(0, -margins.w if compact else -24.0))
+	var bottom := U.box(bottom_frame, false, 8 if compact else 10)
 	var truth := state.envelope
-	U.label(bottom, "%s   •   %s   •   %s" % [AssetRegistry.cards[truth.suspect].display_name,
-			AssetRegistry.cards[truth.weapon].display_name, AssetRegistry.cards[truth.room].display_name], 20, U.CREAM, true)
-	var row := U.box(bottom, true, 10)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var truth_lbl := U.label(bottom, "%s   •   %s   •   %s" % [AssetRegistry.cards[truth.suspect].display_name,
+			AssetRegistry.cards[truth.weapon].display_name, AssetRegistry.cards[truth.room].display_name], 15 if compact else 20, U.CREAM, true)
+	if compact:
+		truth_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		truth_lbl.custom_minimum_size.x = minf(vp.x - margins.x - margins.z - 52.0, 520.0)
+	var row: Container = U.flow(bottom, 8, 8) if compact else U.box(bottom, true, 10)
+	if row is BoxContainer:
+		(row as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
 	if _human_count > 0:
 		U.button(row, "Ver bloco final", _final_notes, U.WALNUT, U.sprite("icon_notepad"), 22)
 	U.button(row, "Voltar à sala" if game.is_remote() else "Nova partida", restart_requested.emit, U.GOLD)
@@ -707,6 +934,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and is_instance_valid(_distance):
 		_distance.text = _move_hint(highlights.hover(event.position))
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if world.rig.is_touch_dragging():
+			return
 		var target: Variant = highlights.pick(event.position)
 		if target != null:
-			_execute(game.move_to.bind(target))
+			if U.is_compact(self) or U.is_touch_device():
+				if typeof(_pending_move) == typeof(target) and _pending_move == target:
+					_pending_move = null
+					_execute(game.move_to.bind(target))
+				else:
+					_pending_move = target
+					highlights.preview(target)
+					_draw_hud()
+			else:
+				_execute(game.move_to.bind(target))

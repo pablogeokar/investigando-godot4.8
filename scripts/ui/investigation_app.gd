@@ -22,6 +22,9 @@ func _notification(what: int) -> void:
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	AudioManager.start()
+	U.sync_viewport_scale(get_window())
+	get_window().size_changed.connect(func() -> void:
+		U.sync_viewport_scale(get_window()))
 	var layer := CanvasLayer.new()
 	layer.layer = 3
 	add_child(layer)
@@ -39,15 +42,27 @@ func _ready() -> void:
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	U.fill(image)
 	var edition := U.brass_plaque(image, "UM CRIME. OITO SUSPEITOS. UMA VERDADE.", 19, 26, 12)
+	var start := U.button(background, "Toque para iniciar", menu, U.GOLD, U.sprite("icon_magnifier"), 24)
 	var adjust := func() -> void:
-		var scale_factor := minf(image.size.x / 1344, image.size.y / 756)
-		edition.custom_minimum_size = Vector2(582, 74) * scale_factor
+		if not is_instance_valid(image) or not is_instance_valid(edition):
+			return
+		var compact := U.is_compact(image)
+		var scale_factor := minf(image.size.x / 1344.0, image.size.y / 756.0)
+		var plaque_w := clampf(582.0 * scale_factor, minf(image.size.x * 0.88, 300.0), 582.0) if compact else 582.0 * scale_factor
+		var plaque_h := maxf(74.0 * scale_factor, 44.0) if compact else 74.0 * scale_factor
+		edition.custom_minimum_size = Vector2(plaque_w, plaque_h)
 		edition.size = edition.custom_minimum_size
-		edition.position = image.size / 2 + Vector2(0, 216 * scale_factor) - edition.size / 2
+		var lbl := edition.get_child(0) as Label
+		if lbl:
+			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if compact else TextServer.AUTOWRAP_OFF
+			lbl.add_theme_font_size_override("font_size", 13 if compact else 19)
+		var y_off := (image.size.y * 0.24) if (compact and image.size.y > image.size.x) else (216.0 * scale_factor)
+		edition.position = image.size * 0.5 + Vector2(0, y_off) - edition.size * 0.5
+		if is_instance_valid(start):
+			var margins := U.safe_margins(background)
+			U.anchor(start, Control.PRESET_CENTER_BOTTOM, Vector2(0, -(margins.w + 18.0) if compact else -40.0))
 	image.resized.connect(adjust)
 	adjust.call()
-	var start := U.button(background, "Toque para iniciar", menu, U.GOLD, U.sprite("icon_magnifier"), 24)
-	U.anchor(start, Control.PRESET_CENTER_BOTTOM, Vector2(0, -40))
 	image.modulate.a = 0
 	image.create_tween().tween_property(image, "modulate:a", 1.0, 1.8)
 
@@ -63,6 +78,12 @@ func _build_world(preview := false) -> void:
 	world.rig.input_enabled = preview
 
 
+func _menu_camera_distance() -> float:
+	var vp := U.viewport_size(screen)
+	var aspect := vp.x / maxf(vp.y, 1.0)
+	return 39.0 * (1.0 / clampf(aspect, 0.56, 1.0)) if aspect < 1.0 else 39.0
+
+
 func menu() -> void:
 	AudioManager.start()
 	_splash = false
@@ -71,7 +92,7 @@ func menu() -> void:
 		_build_world()
 	orbit = not world.reduce_motion
 	world.rig.cancel()
-	world.rig.distance = 39
+	world.rig.distance = _menu_camera_distance()
 	world.rig.focus = Vector3(0, 0.5, 0)
 	var page: InvestigationMenu = MENU.instantiate()
 	page.can_continue = FileAccess.file_exists(save_path)
@@ -99,8 +120,10 @@ func _explore() -> void:
 	U.clear(screen)
 	orbit = false
 	_build_world(true)
-	var back := U.button(screen, "Menu principal", menu, U.WALNUT)
-	U.anchor(back, Control.PRESET_BOTTOM_LEFT, Vector2(22, -22))
+	var compact := U.is_compact(screen)
+	var margins := U.safe_margins(screen)
+	var back := U.button(screen, "Menu" if compact else "Menu principal", menu, U.WALNUT)
+	U.anchor(back, Control.PRESET_BOTTOM_LEFT, Vector2(margins.x if compact else 22.0, -margins.w if compact else -22.0))
 
 
 func setup() -> void:
@@ -122,7 +145,7 @@ func open_lobby() -> void:
 	if world.game.state.phase != GameController.TurnPhase.IDLE:
 		_build_world()
 		world.rig.cancel()
-		world.rig.distance = 39
+		world.rig.distance = _menu_camera_distance()
 		world.rig.focus = Vector3(0, 0.5, 0)
 	var page := LobbyScreen.new()
 	page.back_requested.connect(menu)
@@ -185,18 +208,27 @@ func _deal() -> void:
 	screen.add_child(layer)
 	U.fill(layer)
 	var state := world.game.state
-	var plaque := U.brass_plaque(layer, "%s começa a investigação" % state.active().name, 22, 32, 10)
-	U.anchor(plaque, Control.PRESET_CENTER_TOP, Vector2(0, 30))
+	var compact := U.is_compact(layer)
+	var margins := U.safe_margins(layer)
+	var plaque := U.brass_plaque(layer, "%s começa a investigação" % state.active().name, 16 if compact else 22, 18 if compact else 32, 8 if compact else 10)
+	if compact:
+		var lbl := plaque.get_child(0) as Label
+		if lbl:
+			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		plaque.custom_minimum_size.x = minf(screen.size.x - 40.0, 380.0)
+	U.anchor(plaque, Control.PRESET_CENTER_TOP, Vector2(0, margins.y + 12.0 if compact else 30.0))
 	if not world.reduce_motion:
 		var order := 0
+		var radius := minf(418.0, minf(screen.size.x, screen.size.y) * 0.44)
+		var card_sz := Vector2(48, 66) if compact else Vector2(68, 94)
 		for player: PlayerState in state.players:
 			for card: StringName in player.hand:
 				var back := U.panel(layer, 3, U.RED)
-				back.size = Vector2(68, 94)
+				back.size = card_sz
 				back.pivot_offset = back.size / 2
 				back.position = screen.size * 0.5 - back.pivot_offset
-				U.label(back, "◆", 23, U.GOLD)
-				var dest := screen.size * 0.5 + Vector2.from_angle(TAU * player.index / state.players.size()) * 418
+				U.label(back, "◆", 18 if compact else 23, U.GOLD)
+				var dest := screen.size * 0.5 + Vector2.from_angle(TAU * player.index / state.players.size()) * radius
 				var tween := back.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 				tween.tween_property(back, "position", dest, 0.53).set_delay(order * 0.037)
 				tween.tween_property(back, "rotation", PI * 0.85, 0.53).set_delay(order * 0.037)

@@ -8,6 +8,7 @@ var my_turns := 0
 var resynced := false
 var last_action_frame := 0
 var suggestion_modals := 0
+var dice_animated := false
 func check(condition: bool, detail: String) -> void:
 	if not condition:
 		failures += 1
@@ -98,6 +99,7 @@ func play() -> void:
 		if screen == null:
 			continue
 		var game := screen.game
+		dice_animated = dice_animated or (screen.tray.rolling and screen.tray.visible)
 		if game.state.phase == Phase.GAME_OVER:
 			return
 		if screen.waiting or screen.world.busy or game.remote.awaiting or frame - last_action_frame < 12:
@@ -204,6 +206,7 @@ func finish() -> void:
 	var game := screen.game
 	check(not game.state.envelope.is_empty(), "O envelope deveria ser revelado no fim.")
 	check(suggestion_modals > 0, "Nenhum palpite foi feito pela interface.")
+	check(dice_animated, "A bandeja de dados não animou nenhuma jogada.")
 	# Uma acusação errada final mostra o aviso de eliminação antes da revelação.
 	check(await until(func() -> bool:
 		if not screen._finished:

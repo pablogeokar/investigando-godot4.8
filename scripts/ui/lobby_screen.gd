@@ -80,30 +80,54 @@ func _refresh_rooms() -> void:
 func _show_connect(message := "") -> void:
 	_view = View.CONNECT
 	U.clear(self)
+	var compact := U.is_compact(self)
+	var narrow := U.is_narrow(self)
 	var body := U.modal(self, "Multiplayer", 640)
-	U.label(body, "Conecte-se a um servidor para jogar com outros detetives.", 17, U.CREAM)
-	var form := GridContainer.new()
-	form.columns = 2
-	form.add_theme_constant_override("h_separation", 12)
-	form.add_theme_constant_override("v_separation", 10)
-	body.add_child(form)
-	U.label(form, "Servidor", 16, U.BRASS_LIGHT, true)
-	_url = LineEdit.new()
-	_url.text = NetClient.server_url
-	_url.custom_minimum_size.x = 400
-	_url.placeholder_text = NetClient.DEFAULT_URL
-	form.add_child(_url)
-	U.label(form, "Seu nome", 16, U.BRASS_LIGHT, true)
-	_name = LineEdit.new()
-	_name.text = NetClient.player_name
-	_name.max_length = 22
-	_name.placeholder_text = "Detetive"
-	_name.custom_minimum_size.x = 400
-	form.add_child(_name)
-	_status = U.label(body, message, 16, U.BRASS_LIGHT)
+	var intro := U.label(body, "Conecte-se a um servidor para jogar com outros detetives.", 15 if compact else 17, U.CREAM)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if narrow:
+		var stack := U.box(body, false, 6)
+		var l1 := U.label(stack, "Servidor", 15, U.BRASS_LIGHT, true)
+		l1.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_url = LineEdit.new()
+		_url.text = NetClient.server_url
+		_url.placeholder_text = NetClient.DEFAULT_URL
+		_url.size_flags_horizontal = SIZE_EXPAND_FILL
+		stack.add_child(_url)
+		var l2 := U.label(stack, "Seu nome", 15, U.BRASS_LIGHT, true)
+		l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_name = LineEdit.new()
+		_name.text = NetClient.player_name
+		_name.max_length = 22
+		_name.placeholder_text = "Detetive"
+		_name.size_flags_horizontal = SIZE_EXPAND_FILL
+		stack.add_child(_name)
+	else:
+		var form := GridContainer.new()
+		form.columns = 2
+		form.add_theme_constant_override("h_separation", 12)
+		form.add_theme_constant_override("v_separation", 10)
+		body.add_child(form)
+		U.label(form, "Servidor", 16, U.BRASS_LIGHT, true)
+		_url = LineEdit.new()
+		_url.text = NetClient.server_url
+		_url.custom_minimum_size.x = 300 if compact else 400
+		_url.size_flags_horizontal = SIZE_EXPAND_FILL
+		_url.placeholder_text = NetClient.DEFAULT_URL
+		form.add_child(_url)
+		U.label(form, "Seu nome", 16, U.BRASS_LIGHT, true)
+		_name = LineEdit.new()
+		_name.text = NetClient.player_name
+		_name.max_length = 22
+		_name.placeholder_text = "Detetive"
+		_name.custom_minimum_size.x = 300 if compact else 400
+		_name.size_flags_horizontal = SIZE_EXPAND_FILL
+		form.add_child(_name)
+	_status = U.label(body, message, 15 if compact else 16, U.BRASS_LIGHT)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var actions := U.box(body, true, 14)
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	var actions: Container = U.flow(body, 10, 8) if compact else U.box(body, true, 14)
+	if actions is BoxContainer:
+		(actions as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
 	U.button(actions, "Voltar", back_requested.emit, U.WALNUT)
 	var connect_button := U.button(actions, "Conectar", _connect, U.GOLD, U.sprite("icon_key"), 22)
 	connect_button.disabled = NetClient.is_reconnecting()
@@ -116,31 +140,36 @@ func _connect() -> void:
 func _show_rooms() -> void:
 	_view = View.ROOMS
 	U.clear(self)
+	var compact := U.is_compact(self)
+	var vp := U.viewport_size(self)
 	var body := U.modal(self, "Salas de investigação", 860)
-	U.label(body, "Conectado como %s" % NetClient.player_name, 15, U.BRASS_LIGHT)
+	U.label(body, "Conectado como %s" % NetClient.player_name, 14 if compact else 15, U.BRASS_LIGHT)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(800, 250)
+	scroll.custom_minimum_size = Vector2(0 if compact else 800, clampf(vp.y * 0.34, 130.0, 250.0) if compact else 250.0)
+	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(scroll)
 	_rooms_box = U.box(scroll, false, 8) as VBoxContainer
 	_rooms_box.size_flags_horizontal = SIZE_EXPAND_FILL
-	var join_row := U.box(body, true, 10)
-	join_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	U.label(join_row, "Código", 16, U.BRASS_LIGHT, true)
+	var join_row: Container = U.flow(body, 8, 8) if compact else U.box(body, true, 10)
+	if join_row is BoxContainer:
+		(join_row as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+	U.label(join_row, "Código", 15 if compact else 16, U.BRASS_LIGHT, true)
 	var code := LineEdit.new()
 	code.max_length = 8
 	code.placeholder_text = "ABCDE"
-	code.custom_minimum_size.x = 140
+	code.custom_minimum_size.x = 120 if compact else 140
 	join_row.add_child(code)
 	var join := func() -> void:
 		if not code.text.strip_edges().is_empty():
 			_command("room.join", {"code": code.text.strip_edges()})
 	U.button(join_row, "Entrar com código", join, U.JADE)
 	code.text_submitted.connect(func(_text: String) -> void: join.call())
-	_status = U.label(body, "", 16, U.BRASS_LIGHT)
+	_status = U.label(body, "", 15 if compact else 16, U.BRASS_LIGHT)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var actions := U.box(body, true, 14)
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	var actions: Container = U.flow(body, 8, 8) if compact else U.box(body, true, 14)
+	if actions is BoxContainer:
+		(actions as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
 	U.button(actions, "Desconectar", _disconnect, U.WALNUT)
 	U.button(actions, "Atualizar", _refresh_rooms, U.WALNUT)
 	U.button(actions, "Criar sala", _command.bind("room.create"), U.GOLD, U.sprite("icon_magnifier"), 22)
@@ -154,19 +183,37 @@ func _fill_rooms() -> void:
 		return
 	U.clear(_rooms_box)
 	if _rooms.is_empty():
-		U.label(_rooms_box, "Nenhuma sala aberta. Crie a primeira!", 17, U.CREAM)
+		var empty_lbl := U.label(_rooms_box, "Nenhuma sala aberta. Crie a primeira!", 16, U.CREAM)
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		return
+	var narrow := U.is_narrow(self)
 	for entry: Dictionary in _rooms:
-		var row := U.box(_rooms_box, true, 12)
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		var title := U.label(row, str(entry.name), 18, U.BRASS_LIGHT, true)
-		title.custom_minimum_size.x = 250
-		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		U.label(row, "por " + str(entry.host_name), 15, U.CREAM).custom_minimum_size.x = 150
-		U.label(row, "%d/%d" % [entry.players, entry.max_players], 17, U.CREAM).custom_minimum_size.x = 60
-		U.label(row, "8 suspeitos" if entry.config.use_eight_suspects else "Clássico", 15, U.CREAM).custom_minimum_size.x = 100
-		U.button(row, "Entrar", _command.bind("room.join", {"code": str(entry.code)}), U.JADE)
+		if narrow:
+			var card := U.panel(_rooms_box, 10, Color("#1d140ee8"))
+			var stack := U.box(card, false, 6)
+			var top := U.box(stack, true, 8)
+			var title := U.label(top, str(entry.name), 16, U.BRASS_LIGHT, true)
+			title.size_flags_horizontal = SIZE_EXPAND_FILL
+			title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			U.label(top, "%d/%d" % [entry.players, entry.max_players], 15, U.CREAM)
+			var bot := U.box(stack, true, 8)
+			var meta := U.label(bot, "por %s · %s" % [str(entry.host_name), "8 susp." if entry.config.use_eight_suspects else "Clássico"], 13, U.CREAM)
+			meta.size_flags_horizontal = SIZE_EXPAND_FILL
+			meta.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			meta.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			U.button(bot, "Entrar", _command.bind("room.join", {"code": str(entry.code)}), U.JADE)
+		else:
+			var row := U.box(_rooms_box, true, 12)
+			row.alignment = BoxContainer.ALIGNMENT_CENTER
+			var title := U.label(row, str(entry.name), 18, U.BRASS_LIGHT, true)
+			title.custom_minimum_size.x = 250
+			title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			U.label(row, "por " + str(entry.host_name), 15, U.CREAM).custom_minimum_size.x = 150
+			U.label(row, "%d/%d" % [entry.players, entry.max_players], 17, U.CREAM).custom_minimum_size.x = 60
+			U.label(row, "8 suspeitos" if entry.config.use_eight_suspects else "Clássico", 15, U.CREAM).custom_minimum_size.x = 100
+			U.button(row, "Entrar", _command.bind("room.join", {"code": str(entry.code)}), U.JADE)
 # ---------------------------------------------------------------- sala
 func _show_room() -> void:
 	_view = View.ROOM
@@ -175,16 +222,22 @@ func _show_room() -> void:
 	if room.is_empty():
 		_show_rooms()
 		return
+	var compact := U.is_compact(self)
+	var narrow := U.viewport_size(self).x < 880.0
 	var is_host := NetClient.is_host()
 	var config: Dictionary = room.config
 	var body := U.modal(self, str(room.name), 1000)
-	var header := U.box(body, true, 14)
+	# Código e contagem em linhas separadas: um rótulo com quebra automática dentro de uma linha
+	# horizontal fica sem largura e cresce na vertical, uma letra por linha.
+	var header := U.box(body, true, 10)
 	header.alignment = BoxContainer.ALIGNMENT_CENTER
-	U.label(header, "Código da sala", 15, U.CREAM)
-	var code := U.brass_plaque(header, str(room.code), 24, 22, 6)
+	U.label(header, "Código da sala", 14 if compact else 15, U.CREAM)
+	var code := U.brass_plaque(header, str(room.code), 20 if compact else 24, 16 if compact else 22, 5 if compact else 6)
 	code.size_flags_horizontal = SIZE_SHRINK_CENTER
-	U.label(header, "%d/%d jogadores   •   mínimo %d prontos" % [room.members.size(), room.max_players, room.min_players], 15, U.CREAM)
-	var columns := U.box(body, true, 22)
+	code.size_flags_vertical = SIZE_SHRINK_CENTER
+	var info := U.label(body, "%d/%d jogadores   •   mínimo %d prontos" % [room.members.size(), room.max_players, room.min_players], 14 if compact else 15, U.CREAM)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var columns := U.box(body, not narrow, 12 if compact else 22)
 	var list := U.box(columns, false, 8)
 	list.size_flags_horizontal = SIZE_EXPAND_FILL
 	var me_ready := false
@@ -193,10 +246,10 @@ func _show_room() -> void:
 		if mine:
 			me_ready = member.ready
 		_member_row(list, member, mine, config)
-	var side := U.ornate_panel(columns, 18, Color("#18212ef7"), 20.0, U.BRASS)
+	var side := U.ornate_panel(columns, 14 if compact else 18, Color("#18212ef7"), 16.0 if compact else 20.0, U.BRASS)
 	var fields := U.box(side, false, 8)
-	U.label(fields, "Regras da partida", 20, U.BRASS_LIGHT, true)
-	U.divider(fields, false, 180.0, 16.0)
+	U.label(fields, "Regras da partida", 18 if compact else 20, U.BRASS_LIGHT, true)
+	U.divider(fields, false, 180.0, 14.0 if compact else 16.0)
 	var dice := U.option(fields, ["1 dado", "2 dados"], int(config.dice_count) - 1)
 	dice.disabled = not is_host
 	dice.item_selected.connect(func(index: int) -> void: _command("room.config", {"config": {"dice_count": index + 1}}))
@@ -211,10 +264,11 @@ func _show_room() -> void:
 		var toggle := U.toggle(fields, rule[1], config[key])
 		toggle.disabled = not is_host
 		toggle.toggled.connect(func(on: bool) -> void: _command("room.config", {"config": {key: on}}))
-	_status = U.label(body, "", 16, U.BRASS_LIGHT)
+	_status = U.label(body, "", 15 if compact else 16, U.BRASS_LIGHT)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var actions := U.box(body, true, 14)
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	var actions: Container = U.flow(body, 10, 8) if compact else U.box(body, true, 14)
+	if actions is BoxContainer:
+		(actions as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
 	U.button(actions, "Sair da sala", _command.bind("room.leave"), U.WALNUT)
 	if is_host:
 		var start := U.button(actions, "Iniciar partida  (%d/%d prontos)" % [room.ready_count, MIN_READY],
@@ -228,9 +282,46 @@ func _show_room() -> void:
 		U.button(actions, "Cancelar" if me_ready else "Estou pronto", _command.bind("room.ready", {"ready": not me_ready}),
 				U.WALNUT if me_ready else U.JADE)
 		_say("Aguardando o anfitrião iniciar a partida.")
+	if narrow:
+		# Em telas estreitas as regras vão para o fim: o botão de iniciar/pronto fica sem rolar.
+		side.reparent(body, false)
 func _member_row(parent: Node, member: Dictionary, mine: bool, config: Dictionary) -> void:
-	var row := U.box(parent, true, 10)
+	var narrow := U.is_narrow(self)
 	var suspect := StringName(str(member.suspect_id))
+	var state := "Anfitrião" if member.is_host else ("Pronto" if member.ready else "Aguardando")
+	var color := U.TEAL if member.ready else U.CREAM
+	if not member.connected:
+		state = "Desconectado"
+		color = Color("#c9b99c")
+	if narrow:
+		var card := U.panel(parent, 8, Color("#1f1610e8"))
+		var stack := U.box(card, false, 6)
+		var top := U.box(stack, true, 8)
+		U.portrait(top, suspect, 40)
+		var name_label := U.label(top, ("★ " if member.is_host else "") + str(member.name) + (" (você)" if mine else ""), 15, U.CREAM, true)
+		name_label.size_flags_horizontal = SIZE_EXPAND_FILL
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		U.label(top, state, 13, color)
+		if mine:
+			var taken: Array[StringName] = []
+			for other: Dictionary in NetClient.room.members:
+				if other.player_id != NetClient.player_id:
+					taken.append(StringName(str(other.suspect_id)))
+			var names: Array[String] = []
+			for id: StringName in SUSPECTS:
+				names.append(AssetRegistry.cards[id].display_name)
+			var option := U.option(stack, names, SUSPECTS.find(suspect))
+			for i: int in range(SUSPECTS.size()):
+				var id := SUSPECTS[i]
+				option.set_item_disabled(i, id in taken or (id in EIGHT_ONLY and not config.use_eight_suspects))
+			option.item_selected.connect(func(index: int) -> void:
+				_command("room.suspect", {"suspect_id": String(SUSPECTS[index])}))
+		else:
+			var other_name := U.label(stack, AssetRegistry.cards[suspect].display_name, 14, U.BRASS_LIGHT)
+			other_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		return
+	var row := U.box(parent, true, 10)
 	U.portrait(row, suspect, 50)
 	var name_label := U.label(row, ("★ " if member.is_host else "") + str(member.name) + ("  (você)" if mine else ""), 17, U.CREAM, true)
 	name_label.custom_minimum_size.x = 200
@@ -254,9 +345,4 @@ func _member_row(parent: Node, member: Dictionary, mine: bool, config: Dictionar
 	else:
 		var other_name := U.label(row, AssetRegistry.cards[suspect].display_name, 16, U.BRASS_LIGHT)
 		other_name.custom_minimum_size.x = 190
-	var state := "Anfitrião" if member.is_host else ("Pronto" if member.ready else "Aguardando")
-	var color := U.TEAL if member.ready else U.CREAM
-	if not member.connected:
-		state = "Desconectado"
-		color = Color("#c9b99c")
 	U.label(row, state, 15, color).custom_minimum_size.x = 110

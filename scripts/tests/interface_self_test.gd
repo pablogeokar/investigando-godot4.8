@@ -97,6 +97,37 @@ func dice() -> void:
 		for j in range(count):
 			var face := DiceTray3D.top_face(tray.bodies[j].basis)
 			check(face > 0 and face == outcomes[i][j], "Valor diferente da face física.")
+	# Online: o servidor decide o número; a bandeja reproduz uma rolagem gravada que para nele.
+	check(DiceTray3D.library() != null and DiceTray3D.library().takes.size() >= 2, "Rolagens gravadas ausentes.")
+	var wrong: Array[int] = [7]
+	check(not tray.play(wrong), "Valor impossível.")
+	for raw: Array in [[6, 6], [1, 4], [3], [2, 5], [4, 3], [6], [1, 1]]:
+		var forced: Array[int] = []
+		forced.assign(raw)
+		outcomes.clear()
+		check(tray.play(forced) and not tray.play(forced), "Reprodução concorrente.")
+		# A face que vai parar em cima já precisa estar numerada no primeiro quadro.
+		var first: Array = []
+		for die: RigidBody3D in tray.bodies:
+			first.append(die.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D).map(
+					func(n: MeshInstance3D) -> Mesh: return n.mesh))
+		for frame in range(900):
+			await get_tree().process_frame
+			if not tray.rolling:
+				break
+		check(outcomes.size() == 1 and outcomes[0] == forced, "Valores reproduzidos.")
+		for j in range(forced.size()):
+			var die := tray.bodies[j]
+			var meshes: Array = die.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D).map(
+					func(n: MeshInstance3D) -> Mesh: return n.mesh)
+			check(meshes == first[j], "As faces mudaram durante a rolagem.")
+			var shown := {}
+			for surface: Node in die.get_children():
+				if surface is MeshInstance3D:
+					var normal: Vector3 = die.basis * surface.basis * Vector3.UP
+					shown[snappedf(normal.y, 0.5)] = surface.mesh.material.get_shader_parameter("face")
+			check(shown.get(1.0) == forced[j], "Face de cima não mostra o valor sorteado.")
+			check(shown.get(1.0, 0) + shown.get(-1.0, 0) == 7, "Faces opostas devem somar 7.")
 	tray.queue_free()
 
 

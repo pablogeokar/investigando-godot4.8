@@ -24,32 +24,77 @@ var _current_pitch := 46.0
 var _current_distance := 31.0
 var _travelling := false
 var _route_bounds := AABB()
+var _base_fov := 36.0
+var _touches: Dictionary = {}
+var _touch_dragged := false
+var _touch_start := Vector2.ZERO
+var _last_pinch_dist := 0.0
+var _last_two_center := Vector2.ZERO
+var _ignore_next_tap_ms := 0
 
 
 func _ready() -> void:
-	camera.fov = 36.0
+	camera.fov = _base_fov
 	camera.name = "BoardCamera"
 	add_child(camera)
 	camera.current = true
+	_sync_fov()
 	distance = _fit_distance()
 	_current_distance = distance
 	position = focus
 	_pose()
 
 
-func _fit_distance() -> float:
+func _viewport_rect() -> Vector2:
 	var rect := get_viewport().get_visible_rect().size
+	if rect.x <= 1.0 or rect.y <= 1.0:
+		return Vector2(1440.0, 900.0)
+	return rect
+
+
+func _aspect() -> float:
+	var rect := _viewport_rect()
+	return rect.x / maxf(rect.y, 1.0)
+
+
+func _narrow_scale() -> float:
+	# Em retrato, afasta levemente tomadas próximas para não cortar peões/portas.
+	return 1.0 / clampf(_aspect(), 0.58, 1.0)
+
+
+func _sync_fov() -> void:
+	var aspect := _aspect()
+	# No desktop/paisagem mantém exatamente 36°. No retrato abre o FOV gradualmente sem efeito olho-de-peixe.
+	var target_fov := _base_fov
+	if aspect < 1.0:
+		target_fov = lerpf(56.0, _base_fov, clampf((aspect - 0.45) / 0.55, 0.0, 1.0))
+	if absf(camera.fov - target_fov) > 0.05:
+		camera.fov = target_fov
+
+
+func _fit_distance() -> float:
+	_sync_fov()
+	var rect := _viewport_rect()
+	var aspect := rect.x / maxf(rect.y, 1.0)
+	var portrait := aspect < 1.0
 	var route := _route_bounds.has_volume()
 	var bounds := _route_bounds if route else AABB(Vector3(-15.8, -0.6, -16.6), Vector3(31.6, 2.7, 33.2))
 	var half_height := tan(deg_to_rad(camera.fov * 0.5))
-	var vertical := half_height * (0.61 if route else 0.94)
-	var horizontal := half_height * rect.aspect() * (0.78 if route else 0.94)
+	# No retrato reserva margem vertical extra para o banner superior e a barra de ações inferior.
+	var v_margin := (0.56 if portrait else 0.61) if route else (0.76 if portrait else 0.94)
+	var h_margin := (0.86 if portrait else 0.78) if route else (0.94 if portrait else 0.94)
+	var vertical := half_height * v_margin
+	var horizontal := half_height * aspect * h_margin
 	var inverse := Basis.from_euler(Vector3(-deg_to_rad(pitch), yaw, 0)).inverse()
 	var result := 9.0 if route else 31.0
 	for i in 8:
 		var corner := inverse * (bounds.get_endpoint(i) - focus)
 		result = maxf(result, corner.z + maxf(absf(corner.x) / horizontal, absf(corner.y) / vertical))
 	return result
+
+
+func is_touch_dragging() -> bool:
+	return _touches.size() > 1 or _touch_dragged or Time.get_ticks_msec() < _ignore_next_tap_ms
 
 
 func select_view(view: View) -> void:
@@ -60,6 +105,9 @@ func select_view(view: View) -> void:
 	focus = Vector3(0, 0.3, 3.1)
 	if view != View.BOARD_DIORAMA:
 		focus.z = 0.8 if view == View.BOARD_TOP else 4.5
+	elif _aspect() < 1.0:
+		# No retrato desloca o foco ligeiramente para baixo para centralizar o tabuleiro entre os painéis.
+		focus.z = 1.6
 	_fit = true
 	distance = _fit_distance()
 
@@ -83,21 +131,23 @@ func frame_routes(bounds: AABB) -> void:
 
 func follow_pawn(pawn: Node3D, angle := FOLLOW_YAW) -> void:
 	cancel()
+	_sync_fov()
 	tracking = pawn
 	cinematic = true
 	focus = pawn.global_position + PAWN_CENTER
 	yaw = angle
 	pitch = FOLLOW_PITCH
-	distance = FOLLOW_DISTANCE
+	distance = FOLLOW_DISTANCE * _narrow_scale()
 
 
 func focus_room(center: Vector3) -> void:
 	cancel()
+	_sync_fov()
 	cinematic = true
 	focus = center + Vector3.UP * 0.65
 	yaw = FOLLOW_YAW
 	pitch = 46.0
-	distance = 12.0
+	distance = 12.0 * _narrow_scale()
 
 
 # Sobe no meio da travessia e desacelera antes de acompanhar o primeiro passo.
@@ -132,11 +182,12 @@ func travel(speed: float) -> void:
 
 func door_entry_push(door: Door3D) -> void:
 	cancel()
+	_sync_fov()
 	cinematic = true
 	yaw = door.rotation.y + 0.23
 	pitch = 30.0
 	focus = door.position + Vector3.UP * 0.9
-	distance = 5.8
+	distance = 5.8 * _narrow_scale()
 
 
 func _pose() -> void:
@@ -154,9 +205,12 @@ func _process(delta: float) -> void:
 		_pan(direction.normalized() * delta * 10)
 	if is_instance_valid(tracking):
 		focus = tracking.global_position + PAWN_CENTER
-	if _fit and _last_size != get_viewport().get_visible_rect().size:
-		_last_size = get_viewport().get_visible_rect().size
-		distance = _fit_distance()
+	var vp_size := _viewport_rect()
+	if _last_size != vp_size:
+		_last_size = vp_size
+		_sync_fov()
+		if _fit:
+			distance = _fit_distance()
 	if position == focus and _current_pitch == pitch and _current_yaw == yaw and _current_distance == distance:
 		return
 	var t := 1.0 - exp(-delta * response)
@@ -195,6 +249,55 @@ func _orbit(delta: Vector2) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not input_enabled or _travelling:
+		if event is InputEventScreenTouch and not event.pressed:
+			_touches.erase(event.index)
+			if _touches.is_empty():
+				_touch_dragged = false
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_touches[event.index] = event.position
+			if _touches.size() == 1:
+				_touch_start = event.position
+				_touch_dragged = false
+			elif _touches.size() == 2:
+				var pts := _touches.values()
+				_last_pinch_dist = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
+				_last_two_center = ((pts[0] as Vector2) + (pts[1] as Vector2)) * 0.5
+				_touch_dragged = true
+				_ignore_next_tap_ms = Time.get_ticks_msec() + 180
+		else:
+			if _touch_dragged:
+				_ignore_next_tap_ms = Time.get_ticks_msec() + 180
+			_touches.erase(event.index)
+			if _touches.size() < 2:
+				_last_pinch_dist = 0.0
+			if _touches.is_empty():
+				_touch_dragged = false
+		return
+	elif event is InputEventScreenDrag:
+		_touches[event.index] = event.position
+		if _touches.size() == 1:
+			if not _touch_dragged and event.position.distance_to(_touch_start) > 10.0:
+				_touch_dragged = true
+			if _touch_dragged:
+				var h := maxf(_viewport_rect().y, 1.0)
+				_pan(-event.relative * distance / h)
+				_ignore_next_tap_ms = Time.get_ticks_msec() + 140
+		elif _touches.size() >= 2:
+			var pts := _touches.values()
+			var p0: Vector2 = pts[0]
+			var p1: Vector2 = pts[1]
+			var dist := p0.distance_to(p1)
+			var center := (p0 + p1) * 0.5
+			if _last_pinch_dist > 10.0 and dist > 10.0:
+				_zoom(clampf(_last_pinch_dist / dist, 0.72, 1.38))
+			if _last_two_center != Vector2.ZERO:
+				_orbit((center - _last_two_center) * 1.15)
+			_last_pinch_dist = dist
+			_last_two_center = center
+			_touch_dragged = true
+			_ignore_next_tap_ms = Time.get_ticks_msec() + 180
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_TAB:
@@ -205,7 +308,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 			_orbit(event.relative)
 		elif event.button_mask & MOUSE_BUTTON_MASK_MIDDLE:
-			_pan(-event.relative * distance / get_viewport().get_visible_rect().size.y)
+			_pan(-event.relative * distance / maxf(_viewport_rect().y, 1.0))
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			_zoom(0.88)

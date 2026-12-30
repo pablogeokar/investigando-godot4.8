@@ -41,12 +41,15 @@ func show_panel(parent: Node, done: Callable) -> void:
 
 
 func _slider(parent: Node, title: String, key: String, low: float, high: float, initial: float) -> void:
-	var row := U.box(parent, true)
-	var name := U.label(row, title, 17, U.CREAM)
+	var compact := U.is_compact(parent)
+	var narrow := U.is_narrow(parent)
+	var row := U.box(parent, not narrow, 6 if narrow else 10)
+	var name := U.label(row, title, 15 if compact else 17, U.CREAM)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var slider := HSlider.new()
-	slider.custom_minimum_size.x = 235
+	slider.custom_minimum_size = Vector2(0 if narrow else (180 if compact else 235), 32 if compact else 0)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL if narrow else Control.SIZE_FILL
 	slider.min_value = low
 	slider.max_value = high
 	slider.step = 0.05

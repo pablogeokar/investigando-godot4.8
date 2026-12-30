@@ -22,6 +22,10 @@ var busy := false
 var animation_speed := 1.0
 var _delay := 0.0
 var _demo_door: Door3D
+var _room_touches: Dictionary = {}
+var _room_pinch := 0.0
+var _room_dragged := false
+var _room_touch_start := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -356,10 +360,44 @@ func _inside_input(event: InputEvent) -> void:
 	if busy or not transitions.active:
 		return
 	var room := transitions.active
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_room_touches[event.index] = event.position
+			if _room_touches.size() == 1:
+				_room_touch_start = event.position
+				_room_dragged = false
+			elif _room_touches.size() == 2:
+				var pts := _room_touches.values()
+				_room_pinch = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
+				_room_dragged = true
+		else:
+			if _room_touches.size() == 1 and not _room_dragged and room.hit_hatch(event.position):
+				visit_passage()
+			_room_touches.erase(event.index)
+			if _room_touches.size() < 2:
+				_room_pinch = 0.0
+			if _room_touches.is_empty():
+				_room_dragged = false
+		return
+	elif event is InputEventScreenDrag:
+		_room_touches[event.index] = event.position
+		if _room_touches.size() == 1:
+			if not _room_dragged and event.position.distance_to(_room_touch_start) > 10.0:
+				_room_dragged = true
+			if _room_dragged:
+				room.inspect(-event.relative.x * 0.0055, 1)
+		elif _room_touches.size() >= 2:
+			var pts := _room_touches.values()
+			var dist := (pts[0] as Vector2).distance_to(pts[1] as Vector2)
+			if _room_pinch > 10.0 and dist > 10.0:
+				room.inspect(0, clampf(_room_pinch / dist, 0.78, 1.28))
+			_room_pinch = dist
+			_room_dragged = true
+		return
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 		room.inspect(-event.relative.x * 0.005, 1)
 	elif event is InputEventMouseButton and event.pressed:
-		if event.button_index == MOUSE_BUTTON_LEFT and room.hit_hatch(event.position):
+		if event.button_index == MOUSE_BUTTON_LEFT and not _room_dragged and room.hit_hatch(event.position):
 			visit_passage()
 		elif event.button_index == MOUSE_BUTTON_WHEEL_UP:
 			room.inspect(0, 0.92)
@@ -385,6 +423,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				if event.keycode == KEY_ESCAPE:
 					rig.select_view(rig.preset)
 	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if rig.is_touch_dragging():
+			return
 		var ray := rig.camera.project_ray_origin(event.position)
 		var direction := rig.camera.project_ray_normal(event.position)
 		for door: Door3D in board.doors.values():

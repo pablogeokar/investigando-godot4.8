@@ -24,9 +24,10 @@ func _ready() -> void:
 	_world = get_parent()
 	_world.game.suggestion_announced.connect(func(record: SuggestionRecord) -> void: _announcement = record)
 	_world.game.turn_started.connect(func(_id: int, _actions: Dictionary) -> void: _announcement = null)
+	var compact := get_viewport().get_visible_rect().size.x < 960.0 or get_viewport().get_visible_rect().size.y < 600.0
 	var tools := VBoxContainer.new()
-	tools.position = Vector2(24, 24)
-	tools.add_theme_constant_override("separation", 8)
+	tools.position = Vector2(12, 12) if compact else Vector2(24, 24)
+	tools.add_theme_constant_override("separation", 6 if compact else 8)
 	add_child(tools)
 	_play = _button(tools, "Simular partida", _world.toggle_preview)
 	_view = _button(tools, "Diorama", _next_view)
@@ -53,15 +54,16 @@ func _ready() -> void:
 	add_child(help)
 	help.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	help.offset_right = -24
-	help.offset_top = 24
-	var button := _button(help, "Controles   ?", _toggle_help)
+	help.offset_right = -12 if compact else -24
+	help.offset_top = 12 if compact else 24
+	var button := _button(help, "?" if compact else "Controles   ?", _toggle_help)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_tips = Label.new()
-	_tips.text = "Seta ou porta   ·   Visitar sala\nAlçapão   ·   Explorar passagem\nEsc   ·   Voltar ao tabuleiro\nBotão direito   ·   Girar\nRoda   ·   Aproximar\nWASD   ·   Deslocar\nTab   ·   Alternar vista\nR   ·   Restaurar câmera\nEspaço   ·   Simular ou pausar"
+	_tips.text = "Toque na porta · Visitar sala\nAlçapão · Passagem secreta\n1 dedo · Mover câmera\n2 dedos · Zoom e girar" if compact else \
+			"Seta ou porta   ·   Visitar sala\nAlçapão   ·   Explorar passagem\nEsc   ·   Voltar ao tabuleiro\nBotão direito   ·   Girar\nRoda   ·   Aproximar\nWASD   ·   Deslocar\nTab   ·   Alternar vista\nR   ·   Restaurar câmera\nEspaço   ·   Simular ou pausar"
 	_tips.add_theme_stylebox_override("normal", _style(false))
 	_tips.add_theme_color_override("font_color", PAPER)
-	_tips.add_theme_constant_override("line_spacing", 7)
+	_tips.add_theme_constant_override("line_spacing", 5 if compact else 7)
 	help.add_child(_tips)
 	_tips.hide()
 
