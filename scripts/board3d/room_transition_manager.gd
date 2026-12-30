@@ -15,7 +15,9 @@ var _board: BoardBuilder3D
 var _rig: CameraRig3D
 var _lights: Array[Node3D]
 var _fade := ColorRect.new()
-var _spinner := Label.new()
+var _loading := PanelContainer.new()
+var _room_label := Label.new()
+var _progress := ProgressBar.new()
 var _path: String
 var _id: StringName
 var _start: int
@@ -34,23 +36,26 @@ func setup(board: BoardBuilder3D, rig: CameraRig3D, lights: Array[Node3D]) -> vo
 	_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fade.color = Color.TRANSPARENT
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_spinner)
-	_spinner.text = "⚲"
-	_spinner.add_theme_font_size_override("font_size", 48)
-	_spinner.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	_spinner.pivot_offset = _spinner.size * 0.5
-	_spinner.hide()
-	_spinner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_loading)
+	_loading.add_theme_stylebox_override("panel", CaseUI.style_box(CaseUI.WALNUT_DARK, CaseUI.BRASS))
+	_loading.hide()
+	var box := CaseUI.box(_loading, false, 8)
+	box.add_child(_room_label)
+	_room_label.add_theme_font_override("font", CaseUI.serif_font())
+	_room_label.add_theme_color_override("font_color", CaseUI.BRASS_LIGHT)
+	_room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_progress.custom_minimum_size = Vector2(224, 6)
+	_progress.max_value = 1
+	_progress.show_percentage = false
+	_progress.add_theme_stylebox_override("fill", CaseUI.style_box(CaseUI.GOLD, CaseUI.BRASS, 0, 3, Color.TRANSPARENT, 0, 0, 0))
+	box.add_child(_progress)
+	CaseUI.fit(_loading, Control.PRESET_CENTER)
 	room_changed.connect(AudioManager.location)
-
-
-func _process(delta: float) -> void:
-	if _spinner.visible:
-		_spinner.rotation += delta * 4.0
 
 
 func request(id: StringName, secret := false) -> void:
 	_id = id
+	_room_label.text = "Abrindo " + AssetRegistry.cards[id].display_name + "…"
 	_start = Time.get_ticks_msec()
 	_path = scene_paths.get(id, "res://scenes/rooms/%s.tscn" % id)
 	if not ResourceLoader.exists(_path, "PackedScene") or ResourceLoader.load_threaded_request(_path, "PackedScene") != OK:
@@ -65,16 +70,19 @@ func _loaded_scene() -> PackedScene:
 	if not _path.is_empty() and DisplayServer.get_name() == "headless":
 		return ResourceLoader.load_threaded_get(_path) as PackedScene
 	while not _path.is_empty() and Time.get_ticks_msec() - _start < TIMEOUT_MS:
-		match ResourceLoader.load_threaded_get_status(_path):
+		var progress := []
+		match ResourceLoader.load_threaded_get_status(_path, progress):
 			ResourceLoader.THREAD_LOAD_LOADED:
-				_spinner.hide()
+				_loading.hide()
 				return ResourceLoader.load_threaded_get(_path) as PackedScene
 			ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				_spinner.show()
+				if Time.get_ticks_msec() - _start > 260:
+					_progress.value = progress[0] if not progress.is_empty() else 0.0
+					_loading.show()
 				await get_tree().process_frame
 			ResourceLoader.THREAD_LOAD_FAILED, ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 				break
-	_spinner.hide()
+	_loading.hide()
 	return null
 
 

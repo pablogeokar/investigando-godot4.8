@@ -8,6 +8,7 @@ var _notes: DeductionNotepad
 var _summary: Label
 var _rows: Dictionary = {}
 var _highlight := false
+var highlight_open: CheckButton
 var _body_margin_top := 34
 
 
@@ -56,12 +57,13 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 	_summary = U.label(body, "", 12 if compact else 14, U.SEPIA, false)
 	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var toggle := U.toggle(body, "Destacar cartas em aberto", false)
+	highlight_open = toggle
 	toggle.add_theme_font_override("font", U.serif_font(false))
 	toggle.add_theme_font_size_override("font_size", 13 if compact else 14)
-	toggle.add_theme_color_override("font_color", U.INK)
-	toggle.add_theme_color_override("font_hover_color", U.RED)
-	toggle.add_theme_color_override("font_pressed_color", U.RED)
-	toggle.add_theme_color_override("font_hover_pressed_color", U.RED)
+	toggle.add_theme_color_override("font_color", U.CREAM)
+	toggle.add_theme_color_override("font_hover_color", U.BRASS_LIGHT)
+	toggle.add_theme_color_override("font_pressed_color", U.BRASS_LIGHT)
+	toggle.add_theme_color_override("font_hover_pressed_color", U.BRASS_LIGHT)
 	toggle.toggled.connect(func(value: bool) -> void:
 		_highlight = value
 		_refresh())
@@ -71,21 +73,17 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 	for seat: PlayerState in players:
 		if seat.index != _notes.viewer:
 			columns.append(seat)
-	var grid_parent: Node = body
-	if compact:
-		var scroll := ScrollContainer.new()
-		scroll.size_flags_vertical = SIZE_EXPAND_FILL
-		var avail_w := maxf(vp.x - margins.x - margins.z - 36.0, 240.0)
-		var avail_h := maxf(vp.y - margins.y - margins.w - 170.0, 160.0)
-		scroll.custom_minimum_size = Vector2(avail_w, avail_h)
-		body.add_child(scroll)
-		grid_parent = scroll
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.follow_focus = true
+	body.add_child(scroll)
 	var grid := GridContainer.new()
 	grid.columns = columns.size() + 1
 	grid.add_theme_constant_override("h_separation", 6 if compact else 4)
 	grid.add_theme_constant_override("v_separation", 4 if compact else 0)
-	grid_parent.add_child(grid)
-	U.label(grid, "Carta", 14 if compact else 15, U.INK, true).custom_minimum_size.x = 128 if compact else 186
+	scroll.add_child(grid)
+	grid.size_flags_horizontal = SIZE_EXPAND_FILL
+	U.label(grid, "Carta", 14 if compact else 15, U.INK, true).custom_minimum_size.x = 119 if compact else 186
 	var own := U.label(grid, "Eu", 14 if compact else 15, U.INK, true)
 	own.custom_minimum_size.x = 42 if compact else 46
 	own.mouse_filter = MOUSE_FILTER_STOP
@@ -122,7 +120,7 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 				cell.flat = true
 				cell.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 				cell.focus_mode = FOCUS_NONE
-				cell.custom_minimum_size = Vector2(44, 34) if compact else Vector2(34, 0)
+				cell.custom_minimum_size = Vector2(44, 44) if compact else Vector2(34, 0)
 				cell.tooltip_text = "%s • %s" % [_identity(seat), title.text]
 				cell.add_theme_font_size_override("font_size", 16 if compact else 13)
 				for key: String in ["normal", "pressed", "hover"]:
@@ -135,6 +133,21 @@ func draw_notes(player: PlayerState, players: Array[PlayerState], close: Callabl
 	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	legend.add_theme_font_override("font", U.serif_font(false))
 	_refresh()
+	# Reserve a altura real do cabeçalho e da legenda, inclusive quando quebram linha.
+	var fit_grid := func() -> void:
+		if not is_instance_valid(grid) or not grid.is_inside_tree():
+			return
+		var chrome := body.get_combined_minimum_size().y - scroll.get_combined_minimum_size().y
+		var available := vp - Vector2(margins.x + margins.z, margins.y + margins.w) - style.get_minimum_size()
+		var content := grid.get_combined_minimum_size()
+		scroll.custom_minimum_size = Vector2(minf(maxf(content.x, 356.0), available.x - 4.0),
+				minf(content.y + 12.0, maxf(84.0, available.y - chrome - 4.0)))
+	body.minimum_size_changed.connect(fit_grid, CONNECT_DEFERRED)
+	grid.minimum_size_changed.connect(fit_grid, CONNECT_DEFERRED)
+	if is_inside_tree():
+		fit_grid.call_deferred()
+	else:
+		tree_entered.connect(fit_grid, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
 
 
 func _identity(seat: PlayerState) -> String:
@@ -146,7 +159,7 @@ func _identity(seat: PlayerState) -> String:
 
 func _character_header(grid: GridContainer, seat: PlayerState, compact: bool, mobile := false) -> VBoxContainer:
 	var header := U.box(grid, false, 0) as VBoxContainer
-	header.custom_minimum_size.x = 92 if mobile else (136 if compact else 152)
+	header.custom_minimum_size.x = (72 if grid.columns <= 4 else 94) if mobile else (136 if compact else 152)
 	header.size_flags_horizontal = SIZE_EXPAND_FILL
 	header.mouse_filter = MOUSE_FILTER_STOP
 	header.tooltip_text = _identity(seat)

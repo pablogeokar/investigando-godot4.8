@@ -31,3 +31,5 @@ run_godot --fixed-fps 60 --quit-after 7000 tests/interface.tscn
 grep -F 'Fase 5 aprovada.' "$log"
 run_godot --fixed-fps 60 --quit-after 3000 tests/atmosphere.tscn
 grep -F 'Fase 6 aprovada.' "$log"
+run_godot --fixed-fps 60 --quit-after 2000 tests/mobile.tscn
+grep -F 'Interface móvel aprovada' "$log"

@@ -107,6 +107,10 @@ func _ready() -> void:
 		hud._guess(true)
 		await frames(10)
 		await shot("16_accusation")
+		var choice: SuggestionModal = hud.overlay.get_child(0)
+		choice._confirm()
+		await frames(10)
+		await shot("16b_review")
 		hud._dismiss()
 	var modal := RefutationModal.new()
 	hud.overlay.add_child(modal)
@@ -114,7 +118,7 @@ func _ready() -> void:
 	record.suspect_id = &"dra_verde"
 	record.weapon_id = &"corda"
 	record.room_id = &"cozinha"
-	var cards: Array[StringName] = [&"dra_verde", &"corda"]
+	var cards: Array[StringName] = [&"dra_verde", &"corda", &"cozinha"]
 	modal.choose(record, cards, func(_id: StringName) -> void: pass)
 	await frames(10)
 	await shot("17_refute")
@@ -125,6 +129,18 @@ func _ready() -> void:
 	await frames(10)
 	await shot("18_curtain")
 	curtain.queue_free()
+	var reveal := RefutationModal.new()
+	hud.overlay.add_child(reveal)
+	record.shown_card_id = &"corda"
+	reveal.reveal(record, "Maria Clara de Almeida", func() -> void: pass)
+	await frames(32)
+	await shot("19_reveal")
+	reveal.queue_free()
+	hud._preferences()
+	await frames(10)
+	await shot("20_settings")
+	AudioManager.stop()
+	await frames(24)
 	get_tree().quit()
 func wait_hud() -> GameHud:
 	var deadline := Time.get_ticks_msec() + 15000

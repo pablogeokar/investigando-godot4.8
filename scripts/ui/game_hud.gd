@@ -34,6 +34,8 @@ var _hand := false
 var _distance: Label
 var _finished := false
 var _notes_visible := false
+var _note_owner: PlayerState
+var _tap_start := Vector2.INF
 var _human_count := 0
 var _watch_hand: Node2D = null
 var _watch_timer := 0.0
@@ -55,7 +57,7 @@ func _ready() -> void:
 	add_child(tray)
 	_fit_tray()
 	world.board.add_child(highlights)
-	get_viewport().size_changed.connect(_on_viewport_resized)
+	get_viewport().size_changed.connect(_on_viewport_resized, CONNECT_DEFERRED)
 	game.physical_roll_requested.connect(_roll)
 	tray.settled.connect(_settled)
 	tray.impact.connect(func(force: float) -> void: AudioManager.play("dice", force / 6))
@@ -80,13 +82,21 @@ func _ready() -> void:
 
 func _on_viewport_resized() -> void:
 	_fit_tray()
-	if _finished or waiting or world.busy:
+	if not is_inside_tree() or waiting or world.busy:
 		return
-	if not locked and hud.get_child_count() > 0:
+	if _finished and hud.get_child_count() > 0:
+		_draw_result()
+	elif hud.get_child_count() > 0:
 		_draw_hud()
 	if _notes_visible and drawer.get_child_count() > 0:
-		var player := game.local_player() if game.is_remote() else game.state.active()
-		_open_notes(player)
+		var notes := drawer.get_child(0) as NotepadPanel
+		var highlight := notes.highlight_open.button_pressed
+		_open_notes(_note_owner)
+		notes = drawer.get_child(0) as NotepadPanel
+		notes.highlight_open.button_pressed = highlight
+	elif drawer.get_child_count() > 0:
+		_close_drawer()
+		_history()
 
 
 func _fit_tray() -> void:
@@ -192,8 +202,9 @@ func _show_dice_badge(who: String, values: Array[int], total: int) -> void:
 	if compact:
 		badge.custom_minimum_size.x = minf(max_w, 320.0)
 		text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var y_off := minf(tray.size.y * 0.5 + (24.0 if compact else 13.0), vp.y * 0.5 - 52.0) if compact else 192.0
-	U.anchor(badge, PRESET_CENTER, Vector2(0, y_off))
+		text.size_flags_horizontal = SIZE_EXPAND_FILL
+	var y_off := minf(tray.size.y * 0.5 + 34.0, vp.y * 0.5 - U.safe_margins(self).w - 40.0) if compact else 192.0
+	U.fit(badge, PRESET_CENTER, Vector2(0, y_off))
 func _roll(count: int) -> void:
 	waiting = true
 	_hand = false
@@ -270,11 +281,13 @@ func _dispatch() -> void:
 		var stamp_row := U.box(body, true, 12)
 		stamp_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		U.picture(stamp_row, U.sprite("icon_wax_seal"), Vector2(46, 46))
-		U.label(U.panel(stamp_row, 12, U.RED), "ELIMINADO   •   " + out.name, 22, U.CREAM, true)
+		var stamp := U.panel(stamp_row, 10, U.RED)
+		stamp.size_flags_horizontal = SIZE_EXPAND_FILL
+		U.paragraph(stamp, "ELIMINADO   •   " + out.name, 17 if U.is_compact(self) else 22, U.CREAM, true)
 		if game.is_remote() and _eliminated_self != game.remote.my_index:
-			U.label(body, "%s não participa mais das acusações." % out.name)
+			U.paragraph(body, "%s não participa mais das acusações." % out.name)
 		else:
-			U.label(body, "Você continua contestando os palpites dos demais.")
+			U.paragraph(body, "Você continua contestando os palpites dos demais.")
 		U.button(body, "Continuar", _resume, U.GOLD)
 		AudioManager.play("stamp")
 		return
@@ -375,7 +388,7 @@ func _build_turn_banner(state: MatchState, player: PlayerState, nav_reserve := 0
 	var vp := U.viewport_size(self)
 	var margins := U.safe_margins(self)
 	var compact := U.is_compact(self)
-	var narrow := vp.x < 720.0
+	var narrow := vp.x - margins.x - margins.z < 770.0
 	if compact:
 		var banner := Control.new()
 		banner.mouse_filter = MOUSE_FILTER_IGNORE
@@ -399,7 +412,8 @@ func _build_turn_banner(state: MatchState, player: PlayerState, nav_reserve := 0
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		title.clip_text = true
-		var sub := "T%d · %s" % [state.turn_number, PHASES[state.phase]] if narrow else \
+		var phase: String = "Início" if state.phase == Phase.TURN_START else PHASES[state.phase]
+		var sub := "T%d · %s" % [state.turn_number, phase] if narrow else \
 				"Turno %d  ·  %s  ·  %s" % [state.turn_number, "IA" if player.is_ai else "Humano", PHASES[state.phase]]
 		var subtitle := U.label(info, sub, 11 if narrow else 12, U.SEPIA)
 		subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -445,7 +459,9 @@ func _build_turn_banner(state: MatchState, player: PlayerState, nav_reserve := 0
 	var subtitle := U.label(info, "Turno %d  ·  %s  ·  %s" % [state.turn_number, "IA" if player.is_ai else "Humano", PHASES[state.phase]], 13, U.SEPIA)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
-	var min_w := maxf(scroll.get_combined_minimum_size().x, 260.0)
+	var min_w := minf(maxf(scroll.get_combined_minimum_size().x, 260.0), vp.x - nav_reserve - 145.0)
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	subtitle.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var min_h := maxf(scroll.get_combined_minimum_size().y, 60.0)
 	scroll.size = Vector2(min_w, min_h)
 
@@ -481,9 +497,18 @@ static func _text_width(label: Label) -> float:
 	var font := label.get_theme_font("font")
 	var size := label.get_theme_font_size("font_size")
 	return font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x if font else 0.0
+func _zoom_map(factor: float) -> void:
+	if world.transitions.active:
+		world.transitions.active.inspect(0, factor)
+	else:
+		world.rig.zoom_step(factor)
+
+
 func _build_map_coins(actions: Dictionary, bottom_clear := 18.0) -> void:
 	var margins := U.safe_margins(self)
 	var compact := U.is_compact(self)
+	if compact and _hand:
+		return
 	var portrait := U.is_portrait(self)
 	var coin_sz := 46.0 if compact else 52.0
 	var cluster := U.box(hud, false, 6 if compact else 8)
@@ -491,8 +516,8 @@ func _build_map_coins(actions: Dictionary, bottom_clear := 18.0) -> void:
 	var bot_off := -(margins.w + bottom_clear) if compact else -18.0
 	if portrait:
 		# No retrato empilha na lateral direita acima da barra de ações para não disputar largura.
-		U.coin_button(cluster, "coin_zoom_in", "Aproximar câmera", func() -> void: world.rig.zoom_step(0.84), coin_sz)
-		U.coin_button(cluster, "coin_zoom_out", "Afastar câmera", func() -> void: world.rig.zoom_step(1.18), coin_sz)
+		U.coin_button(cluster, "coin_zoom_in", "Aproximar câmera", _zoom_map.bind(0.84), coin_sz)
+		U.coin_button(cluster, "coin_zoom_out", "Afastar câmera", _zoom_map.bind(1.18), coin_sz)
 		if actions.get("can_secret_passage", false) and _my_turn():
 			var target_name := AssetRegistry.cards[actions.secret_target].display_name
 			U.coin_button(cluster, "coin_passage", "Passagem secreta → " + target_name,
@@ -505,8 +530,8 @@ func _build_map_coins(actions: Dictionary, bottom_clear := 18.0) -> void:
 		return
 	var zoom_row := U.box(cluster, true, 6 if compact else 8)
 	zoom_row.alignment = BoxContainer.ALIGNMENT_END
-	U.coin_button(zoom_row, "coin_zoom_in", "Aproximar câmera", func() -> void: world.rig.zoom_step(0.84), coin_sz)
-	U.coin_button(zoom_row, "coin_zoom_out", "Afastar câmera", func() -> void: world.rig.zoom_step(1.18), coin_sz)
+	U.coin_button(zoom_row, "coin_zoom_in", "Aproximar câmera", _zoom_map.bind(0.84), coin_sz)
+	U.coin_button(zoom_row, "coin_zoom_out", "Afastar câmera", _zoom_map.bind(1.18), coin_sz)
 	var extra_row := U.box(cluster, true, 6 if compact else 8)
 	extra_row.alignment = BoxContainer.ALIGNMENT_END
 	if actions.get("can_secret_passage", false) and _my_turn():
@@ -559,13 +584,13 @@ func _draw_hud() -> void:
 	var vp := U.viewport_size(self)
 	var margins := U.safe_margins(self)
 	var compact := U.is_compact(self)
-	var narrow := vp.x < 720.0
+	var narrow := vp.x - margins.x - margins.z < 770.0
 	var state := game.state
 	var player := state.active()
 	var actions := game.available_actions()
 
 	# Top-right dark walnut & brass system buttons with matching icons.
-	var nav := U.box(hud, true, 5 if narrow else 8)
+	var nav := U.box(hud, true, 4 if narrow else 8)
 	var nav_reserve := 0.0
 	if world.transitions.active:
 		if not narrow:
@@ -591,21 +616,21 @@ func _draw_hud() -> void:
 	lower.alignment = BoxContainer.ALIGNMENT_CENTER
 	if compact:
 		lower.custom_minimum_size.x = max_lower_w
-	if not _suggestion.is_empty():
+	if not _suggestion.is_empty() and not (compact and _hand):
 		var sug_panel := U.panel(lower, 7 if compact else 9, Color("#1a2433f2"))
 		sug_panel.size_flags_horizontal = SIZE_SHRINK_CENTER
 		var sug_lbl := U.label(sug_panel, _suggestion, 13 if compact else 17, U.CREAM)
 		if compact:
 			sug_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			sug_lbl.custom_minimum_size.x = minf(max_lower_w - 24.0, 520.0)
-	if not _notice.is_empty():
+	if not _notice.is_empty() and not (compact and _hand):
 		var banner := U.panel(lower, 6 if compact else 8, Color("#1f2836f2"))
 		banner.size_flags_horizontal = SIZE_SHRINK_CENTER
 		var note_lbl := U.label(banner, _notice, 13 if compact else 17, U.BRASS_LIGHT)
 		if compact:
 			note_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			note_lbl.custom_minimum_size.x = minf(max_lower_w - 24.0, 520.0)
-	if state.phase == Phase.SELECTING_MOVE:
+	if state.phase == Phase.SELECTING_MOVE and not (compact and _hand):
 		var message := U.panel(lower, 7 if compact else 9, Color("#162130f4"))
 		message.size_flags_horizontal = SIZE_SHRINK_CENTER
 		var hint_len := 0
@@ -617,12 +642,9 @@ func _draw_hud() -> void:
 			_distance.custom_minimum_size.x = minf(max_lower_w - 24.0, 500.0)
 		if _my_turn():
 			var entries: Dictionary = highlights.routes.room_entries
-			if _pending_move != null or not entries.is_empty():
-				var destinations: Container = U.flow(lower, 6, 6) if compact else U.box(lower, true, 6)
-				if destinations is BoxContainer:
-					(destinations as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
-				if compact:
-					destinations.custom_minimum_size.x = max_lower_w
+			if not compact and (_pending_move != null or not entries.is_empty()):
+				var destinations := U.flow(lower, 6, 6)
+				destinations.custom_minimum_size.x = minf(max_lower_w, 928.0)
 				if _pending_move != null and (_pending_move is Vector2i or _pending_move is StringName):
 					var dest_label := "Confirmar movimento"
 					if _pending_move is StringName:
@@ -631,7 +653,7 @@ func _draw_hud() -> void:
 							_execute.bind(game.move_to.bind(_pending_move)), U.GOLD)
 				for id: StringName in entries:
 					var room_name: String = AssetRegistry.cards[id].display_name
-					var btn := U.button(destinations, ("Entrar · " if compact else "Entrar  ·  ") + room_name,
+					var btn := U.button(destinations, "Entrar  ·  " + room_name,
 							_execute.bind(game.move_to.bind(id)), U.JADE)
 					btn.mouse_entered.connect(_room_path.bind(id))
 	if state.phase == Phase.REFUTATION_WAITING and state.pending.refuter_index >= 0:
@@ -645,7 +667,7 @@ func _draw_hud() -> void:
 			ai_panel.size_flags_horizontal = SIZE_SHRINK_CENTER
 			U.label(ai_panel, "Investigando " + AssetRegistry.cards[state.room()].display_name, 14 if compact else 17)
 		_lower_bar = lower
-		U.anchor(lower, PRESET_CENTER_BOTTOM, Vector2(0, -margins.w if compact else -16.0))
+		U.fit(lower, PRESET_CENTER_BOTTOM, Vector2(0, -margins.w if compact else -16.0))
 		_build_map_coins(actions, (lower.get_combined_minimum_size().y + 10.0) if compact else 18.0)
 		return
 	if _hand:
@@ -662,14 +684,21 @@ func _draw_hud() -> void:
 		nameplate.size_flags_horizontal = SIZE_SHRINK_CENTER
 	var bar_frame := U.ornate_panel(lower, 7 if compact else 10, Color("#25170ef5"), 14.0 if compact else 18.0, U.BRASS)
 	bar_frame.size_flags_horizontal = SIZE_SHRINK_CENTER
-	var bar: Container = U.flow(bar_frame, 6, 6) if narrow else U.box(bar_frame, true, 8 if compact else 10)
+	var bar: Container = U.flow(bar_frame, 6, 6) if compact else U.box(bar_frame, true, 10)
 	if bar is BoxContainer:
 		(bar as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
-	if narrow:
-		bar.custom_minimum_size.x = minf(max_lower_w - 18.0, vp.x - 36.0)
-	U.button(bar, ("Ocultar" if _hand else "Cartas") if narrow else ("Ocultar cartas" if _hand else "Ver minhas cartas"), _toggle_hand,
+	if compact:
+		bar.custom_minimum_size.x = minf(max_lower_w - 18.0, 720.0)
+	U.button(bar, ("Ocultar" if _hand else "Cartas") if compact else ("Ocultar cartas" if _hand else "Ver minhas cartas"), _toggle_hand,
 			U.WALNUT, CaseIcons.texture(CaseIcons.Kind.CARDS, 36, U.BRASS_LIGHT), 24 if narrow else 26)
 	if not (game.is_remote() and not _my_turn()):
+		if compact and not _hand and state.phase == Phase.SELECTING_MOVE:
+			var entries: Dictionary = highlights.routes.room_entries
+			if _pending_move != null:
+				var label := "Confirmar movimento" if _pending_move is Vector2i else "Entrar na sala"
+				U.button(bar, label, _execute.bind(game.move_to.bind(_pending_move)), U.GOLD)
+			elif not entries.is_empty():
+				U.button(bar, "Entrar em sala", _choose_room, U.JADE)
 		if actions.can_roll:
 			U.button(bar, "Jogar dados" if state.config.dice_count == 2 else "Jogar dado",
 					_execute.bind(game.roll_dice), U.GOLD, U.sprite("dice_pair"), 26 if narrow else 30)
@@ -692,11 +721,27 @@ func _draw_hud() -> void:
 		if state.phase == Phase.ACCUSATION_PHASE or (actions.doors_blocked and state.phase == Phase.TURN_START):
 			U.button(bar, "Encerrar turno", _execute.bind(game.end_turn), U.JADE)
 	_lower_bar = lower
-	U.anchor(lower, PRESET_CENTER_BOTTOM, Vector2(0, -margins.w if compact else -16.0))
+	if compact:
+		var width := 0.0
+		for btn: Control in bar.get_children():
+			width += btn.get_combined_minimum_size().x + 6
+		bar.custom_minimum_size.x = minf(bar.custom_minimum_size.x, width)
+	U.fit(lower, PRESET_CENTER_BOTTOM, Vector2(0, -margins.w if compact else -16.0))
 	var clear_h := 18.0
 	if compact:
 		clear_h = minf(lower.get_combined_minimum_size().y + 10.0, vp.y * 0.42)
 	_build_map_coins(actions, clear_h)
+
+
+func _choose_room() -> void:
+	_dialog(_dismiss)
+	var body := U.modal(overlay, "Escolha uma sala", 460)
+	for id: StringName in highlights.routes.room_entries:
+		var count: int = highlights.routes.room_entries[id].size()
+		var suffix := "passo" if count == 1 else "passos"
+		U.button(body, "%s · %d %s" % [AssetRegistry.cards[id].display_name, count, suffix],
+				_execute.bind(game.move_to.bind(id)), U.JADE)
+	U.button(U.footer(body), "Cancelar", _dismiss)
 
 
 func _room_path(id: StringName) -> void:
@@ -706,6 +751,10 @@ func _room_path(id: StringName) -> void:
 
 func _move_hint(length: int) -> String:
 	var total := GameRules.total(game.state.dice)
+	if U.is_compact(self):
+		if length > 0:
+			return "Trajeto · %d de %d passos" % [length, total]
+		return "%d %s · Toque em uma casa" % [total, "passo" if total == 1 else "passos"]
 	if length > 0:
 		return "Caminho de %d passos   •   Limite de %d" % [length, total]
 	var unit := "passo" if total == 1 else "passos"
@@ -730,10 +779,13 @@ func _zoom(id: StringName) -> void:
 	var compact := U.is_compact(self)
 	var max_card_h := maxf(vp.y - (180.0 if compact else 200.0), 180.0)
 	var card_w := minf(438.0, minf(vp.x - (72.0 if compact else 100.0), max_card_h * 0.75))
-	var body := U.modal(overlay, "", int(card_w + 42.0))
+	var body := U.modal(overlay, "", int(card_w + 56.0))
 	var img := U.card(body, id, card_w)
 	img.size_flags_horizontal = SIZE_SHRINK_CENTER
-	U.button(body, "Fechar", _dismiss)
+	body.resized.connect(func() -> void:
+		var w := minf(438.0, minf(U.safe_rect(self).size.x - 60.0, (U.safe_rect(self).size.y - 128.0) * 0.75))
+		img.custom_minimum_size = Vector2(w, w * 4 / 3))
+	U.button(U.footer(body), "Fechar", _dismiss)
 
 
 func _guess(accuse: bool) -> void:
@@ -765,6 +817,7 @@ func _notes() -> void:
 
 func _open_notes(player: PlayerState) -> void:
 	_close_drawer()
+	_note_owner = player
 	var panel := NotepadPanel.new()
 	drawer.add_child(panel)
 	panel.draw_notes(player, game.state.players, _close_drawer)
@@ -789,7 +842,7 @@ func _history() -> void:
 	var margins := U.safe_margins(self)
 	var compact := U.is_compact(self)
 	var panel_w := minf(429.0, vp.x - margins.x - margins.z - 12.0) if compact else 429.0
-	var scroll_h := clampf(vp.y - margins.y - margins.w - (200.0 if compact else 240.0), 140.0, 490.0)
+	var scroll_h := clampf(vp.y - margins.y - margins.w - (200.0 if compact else 282.0), 100.0, 490.0)
 	var panel := U.ornate_panel(drawer, 14 if compact else 18, Color("#22160ff7"), 16.0 if compact else 22.0)
 	if compact:
 		U.fit(panel, PRESET_CENTER)
@@ -799,7 +852,7 @@ func _history() -> void:
 	var head := U.box(body, true, 8)
 	head.alignment = BoxContainer.ALIGNMENT_CENTER
 	U.picture(head, U.sprite("icon_dossier"), Vector2(24, 24) if compact else Vector2(28, 28))
-	U.label(head, "Registro de investigação", 17 if compact else 21, U.BRASS_LIGHT, true)
+	U.paragraph(head, "Registro de investigação", 17 if compact else 21, U.BRASS_LIGHT, true)
 	U.divider(body, false, minf(260.0, panel_w * 0.65), 16.0 if compact else 20.0)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(maxf(panel_w - 36.0, 220.0), scroll_h)
@@ -809,19 +862,19 @@ func _history() -> void:
 	entries.size_flags_horizontal = SIZE_EXPAND_FILL
 	entries.custom_minimum_size.x = maxf(panel_w - 58.0, 200.0)
 	if game.state.history.is_empty():
-		U.label(entries, "Nenhum palpite registrado.", 15 if compact else 16, U.CREAM)
+		U.paragraph(entries, "Nenhum palpite registrado.", 15 if compact else 16, U.CREAM)
 	for i: int in range(game.state.history.size() - 1, -1, -1):
 		var record := game.suggestion_for(i)
 		var names: PackedStringArray = []
 		for id: StringName in record.ids():
 			names.append(AssetRegistry.cards[id].display_name)
-		U.label(entries, "%d   ·   %s" % [record.turn_number, game.state.players[record.suggester_index].name], 15 if compact else 16, U.BRASS_LIGHT, true)
+		U.paragraph(entries, "%d   ·   %s" % [record.turn_number, game.state.players[record.suggester_index].name], 15 if compact else 16, U.BRASS_LIGHT, true)
 		var items := U.label(entries, "  •  ".join(names), 14 if compact else 15, U.CREAM)
 		items.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		for index: int in record.passed_player_indices:
-			U.label(entries, game.state.players[index].name + " passou", 13 if compact else 14, Color("#c9b99c"))
+			U.paragraph(entries, game.state.players[index].name + " passou", 13 if compact else 14, Color("#c9b99c"))
 		var result := "Ninguém contestou" if record.refuter_index < 0 else game.state.players[record.refuter_index].name + " contestou"
-		U.label(entries, result, 14 if compact else 15, U.TEAL)
+		U.paragraph(entries, result, 14 if compact else 15, U.TEAL)
 		entries.add_child(HSeparator.new())
 	U.button(body, "Fechar", _close_drawer, U.WALNUT)
 
@@ -858,12 +911,17 @@ func _ending() -> void:
 	_hide_private()
 	AudioManager.ending(game.state.winner_index >= 0)
 	await RevealEnding.present(world)
+	_draw_result()
+
+
+func _draw_result() -> void:
+	U.clear(hud)
 	var state := game.state
 	var vp := U.viewport_size(self)
 	var margins := U.safe_margins(self)
 	var compact := U.is_compact(self)
 	var top := U.ornate_panel(hud, 10 if compact else 16, Color("#241710f5"), 16.0 if compact else 22.0)
-	U.anchor(top, PRESET_CENTER_TOP, Vector2(0, margins.y if compact else 24.0))
+	U.fit(top, PRESET_CENTER_TOP, Vector2(0, margins.y if compact else 24.0))
 	var top_row := U.box(top, true, 8 if compact else 12)
 	top_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	U.picture(top_row, U.sprite("icon_wax_seal" if state.winner_index >= 0 else "icon_skull"), Vector2(28, 28) if compact else Vector2(36, 36))
@@ -871,10 +929,11 @@ func _ending() -> void:
 	var turns := "1 turno" if state.turn_number == 1 else "%d turnos" % state.turn_number
 	var top_lbl := U.label(top_row, result + "   •   " + turns, 17 if compact else 27, U.BRASS_LIGHT, true)
 	if compact:
+		top_lbl.size_flags_horizontal = SIZE_EXPAND_FILL
 		top_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		top_lbl.custom_minimum_size.x = minf(vp.x - margins.x - margins.z - 80.0, 520.0)
 	var bottom_frame := U.ornate_panel(hud, 12 if compact else 18, Color("#241710f5"), 16.0 if compact else 22.0)
-	U.anchor(bottom_frame, PRESET_CENTER_BOTTOM, Vector2(0, -margins.w if compact else -24.0))
+	U.fit(bottom_frame, PRESET_CENTER_BOTTOM, Vector2(0, -margins.w if compact else -24.0))
 	var bottom := U.box(bottom_frame, false, 8 if compact else 10)
 	var truth := state.envelope
 	var truth_lbl := U.label(bottom, "%s   •   %s   •   %s" % [AssetRegistry.cards[truth.suspect].display_name,
@@ -932,13 +991,26 @@ func _unhandled_input(event: InputEvent) -> void:
 	if locked or not _my_turn() or game.state.phase != Phase.SELECTING_MOVE:
 		return
 	if event is InputEventMouseMotion and is_instance_valid(_distance):
-		_distance.text = _move_hint(highlights.hover(event.position))
-	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if world.rig.is_touch_dragging():
+		if event.device != InputEvent.DEVICE_ID_EMULATION:
+			_distance.text = _move_hint(highlights.hover(event.position))
+		return
+	if event is InputEventScreenTouch:
+		if event.pressed:
+			_tap_start = event.position if event.index == 0 else Vector2.INF
 			return
+		var tap: bool = not event.canceled and event.index == 0 and _tap_start.distance_to(event.position) <= 10
+		_tap_start = Vector2.INF
+		if not tap:
+			return
+	elif event is InputEventMouseButton:
+		if event.device == InputEvent.DEVICE_ID_EMULATION or not event.pressed or event.button_index != MOUSE_BUTTON_LEFT:
+			return
+	else:
+		return
+	if not world.rig.is_touch_dragging():
 		var target: Variant = highlights.pick(event.position)
 		if target != null:
-			if U.is_compact(self) or U.is_touch_device():
+			if event is InputEventScreenTouch or U.is_compact(self) or U.is_touch_device():
 				if typeof(_pending_move) == typeof(target) and _pending_move == target:
 					_pending_move = null
 					_execute(game.move_to.bind(target))

@@ -12,10 +12,55 @@ var seats: Array[Dictionary] = []
 var ids: Array[StringName] = []
 var error: Label
 var _players: BoxContainer
+var _layout := -1
 
 
 func _ready() -> void:
 	theme = U.THEME
+	get_viewport().size_changed.connect(_resize_form, CONNECT_DEFERRED)
+	_build()
+
+
+func _resize_form() -> void:
+	if not is_inside_tree():
+		return
+	var mode := _layout_mode()
+	if mode == _layout:
+		return
+	var enabled := full.button_pressed
+	var number := count.selected
+	var dice_index := dice.selected
+	var saved_rules := {}
+	for key in rules:
+		saved_rules[key] = rules[key].button_pressed
+	var saved_seats := []
+	for seat in seats:
+		saved_seats.append([seat.index, seat.field.text, seat.kind.selected, seat.level.selected])
+	U.clear(self)
+	seats.clear()
+	ids.clear()
+	_build()
+	full.set_pressed_no_signal(enabled)
+	count.select(number)
+	dice.select(dice_index)
+	for key in rules:
+		rules[key].set_pressed_no_signal(saved_rules[key])
+	for i in seats.size():
+		var data: Array = saved_seats[i]
+		_assign(seats[i], data[0])
+		seats[i].field.text = data[1]
+		seats[i].kind.select(data[2])
+		seats[i].level.select(data[3])
+		seats[i].kind.item_selected.emit(data[2])
+	_refresh()
+
+
+func _layout_mode() -> int:
+	return 0 if U.safe_rect(self).size.x < 720 else (1 if U.is_compact(self) else 2)
+
+
+func _build() -> void:
+	_layout = _layout_mode()
 	var compact := U.is_compact(self)
 	# Em celular (inclusive deitado) as regras ficam recolhidas atrás do botão "Regras".
 	var narrow := compact or U.viewport_size(self).x < 940.0
@@ -47,16 +92,21 @@ func _ready() -> void:
 		["prevent_repeat_suggestion", "Evitar palpite repetido", true],
 		["rosa_starts", "Srta. Rosa começa", false]]:
 		rules[rule[0]] = U.toggle(fields, rule[1], rule[2])
-	U.button(header, "Regras", func() -> void: side.visible = not side.visible, U.WALNUT)
+	var show_rules := U.button(header, "Regras", func() -> void:
+		side.visible = not side.visible
+		if narrow:
+			_players.visible = not side.visible
+	, U.WALNUT)
+	if narrow:
+		side.visibility_changed.connect(func() -> void:
+			show_rules.text = "Jogadores" if side.visible else "Regras")
 	for i: int in range(8):
 		_seat(i)
 	count.item_selected.connect(func(_i: int) -> void: _refresh())
 	full.toggled.connect(func(_on: bool) -> void: _refresh())
 	error = U.label(body, "", 15 if compact else 16, U.BRASS_LIGHT, true)
 	error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var actions: Container = U.flow(body, 10, 8) if compact else U.box(body, true, 14)
-	if actions is BoxContainer:
-		(actions as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+	var actions := U.footer(body)
 	U.button(actions, "Voltar", back_requested.emit, U.WALNUT)
 	U.button(actions, "Iniciar investigação", _submit, U.GOLD, U.sprite("icon_magnifier"), 22)
 	_refresh()
@@ -64,31 +114,34 @@ func _ready() -> void:
 
 func _seat(i: int) -> void:
 	var compact := U.is_compact(self)
-	var narrow := U.viewport_size(self).x < 720.0
+	var narrow := _layout == 0
 	var names: Array[String] = []
 	for id: StringName in ids:
 		names.append(AssetRegistry.cards[id].display_name)
 	if narrow:
 		var card := U.panel(_players, 8, Color("#1f1610e8"))
 		var stack := U.box(card, false, 6)
-		var top := U.box(stack, true, 8)
+		var top := U.box(stack, true, 5)
 		U.label(top, str(i + 1), 15, U.BRASS_LIGHT, true).custom_minimum_size.x = 18
-		var portrait := U.portrait(top, ids[i], 42)
+		var portrait := U.portrait(top, ids[i], 34)
 		var suspect := U.option(top, names, i)
 		suspect.size_flags_horizontal = SIZE_EXPAND_FILL
 		suspect.clip_text = true
-		var kind := U.option(top, ["Humano", "IA"], mini(i, 1))
-		# Linha de baixo: nome e nível dividem a largura, cada seletor com uma única opção curta ao lado.
+		suspect.fit_to_longest_item = false
 		var bottom := U.box(stack, true, 6)
+		var kind := U.option(bottom, ["Humano", "IA"], mini(i, 1))
 		var field := LineEdit.new()
 		field.text = names[i]
 		field.max_length = 22
+		field.custom_minimum_size.y = 44
 		field.size_flags_horizontal = SIZE_EXPAND_FILL
 		bottom.add_child(field)
 		var level := U.option(bottom, ["Novato", "Detetive", "Mestre"], 1)
-		level.custom_minimum_size.x = kind.get_combined_minimum_size().x
-		level.disabled = i == 0
-		kind.item_selected.connect(func(value: int) -> void: level.disabled = value == 0)
+		level.size_flags_horizontal = SIZE_EXPAND_FILL
+		kind.item_selected.connect(func(value: int) -> void:
+			level.visible = value != 0
+			field.visible = value == 0)
+		kind.item_selected.emit(kind.selected)
 		seats.append({"row": card, "portrait": portrait, "suspect": suspect, "field": field,
 				"kind": kind, "level": level, "index": i})
 		suspect.item_selected.connect(_choose.bind(i))

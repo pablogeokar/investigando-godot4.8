@@ -24,7 +24,9 @@ func _ready() -> void:
 	AudioManager.start()
 	U.sync_viewport_scale(get_window())
 	get_window().size_changed.connect(func() -> void:
-		U.sync_viewport_scale(get_window()))
+		U.sync_viewport_scale(get_window())
+		if orbit and is_instance_valid(world):
+			world.rig.distance = _menu_camera_distance())
 	var layer := CanvasLayer.new()
 	layer.layer = 3
 	add_child(layer)
@@ -37,34 +39,11 @@ func _ready() -> void:
 	NetClient.match_resumed.connect(_remote_resumed)
 	if DisplayServer.get_name() != "headless":
 		add_child(preload("res://scripts/board3d/render_warmup.gd").new())
-	var background := U.shade(screen, Color("#070d16"))
-	var image := U.picture(background, preload("res://assets/images/splash.jpeg"), Vector2.ZERO)
-	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	U.fill(image)
-	var edition := U.brass_plaque(image, "UM CRIME. OITO SUSPEITOS. UMA VERDADE.", 19, 26, 12)
-	var start := U.button(background, "Toque para iniciar", menu, U.GOLD, U.sprite("icon_magnifier"), 24)
-	var adjust := func() -> void:
-		if not is_instance_valid(image) or not is_instance_valid(edition):
-			return
-		var compact := U.is_compact(image)
-		var scale_factor := minf(image.size.x / 1344.0, image.size.y / 756.0)
-		var plaque_w := clampf(582.0 * scale_factor, minf(image.size.x * 0.88, 300.0), 582.0) if compact else 582.0 * scale_factor
-		var plaque_h := maxf(74.0 * scale_factor, 44.0) if compact else 74.0 * scale_factor
-		edition.custom_minimum_size = Vector2(plaque_w, plaque_h)
-		edition.size = edition.custom_minimum_size
-		var lbl := edition.get_child(0) as Label
-		if lbl:
-			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if compact else TextServer.AUTOWRAP_OFF
-			lbl.add_theme_font_size_override("font_size", 13 if compact else 19)
-		var y_off := (image.size.y * 0.24) if (compact and image.size.y > image.size.x) else (216.0 * scale_factor)
-		edition.position = image.size * 0.5 + Vector2(0, y_off) - edition.size * 0.5
-		if is_instance_valid(start):
-			var margins := U.safe_margins(background)
-			U.anchor(start, Control.PRESET_CENTER_BOTTOM, Vector2(0, -(margins.w + 18.0) if compact else -40.0))
-	image.resized.connect(adjust)
-	adjust.call()
-	image.modulate.a = 0
-	image.create_tween().tween_property(image, "modulate:a", 1.0, 1.8)
+	var opening := preload("res://scripts/ui/opening.gd").new()
+	opening.started.connect(menu)
+	screen.add_child(opening)
+	if not world.reduce_motion:
+		opening.present()
 
 
 func _build_world(preview := false) -> void:
@@ -123,7 +102,12 @@ func _explore() -> void:
 	var compact := U.is_compact(screen)
 	var margins := U.safe_margins(screen)
 	var back := U.button(screen, "Menu" if compact else "Menu principal", menu, U.WALNUT)
-	U.anchor(back, Control.PRESET_BOTTOM_LEFT, Vector2(margins.x if compact else 22.0, -margins.w if compact else -22.0))
+	U.anchor(back, Control.PRESET_BOTTOM_LEFT, Vector2(margins.x, -margins.w))
+	var reposition := func() -> void:
+		var safe := U.safe_margins(back)
+		U.anchor(back, Control.PRESET_BOTTOM_LEFT, Vector2(safe.x, -safe.w))
+	screen.resized.connect(reposition)
+	back.tree_exiting.connect(screen.resized.disconnect.bind(reposition))
 
 
 func setup() -> void:
@@ -216,7 +200,7 @@ func _deal() -> void:
 		if lbl:
 			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		plaque.custom_minimum_size.x = minf(screen.size.x - 40.0, 380.0)
-	U.anchor(plaque, Control.PRESET_CENTER_TOP, Vector2(0, margins.y + 12.0 if compact else 30.0))
+	U.fit(plaque, Control.PRESET_CENTER_TOP, Vector2(0, margins.y + 12.0 if compact else 30.0))
 	if not world.reduce_motion:
 		var order := 0
 		var radius := minf(418.0, minf(screen.size.x, screen.size.y) * 0.44)

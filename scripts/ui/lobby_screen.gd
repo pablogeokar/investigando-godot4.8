@@ -15,9 +15,16 @@ var _rooms_box: VBoxContainer
 var _url: LineEdit
 var _name: LineEdit
 var _timer := Timer.new()
+var _content := Control.new()
+var _join_code: LineEdit
+var _layout := -1
 func _ready() -> void:
 	theme = U.THEME
 	U.fill(self)
+	add_child(_content)
+	U.fill(_content)
+	_layout = _layout_mode()
+	get_viewport().size_changed.connect(_resize_form, CONNECT_DEFERRED)
 	add_child(_timer)
 	_timer.wait_time = 3.0
 	_timer.timeout.connect(_refresh_rooms)
@@ -32,6 +39,32 @@ func _ready() -> void:
 		_enter()
 	else:
 		_show_connect(NetClient.last_error)
+func _layout_mode() -> int:
+	var width := U.safe_rect(self).size.x
+	return 0 if width < 720 else (1 if width < 970 else (2 if U.is_compact(self) else 3))
+
+
+func _resize_form() -> void:
+	if not is_inside_tree() or _layout_mode() == _layout:
+		return
+	_layout = _layout_mode()
+	var message := _status.text
+	match _view:
+		View.CONNECT:
+			var url := _url.text
+			var player := _name.text
+			_show_connect(message)
+			_url.text = url
+			_name.text = player
+		View.ROOMS:
+			var code := _join_code.text
+			_show_rooms()
+			_join_code.text = code
+		View.ROOM:
+			_show_room()
+	_say(message)
+
+
 func _exit_tree() -> void:
 	for pair: Array in [[NetClient.hello_received, _on_hello], [NetClient.status_changed, _on_status],
 			[NetClient.rooms_updated, _on_rooms], [NetClient.room_updated, _on_room],
@@ -79,10 +112,10 @@ func _refresh_rooms() -> void:
 # ---------------------------------------------------------------- conexão
 func _show_connect(message := "") -> void:
 	_view = View.CONNECT
-	U.clear(self)
+	U.clear(_content)
 	var compact := U.is_compact(self)
-	var narrow := U.is_narrow(self)
-	var body := U.modal(self, "Multiplayer", 640)
+	var narrow := _layout == 0
+	var body := U.modal(_content, "Multiplayer", 640)
 	var intro := U.label(body, "Conecte-se a um servidor para jogar com outros detetives.", 15 if compact else 17, U.CREAM)
 	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if narrow:
@@ -123,11 +156,11 @@ func _show_connect(message := "") -> void:
 		_name.custom_minimum_size.x = 300 if compact else 400
 		_name.size_flags_horizontal = SIZE_EXPAND_FILL
 		form.add_child(_name)
+	_url.custom_minimum_size.y = 44 if compact else 0
+	_name.custom_minimum_size.y = 44 if compact else 0
 	_status = U.label(body, message, 15 if compact else 16, U.BRASS_LIGHT)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var actions: Container = U.flow(body, 10, 8) if compact else U.box(body, true, 14)
-	if actions is BoxContainer:
-		(actions as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+	var actions := U.footer(body)
 	U.button(actions, "Voltar", back_requested.emit, U.WALNUT)
 	var connect_button := U.button(actions, "Conectar", _connect, U.GOLD, U.sprite("icon_key"), 22)
 	connect_button.disabled = NetClient.is_reconnecting()
@@ -139,11 +172,11 @@ func _connect() -> void:
 # ---------------------------------------------------------------- lista de salas
 func _show_rooms() -> void:
 	_view = View.ROOMS
-	U.clear(self)
+	U.clear(_content)
 	var compact := U.is_compact(self)
 	var vp := U.viewport_size(self)
-	var body := U.modal(self, "Salas de investigação", 860)
-	U.label(body, "Conectado como %s" % NetClient.player_name, 14 if compact else 15, U.BRASS_LIGHT)
+	var body := U.modal(_content, "Salas de investigação", 860)
+	U.paragraph(body, "Conectado como %s" % NetClient.player_name, 14 if compact else 15, U.BRASS_LIGHT)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(0 if compact else 800, clampf(vp.y * 0.34, 130.0, 250.0) if compact else 250.0)
 	scroll.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -156,6 +189,8 @@ func _show_rooms() -> void:
 		(join_row as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
 	U.label(join_row, "Código", 15 if compact else 16, U.BRASS_LIGHT, true)
 	var code := LineEdit.new()
+	_join_code = code
+	code.custom_minimum_size.y = 44 if compact else 0
 	code.max_length = 8
 	code.placeholder_text = "ABCDE"
 	code.custom_minimum_size.x = 120 if compact else 140
@@ -167,9 +202,7 @@ func _show_rooms() -> void:
 	code.text_submitted.connect(func(_text: String) -> void: join.call())
 	_status = U.label(body, "", 15 if compact else 16, U.BRASS_LIGHT)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var actions: Container = U.flow(body, 8, 8) if compact else U.box(body, true, 14)
-	if actions is BoxContainer:
-		(actions as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+	var actions := U.footer(body)
 	U.button(actions, "Desconectar", _disconnect, U.WALNUT)
 	U.button(actions, "Atualizar", _refresh_rooms, U.WALNUT)
 	U.button(actions, "Criar sala", _command.bind("room.create"), U.GOLD, U.sprite("icon_magnifier"), 22)
@@ -186,7 +219,7 @@ func _fill_rooms() -> void:
 		var empty_lbl := U.label(_rooms_box, "Nenhuma sala aberta. Crie a primeira!", 16, U.CREAM)
 		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		return
-	var narrow := U.is_narrow(self)
+	var narrow := _layout <= 1
 	for entry: Dictionary in _rooms:
 		if narrow:
 			var card := U.panel(_rooms_box, 10, Color("#1d140ee8"))
@@ -210,23 +243,25 @@ func _fill_rooms() -> void:
 			title.custom_minimum_size.x = 250
 			title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			U.label(row, "por " + str(entry.host_name), 15, U.CREAM).custom_minimum_size.x = 150
+			var host := U.label(row, "por " + str(entry.host_name), 15, U.CREAM)
+			host.custom_minimum_size.x = 150
+			host.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			U.label(row, "%d/%d" % [entry.players, entry.max_players], 17, U.CREAM).custom_minimum_size.x = 60
 			U.label(row, "8 suspeitos" if entry.config.use_eight_suspects else "Clássico", 15, U.CREAM).custom_minimum_size.x = 100
 			U.button(row, "Entrar", _command.bind("room.join", {"code": str(entry.code)}), U.JADE)
 # ---------------------------------------------------------------- sala
 func _show_room() -> void:
 	_view = View.ROOM
-	U.clear(self)
+	U.clear(_content)
 	var room := NetClient.room
 	if room.is_empty():
 		_show_rooms()
 		return
 	var compact := U.is_compact(self)
-	var narrow := U.viewport_size(self).x < 880.0
+	var narrow := _layout <= 1
 	var is_host := NetClient.is_host()
 	var config: Dictionary = room.config
-	var body := U.modal(self, str(room.name), 1000)
+	var body := U.modal(_content, str(room.name), 1000)
 	# Código e contagem em linhas separadas: um rótulo com quebra automática dentro de uma linha
 	# horizontal fica sem largura e cresce na vertical, uma letra por linha.
 	var header := U.box(body, true, 10)
@@ -266,12 +301,10 @@ func _show_room() -> void:
 		toggle.toggled.connect(func(on: bool) -> void: _command("room.config", {"config": {key: on}}))
 	_status = U.label(body, "", 15 if compact else 16, U.BRASS_LIGHT)
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var actions: Container = U.flow(body, 10, 8) if compact else U.box(body, true, 14)
-	if actions is BoxContainer:
-		(actions as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
+	var actions := U.footer(body)
 	U.button(actions, "Sair da sala", _command.bind("room.leave"), U.WALNUT)
 	if is_host:
-		var start := U.button(actions, "Iniciar partida  (%d/%d prontos)" % [room.ready_count, MIN_READY],
+		var start := U.button(actions, ("Iniciar (%d/%d)" if narrow else "Iniciar partida  (%d/%d prontos)") % [room.ready_count, MIN_READY],
 				_command.bind("room.start"), U.GOLD, U.sprite("icon_magnifier"), 22)
 		start.disabled = not room.can_start
 		if not room.can_start:
@@ -286,7 +319,7 @@ func _show_room() -> void:
 		# Em telas estreitas as regras vão para o fim: o botão de iniciar/pronto fica sem rolar.
 		side.reparent(body, false)
 func _member_row(parent: Node, member: Dictionary, mine: bool, config: Dictionary) -> void:
-	var narrow := U.is_narrow(self)
+	var narrow := _layout == 0
 	var suspect := StringName(str(member.suspect_id))
 	var state := "Anfitrião" if member.is_host else ("Pronto" if member.ready else "Aguardando")
 	var color := U.TEAL if member.ready else U.CREAM

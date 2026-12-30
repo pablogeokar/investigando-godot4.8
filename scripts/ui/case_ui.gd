@@ -86,6 +86,8 @@ static func physical_ui_size(window: Window) -> Vector2:
 		if _web_css_size.x > 1.0 and _web_css_size.y > 1.0:
 			return _web_css_size
 	var scale := maxf(DisplayServer.screen_get_scale(), 1.0)
+	if OS.has_feature("android"):
+		scale = maxf(1.0, DisplayServer.screen_get_dpi() / 160.0)
 	var win := Vector2(window.size)
 	if win.x <= 1.0 or win.y <= 1.0:
 		return Vector2(1440.0, 900.0)
@@ -97,27 +99,13 @@ static func sync_viewport_scale(window: Window) -> float:
 	if not window or DisplayServer.get_name() == "headless":
 		return 1.0
 	var css := physical_ui_size(window)
-	var factor := 1.0
-	if css.x < 1100.0 or css.y < 620.0:
-		var base_w := 1440.0
-		var base_h := 900.0
-		var aspect := css.x / maxf(css.y, 1.0)
-		var base_aspect := base_w / base_h
-		var short_css := minf(css.x, css.y)
-		# Mantém UI legível (~0.84-1.0 CSS px por px lógico) em celulares e tablets.
-		var target_short := clampf(short_css * 1.12, 430.0, 900.0)
-		if short_css >= 680.0:
-			target_short = short_css
-		if aspect < base_aspect:
-			var unscaled_w := base_w
-			var unscaled_h := base_w / maxf(aspect, 0.25)
-			var target_w := target_short if css.x <= css.y else target_short * aspect
-			factor = clampf(unscaled_w / maxf(target_w, 360.0), 1.0, 3.6)
-			if css.y < css.x:
-				factor = clampf(unscaled_h / maxf(target_short, 380.0), 1.0, 3.2)
-		else:
-			var unscaled_h := base_h
-			factor = clampf(unscaled_h / maxf(target_short, 380.0), 1.0, 3.2)
+	# O modo expand usa a dimensão mais restritiva da resolução de referência.
+	var reference := Vector2(window.content_scale_size)
+	var factor := maxf(reference.x / css.x, reference.y / css.y)
+	var short_side := minf(css.x, css.y)
+	# O limite inferior mantém espaço para os controles até nos menores telefones.
+	factor *= minf(1.0, short_side / 375.0)
+	factor = maxf(1.0, factor)
 	if absf(window.content_scale_factor - factor) > 0.015:
 		window.content_scale_factor = factor
 	return factor
@@ -159,7 +147,7 @@ static func is_portrait(node: Node = null) -> bool:
 
 static func is_compact(node: Node = null) -> bool:
 	var vp := viewport_size(node)
-	return vp.x < 960.0 or vp.y < 600.0
+	return vp.x < 1120.0 or vp.y < 730.0
 
 
 static func is_narrow(node: Node = null) -> bool:
@@ -372,59 +360,61 @@ static func brass_plaque(parent: Node, title: String, font_size := 24, pad_h := 
 	return plaque
 
 
+static func safe_rect(node: Control, inset := 0.0) -> Rect2:
+	var margins := safe_margins(node)
+	var start := Vector2(margins.x, margins.y)
+	var end := Vector2(margins.z, margins.w)
+	return Rect2(start, (viewport_size(node) - start - end).max(Vector2.ONE)).grow(-inset)
+
+
+# A moldura tem largura definida antes de medir a altura dos textos. Somente
+# o conteúdo rola. O rodapé continua acessível inclusive com o teclado aberto.
 static func modal(parent: Node, title: String, width := 540, color := Color("#080b13c4")) -> BoxContainer:
-	var vp := viewport_size(parent)
 	var compact := is_compact(parent)
-	var margins := safe_margins(parent)
-	var avail_w := maxf(vp.x - margins.x - margins.z - (16.0 if compact else 48.0), 260.0)
-	var avail_h := maxf(vp.y - margins.y - margins.w - (16.0 if compact else 48.0), 240.0)
-	var pad := 16 if compact else 28
-	var corner := 20.0 if compact else 28.0
+	var pad := 14 if compact else 26
 	var layer := shade(parent, color)
-	var frame := ornate_panel(layer, pad, Color("#291a10f9"), corner)
-	var target_w := minf(float(width), avail_w)
-	frame.custom_minimum_size.x = target_w
-	if compact:
-		# Permite rolagem vertical em telas baixas (ex.: celular na horizontal).
-		var scroll := ScrollContainer.new()
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		scroll.custom_minimum_size = Vector2(maxf(target_w - pad * 2.0, 220.0), 0.0)
-		frame.add_child(scroll)
-		var inner := box(scroll, false, 10)
-		inner.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if not title.is_empty():
-			var head := box(inner, false, 3)
-			var lbl := label(head, title, 22, BRASS_LIGHT, true)
-			lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
-			lbl.add_theme_constant_override("shadow_offset_y", 2)
-			divider(head, false, minf(target_w * 0.56, 200.0), 16.0)
-		# Ajusta a altura máxima da moldura depois do layout.
-		var clamp_height := func() -> void:
-			if not is_instance_valid(frame) or not is_instance_valid(scroll):
-				return
-			var wanted := inner.get_combined_minimum_size().y + pad * 2.0
-			var final_h := minf(wanted, avail_h)
-			scroll.custom_minimum_size.y = maxf(final_h - pad * 2.0, 60.0)
-			frame.offset_left = -target_w * 0.5
-			frame.offset_right = target_w * 0.5
-			frame.offset_top = -final_h * 0.5
-			frame.offset_bottom = final_h * 0.5
-		inner.minimum_size_changed.connect(clamp_height)
-		anchor(frame, Control.PRESET_CENTER)
-		clamp_height.call_deferred()
-		return inner
-	anchor(frame, Control.PRESET_CENTER)
-	var body := box(frame, false, 14)
+	var frame := ornate_panel(layer, pad, Color("#291a10fc"), 18.0 if compact else 28.0)
+	var stack := box(frame, false, 8 if compact else 12)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.follow_focus = true
+	stack.add_child(scroll)
+	var body := box(scroll, false, 9 if compact else 13)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if not title.is_empty():
-		var head := box(body, false, 4)
-		var lbl := label(head, title, 30, BRASS_LIGHT, true)
+		var head := box(body, false, 3)
+		var lbl := label(head, title, 21 if compact else 29, BRASS_LIGHT, true)
 		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.65))
 		lbl.add_theme_constant_override("shadow_offset_y", 2)
-		divider(head, false, minf(target_w * 0.58, 280.0), 22.0)
+		divider(head, false, 160.0 if compact else 252.0, 14.0 if compact else 20.0)
+	var layout := func() -> void:
+		if not is_instance_valid(frame) or not frame.is_inside_tree():
+			return
+		var area := safe_rect(layer, 4.0 if is_compact(layer) else 18.0)
+		var desired_h := body.get_combined_minimum_size().y + pad * 2.0
+		if stack.get_child_count() > 1:
+			desired_h += stack.get_child(1).get_combined_minimum_size().y + stack.get_theme_constant("separation")
+		frame.size = Vector2(minf(width, area.size.x), minf(desired_h, area.size.y))
+		frame.position = (area.get_center() - frame.size * 0.5).round()
+	layer.resized.connect(layout, CONNECT_DEFERRED)
+	body.minimum_size_changed.connect(layout, CONNECT_DEFERRED)
+	stack.minimum_size_changed.connect(layout, CONNECT_DEFERRED)
+	layout.call()
+	layout.call_deferred()
 	return body
+
+
+static func footer(body: BoxContainer) -> HFlowContainer:
+	return flow(body.get_parent().get_parent(), 8, 6)
+
+
+static func paragraph(parent: Node, value: String, size := 17, color := CREAM, serif := false) -> Label:
+	var text := label(parent, value, size, color, serif)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return text
 
 
 static func label(parent: Node, value: String, size := 18, color := CREAM, serif := false) -> Label:
@@ -508,8 +498,14 @@ static func button(parent: Node, title: String, action: Callable, color := BLUE,
 	var compact := is_compact(parent)
 	node.add_theme_font_size_override("font_size", 15 if compact else 16)
 	if compact:
-		node.custom_minimum_size.y = maxf(node.custom_minimum_size.y, 44.0)
+		node.custom_minimum_size.y = 46.0
 	_apply_button_palette(node, color)
+	if compact:
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			var style := node.get_theme_stylebox(state).duplicate() as StyleBoxFlat
+			style.content_margin_left = 10
+			style.content_margin_right = 10
+			node.add_theme_stylebox_override(state, style)
 	if icon_tex:
 		node.icon = icon_tex
 		node.expand_icon = true
@@ -615,6 +611,9 @@ static func option(parent: Node, names: Array, index: int = 0) -> OptionButton:
 	var field := OptionButton.new()
 	for title: String in names:
 		field.add_item(title)
+	if is_compact(parent):
+		field.custom_minimum_size.y = 44
+		field.get_popup().add_theme_constant_override("v_separation", 22)
 	field.select(index)
 	field.focus_mode = Control.FOCUS_NONE
 	field.add_theme_font_override("font", serif_font(true))
@@ -625,6 +624,9 @@ static func option(parent: Node, names: Array, index: int = 0) -> OptionButton:
 
 static func toggle(parent: Node, title: String, enabled: bool) -> CheckButton:
 	var check := CheckButton.new()
+	if is_compact(parent):
+		check.custom_minimum_size.y = 44
+		check.add_theme_font_size_override("font_size", 14)
 	check.text = title
 	check.button_pressed = enabled
 	check.focus_mode = Control.FOCUS_NONE

@@ -5,6 +5,8 @@ const VIEWS := ["Diorama", "Isométrica", "Superior"]
 const ACCENT := Color("#e6c27f")
 const PAPER := Color("#f9edd4")
 var _world: BoardWorld
+var _tools := VBoxContainer.new()
+var _help := VBoxContainer.new()
 var _play: Button
 var _view: Button
 var _status: Label
@@ -24,9 +26,8 @@ func _ready() -> void:
 	_world = get_parent()
 	_world.game.suggestion_announced.connect(func(record: SuggestionRecord) -> void: _announcement = record)
 	_world.game.turn_started.connect(func(_id: int, _actions: Dictionary) -> void: _announcement = null)
-	var compact := get_viewport().get_visible_rect().size.x < 960.0 or get_viewport().get_visible_rect().size.y < 600.0
-	var tools := VBoxContainer.new()
-	tools.position = Vector2(12, 12) if compact else Vector2(24, 24)
+	var compact := CaseUI.is_compact(self)
+	var tools := _tools
 	tools.add_theme_constant_override("separation", 6 if compact else 8)
 	add_child(tools)
 	_play = _button(tools, "Simular partida", _world.toggle_preview)
@@ -50,12 +51,8 @@ func _ready() -> void:
 	_status.add_theme_color_override("font_shadow_color", Color.BLACK)
 	_status.add_theme_font_size_override("font_size", 15)
 	tools.add_child(_status)
-	var help := VBoxContainer.new()
+	var help := _help
 	add_child(help)
-	help.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	help.offset_right = -12 if compact else -24
-	help.offset_top = 12 if compact else 24
 	var button := _button(help, "?" if compact else "Controles   ?", _toggle_help)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_tips = Label.new()
@@ -66,10 +63,30 @@ func _ready() -> void:
 	_tips.add_theme_constant_override("line_spacing", 5 if compact else 7)
 	help.add_child(_tips)
 	_tips.hide()
+	get_viewport().size_changed.connect(_layout)
+	_title.visibility_changed.connect(_layout)
+	_layout()
+
+
+func _layout() -> void:
+	if not is_inside_tree():
+		return
+	var area := CaseUI.safe_margins(self)
+	var narrow := CaseUI.is_narrow(self)
+	_tools.position = Vector2(area.x, area.y + (55 if narrow and _title.visible else 0))
+	CaseUI.anchor(_help, Control.PRESET_TOP_RIGHT, Vector2(-area.z, area.y))
+	_title.add_theme_font_size_override("font_size", 16 if narrow else 22)
+	CaseUI.anchor(_title, Control.PRESET_CENTER_TOP, Vector2(0, area.y))
+	var width := minf(640, CaseUI.safe_rect(_suggestion).size.x - 10)
+	_suggestion.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_suggestion.custom_minimum_size.x = width
+	_suggestion.add_theme_font_size_override("font_size", 14 if CaseUI.is_compact(self) else 18)
+	CaseUI.anchor(_suggestion, Control.PRESET_CENTER_BOTTOM, Vector2(0, -area.w - 56))
 
 
 func _picker(category: CardData.Category) -> OptionButton:
 	var field := OptionButton.new()
+	field.custom_minimum_size.y = 44
 	field.focus_mode = Control.FOCUS_NONE
 	field.add_theme_stylebox_override("normal", _style(false))
 	for card: CardData in AssetRegistry.get_deck(_world.game.state.config.use_eight_suspects):
@@ -109,6 +126,7 @@ func _caption(anchor: Control.LayoutPreset, size: int, offset: float) -> Label:
 
 func _button(parent: Control, title: String, action: Callable) -> Button:
 	var button := Button.new()
+	button.custom_minimum_size = Vector2(44, 44)
 	button.text = title
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -169,6 +187,7 @@ func _process(_delta: float) -> void:
 			_show_suggestion()
 	_view.text = "Vista   ·   " + VIEWS[_world.rig.preset]
 	_play.text = "Pausar partida" if _world.running else "Simular partida"
+	_status.visible = not _choices.visible or not CaseUI.is_compact(self)
 	if _world.visiting:
 		_status.text = "Visita livre"
 	elif state.phase == GameController.TurnPhase.GAME_OVER:

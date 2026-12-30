@@ -9,6 +9,7 @@ signal online
 const U = preload("res://scripts/ui/case_ui.gd")
 var can_continue := false
 var dialog: Control
+var _help_index := 0
 
 
 func _ready() -> void:
@@ -19,10 +20,11 @@ func _ready() -> void:
 
 
 func _on_resized() -> void:
-	if dialog.get_child_count() > 0:
-		return
+	var help_open := dialog.get_child_count() > 0
 	U.clear(self)
 	_build()
+	if help_open:
+		_help(_help_index)
 
 
 func _build() -> void:
@@ -37,40 +39,37 @@ func _build() -> void:
 	logo.atlas = preload("res://assets/images/logo.png")
 	logo.region = Rect2(0, 0, 1344, 599)
 
-	var content_parent: Node = self
-	var central: BoxContainer
-	if compact:
-		var scroll := ScrollContainer.new()
-		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		add_child(scroll)
-		scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		scroll.offset_left = margins.x
-		scroll.offset_right = -margins.z
-		scroll.offset_top = margins.y
-		scroll.offset_bottom = -margins.w
-		var center_wrap := CenterContainer.new()
-		center_wrap.size_flags_horizontal = SIZE_EXPAND_FILL
-		center_wrap.size_flags_vertical = SIZE_EXPAND_FILL
-		scroll.add_child(center_wrap)
-		central = U.box(center_wrap, false, 10)
-		central.alignment = BoxContainer.ALIGNMENT_CENTER
-	else:
-		central = U.box(content_parent, false, 14)
-		U.anchor(central, PRESET_CENTER, Vector2(0, -18))
-
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	U.fill(scroll)
+	scroll.offset_left = margins.x
+	scroll.offset_right = -margins.z
+	scroll.offset_top = margins.y
+	scroll.offset_bottom = -margins.w
+	var center_wrap := CenterContainer.new()
+	center_wrap.size_flags_horizontal = SIZE_EXPAND_FILL
+	center_wrap.size_flags_vertical = SIZE_EXPAND_FILL
+	scroll.add_child(center_wrap)
+	var central := U.box(center_wrap, false, 8 if compact else 14)
+	central.alignment = BoxContainer.ALIGNMENT_CENTER
+	var landscape := vp.y < 570.0 and vp.x > 540.0
 	var max_logo_w := minf(648.0, vp.x - margins.x - margins.z - 32.0)
-	if compact and vp.y < 520.0:
-		max_logo_w = minf(max_logo_w, 300.0)
+	if landscape:
+		max_logo_w = clampf((vp.y - margins.y - margins.w - 292.0) * 2.2, 188.0, 355.0)
+	else:
+		max_logo_w = minf(max_logo_w, maxf(220, (vp.y - (480 if compact else 530)) * 2.2))
 	var logo_pic := U.picture(central, logo, Vector2(max_logo_w, max_logo_w * (289.0 / 648.0)))
 	logo_pic.size_flags_horizontal = SIZE_SHRINK_CENTER
 	var plaque := U.brass_plaque(central, "◆   EDIÇÃO  •  8 SUSPEITOS   ◆", 12 if compact else 15, 16 if compact else 26, 5 if compact else 7)
 	plaque.size_flags_horizontal = SIZE_SHRINK_CENTER
+	plaque.visible = not landscape or vp.y >= 415
 	var menu := U.ornate_panel(central, 14 if compact else 20, Color("#26180ff6"), 18.0 if compact else 26.0, U.BRASS)
 	menu.size_flags_horizontal = SIZE_SHRINK_CENTER
 	var buttons_w := minf(365.0, vp.x - margins.x - margins.z - 52.0)
 	var buttons := U.box(menu, false, 7 if compact else 9)
 	buttons.custom_minimum_size.x = buttons_w
-	if compact and vp.y < 520.0:
+	if landscape:
 		# Em paisagem de celular organiza os botões em grade de 2 colunas para caber sem rolar.
 		var grid := GridContainer.new()
 		grid.columns = 2
@@ -95,7 +94,8 @@ func _build() -> void:
 		U.button(buttons, "Como jogar", _help.bind(0), U.WALNUT, U.sprite("icon_notepad"), 22)
 		U.button(buttons, "Explorar mansão", preview.emit, U.WALNUT, CaseIcons.texture(CaseIcons.Kind.EYE, 30, U.BRASS_LIGHT), 22)
 		U.button(buttons, "Configurações", preferences.emit, U.WALNUT, U.sprite("icon_key"), 20)
-		U.button(buttons, "Sair", AudioManager.quit, U.RED)
+		if not OS.has_feature("web"):
+			U.button(buttons, "Sair", AudioManager.quit, U.RED)
 	dialog = Control.new()
 	add_child(dialog)
 	U.fill(dialog)
@@ -103,6 +103,7 @@ func _build() -> void:
 
 
 func _help(index: int) -> void:
+	_help_index = index
 	U.clear(dialog)
 	var compact := U.is_compact(dialog)
 	var body := U.modal(dialog, "Como jogar", 800)
@@ -123,7 +124,7 @@ func _help(index: int) -> void:
 		(cards as BoxContainer).alignment = BoxContainer.ALIGNMENT_CENTER
 	var illustrations := [[&"srta_rosa", &"corda", &"biblioteca"], [&"adega", &"area_da_piscina"],
 			[&"dra_verde", &"chave_inglesa", &"escritorio"], [&"coronel_brandao", &"castical", &"hall_central"]]
-	var cw := 92.0 if compact else 134.0
+	var cw := minf(92.0, (U.safe_rect(self).size.x - 98.0) / 3.0) if compact else 134.0
 	for id: StringName in illustrations[index]:
 		var card_well := U.panel(cards, 4 if compact else 6, U.PARCHMENT)
 		U.card(card_well, id, cw)
@@ -133,4 +134,4 @@ func _help(index: int) -> void:
 			"Tab   Vista      •      B   Bloco      •      Espaço   Jogar dados      •      Esc   Pausa"
 	var tips := U.label(body, tip_text, 13 if compact else 15, U.BRASS_LIGHT, true)
 	tips.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	U.button(body, "Voltar ao menu", U.clear.bind(dialog), U.WALNUT)
+	U.button(U.footer(body), "Voltar ao menu", U.clear.bind(dialog), U.WALNUT)

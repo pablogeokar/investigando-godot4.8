@@ -1,0 +1,162 @@
+extends Node
+
+const SIZES := [Vector2i(375, 665), Vector2i(844, 390), Vector2i(390, 844),
+		Vector2i(768, 1024), Vector2i(1024, 768), Vector2i(1440, 900)]
+var viewport := SubViewport.new()
+var app: InvestigationApp
+var failures := 0
+
+
+func check(condition: bool, what: String) -> void:
+	if not condition:
+		failures += 1
+		push_error("%s · %s" % [viewport.size, what])
+
+
+func _layout() -> void:
+	for i in 8:
+		await get_tree().process_frame
+
+
+func _check_bounds(stage: String) -> void:
+	var area := Rect2(Vector2.ZERO, Vector2(viewport.size)).grow(1)
+	for c: Control in app.screen.find_children("*", "Control", true, false):
+		if not c.is_visible_in_tree():
+			continue
+		var rect := c.get_global_rect()
+		if c is PanelContainer and c.get_parent() is ColorRect:
+			check(area.encloses(rect), stage + " · moldura fora da tela " + str(rect))
+		if c is Label and c.autowrap_mode != TextServer.AUTOWRAP_OFF and c.text.length() > 10:
+			check(rect.size.x > 52, stage + " · texto sem largura " + c.text)
+		if c is BaseButton and not _scrollable(c):
+			check(area.encloses(rect), stage + " · botão fora da tela " + str(c.get_path()) + str(rect))
+
+
+func _scrollable(c: Control) -> bool:
+	var parent := c.get_parent()
+	while parent != app.screen:
+		if parent is ScrollContainer:
+			return true
+		parent = parent.get_parent()
+	return false
+
+
+func _rotate(stage: String) -> void:
+	for size: Vector2i in SIZES:
+		viewport.size = size
+		await _layout()
+		_check_bounds(stage)
+
+
+func _ready() -> void:
+	viewport.size = SIZES[0]
+	viewport.own_world_3d = true
+	viewport.gui_disable_input = true
+	add_child(viewport)
+	app = preload("res://scenes/main/splash.tscn").instantiate()
+	viewport.add_child(app)
+	app.settings.config.set_value("settings", "reduce", true)
+	app.settings.apply(app.world)
+	await _rotate("abertura")
+	app.menu()
+	await _rotate("menu")
+	var menu: InvestigationMenu = app.screen.get_child(0)
+	menu._help(2)
+	await _rotate("ajuda")
+	app.open_lobby()
+	var lobby: LobbyScreen = app.screen.get_child(0)
+	lobby._name.text = "Mariana"
+	await _rotate("conexão")
+	check(lobby._name.text == "Mariana", "Nome perdido na conexão.")
+	lobby._show_rooms()
+	lobby._join_code.text = "K7P2Q"
+	await _rotate("salas")
+	check(lobby._join_code.text == "K7P2Q", "Código perdido após girar.")
+	app.setup()
+	var setup: MatchSetup = app.screen.get_child(0)
+	setup.count.select(5)
+	setup._refresh()
+	setup.seats[0].field.text = "Maria Clara de Almeida"
+	setup.rules.rosa_starts.button_pressed = true
+	await _rotate("participantes")
+	check(setup.configuration().players.size() == 8 and setup.configuration().rosa_starts
+			and setup.seats[0].field.text == "Maria Clara de Almeida", "Formulário perdido após girar.")
+	var config := setup.configuration()
+	config.seed_value = 7
+	await app.start_match(config)
+	var hud: GameHud = app.screen.get_child(0)
+	await _rotate("HUD")
+	hud._pause()
+	await _rotate("pausa")
+	hud._preferences()
+	await _rotate("configurações")
+	hud._dismiss()
+	hud._history()
+	await _rotate("histórico")
+	hud._close_drawer()
+	hud._open_notes(hud.game.state.active())
+	var notes: NotepadPanel = hud.drawer.get_child(0)
+	notes.highlight_open.button_pressed = true
+	await _rotate("bloco")
+	notes = hud.drawer.get_child(0)
+	check(notes.highlight_open.button_pressed, "Destaques do bloco perdidos após girar.")
+	hud._close_drawer()
+	hud._zoom(hud.game.state.active().hand[0])
+	await _rotate("carta")
+	hud._dismiss()
+	var curtain := PrivacyCurtain.new()
+	hud.overlay.add_child(curtain)
+	curtain.cover(hud.game.state.active(), hud._dismiss)
+	await _rotate("privacidade")
+	hud._dismiss()
+	hud._guess(true)
+	var modal: SuggestionModal = hud.overlay.get_child(0)
+	modal._shift(0, 1)
+	var selection := modal.selected.duplicate()
+	await _rotate("acusação")
+	modal._confirm()
+	await _rotate("revisão")
+	check(selection == modal.selected, "Seleção alterada após girar.")
+	hud._dismiss()
+	hud._dialog()
+	var reveal := RefutationModal.new()
+	hud.overlay.add_child(reveal)
+	var record := SuggestionRecord.new()
+	record.shown_card_id = &"corda"
+	record.suspect_id = &"srta_rosa"
+	record.weapon_id = &"corda"
+	record.room_id = &"cozinha"
+	var choices: Array[StringName] = [record.suspect_id, record.weapon_id, record.room_id]
+	reveal.choose(record, choices, func(_id: StringName) -> void: pass)
+	await _rotate("contestação")
+	CaseUI.clear(reveal)
+	reveal.reveal(record, "Maria Clara de Almeida", hud._dismiss)
+	await _rotate("prova")
+	hud._dismiss()
+	hud._execute(hud.game.roll_dice)
+	await _layout()
+	viewport.size = SIZES[0]
+	await _layout()
+	var cell: Vector2i = hud.game.movement_targets().corridor_paths.keys()[0]
+	var point := app.world.rig.camera.unproject_position(BoardLayout.grid_to_world(cell))
+	var event := InputEventScreenTouch.new()
+	event.position = point
+	event.pressed = true
+	hud._unhandled_input(event)
+	check(hud._pending_move == null, "Movimento antes de soltar o dedo.")
+	event.pressed = false
+	event.position += Vector2(30, 0)
+	hud._unhandled_input(event)
+	check(hud._pending_move == null, "Arrastar não deve selecionar.")
+	event.position = point
+	event.pressed = true
+	hud._unhandled_input(event)
+	event.pressed = false
+	hud._unhandled_input(event)
+	check(hud._pending_move == cell, "Prévia da casa tocada.")
+	await _rotate("destino")
+	AudioManager.stop()
+	await _layout()
+	if failures == 0:
+		print("Interface móvel aprovada em %d tamanhos." % SIZES.size())
+	get_tree().quit(0 if failures == 0 else 1)
