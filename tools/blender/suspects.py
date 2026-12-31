@@ -1453,7 +1453,11 @@ class Figure:
             u = (u - axis * u.dot(axis)).normalized()
             v = u.cross(axis)
             ring = []
-            fabric = coat if not bare or self.violet and k >= 3 else skin
+            # The satin glove shares the arm's vertex-colour material. Sending
+            # it to the dress weave splits the forearm into a separate GLB primitive.
+            fabric = coat if not bare else skin
+            if self.violet and k >= 3:
+                fabric = tint(coat)
             for j in range(n):
                 angle = j * 2 * pi / n
                 fold = 0
@@ -1926,7 +1930,7 @@ def generate(save_blend=False):
                 view.region_3d.view_perspective = "ORTHO"
                 view.region_3d.view_rotation = Quaternion((1, 0, 0), pi / 2)
                 view.region_3d.view_location = (0, 0, 0.90)
-                view.region_3d.view_distance = 4.05
+                view.region_3d.view_distance = 4.75
         bpy.context.view_layer.update()
         bpy.ops.wm.save_as_mainfile(
             filepath=str(Path(__file__).with_name("Personagens.blend")), compress=True

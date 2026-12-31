@@ -68,12 +68,28 @@ def check_portrait(model, name):
     color = mesh.color_attributes.active_color
     assert color, (name, "missing vertex colour")
     samples = set()
+    head = model.vertex_groups["head"].index
     for face in mesh.polygons:
         if face.material_index == index:
+            # No garment or prop may reuse UVs from the portrait sheet.
+            for i in face.vertices:
+                assert any(g.group == head and g.weight > 0.99 for g in mesh.vertices[i].groups), (
+                    name, "portrait material outside the head", i
+                )
             samples.update(face.vertices if color.domain == "POINT" else face.loop_indices)
     assert samples, (name, "empty portrait")
     paint = np.array([color.data[i].color[:3] for i in samples])
     assert paint.min() < 0.8 and paint.max() > 0.98, (name, "lost jaw tint")
+
+    for part, label in (("cloth", "Tecido_" + name), ("hair", "Fios_de_cabelo")):
+        index = mesh.materials.find(name + "_" + part)
+        assert index >= 0, (name, "missing material", part)
+        nodes = mesh.materials[index].node_tree.nodes
+        (tile,) = [n.image for n in nodes if n.type == "TEX_IMAGE"]
+        assert tile.packed_file and tile.name.split(".")[0] == label, (name, part, tile.name)
+        coords = {tuple(mesh.uv_layers.active.data[i].uv)
+                  for face in mesh.polygons if face.material_index == index for i in face.loop_indices}
+        assert len(coords) > 16, (name, "missing texture coordinates", part)
 
 
 def load_character(name):
