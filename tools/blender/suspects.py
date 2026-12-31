@@ -1766,6 +1766,12 @@ class Figure:
         suspect_hair.hair(self, width)
         return face
 
+    def surface_materials(self, face):
+        materials = ["fabric", "portrait", "jewellery", "cloth", "hair"]
+        assert materials[suspect_hair.HAIR] == "hair"
+        maps = {"portrait": face, "cloth": suspect_fabrics.weave(self), "hair": suspect_hair.fibres()}
+        return materials, maps
+
     def build(self, scene):
         self.body()
         # The hips carry the hem, buttons and belt while the upper body bows.
@@ -1804,9 +1810,7 @@ class Figure:
             v.color = c
         for loop in mesh.loops:
             uv.data[loop.index].uv = self.uv[loop.vertex_index]
-        materials = ["fabric", "portrait", "jewellery", "cloth", "hair"]
-        assert materials[suspect_hair.HAIR] == "hair"
-        maps = {"portrait": face, "cloth": suspect_fabrics.weave(self), "hair": suspect_hair.fibres()}
+        materials, maps = self.surface_materials(face)
         for m in materials:
             mat = bpy.data.materials.new(self.name + "_" + m)
             mat.use_nodes = True

@@ -87,7 +87,69 @@ class SilverHair(suspect_hair._Comb):
                 )
 
 
-class SrRico(Figure):
+class CinematicFigure(Figure):
+    """Shared A-pose and FK hierarchy of the two introductory characters."""
+
+    def arms(self, coat, skin, shoulder):
+        super().arms(coat, skin, shoulder)
+
+        # Author an A-pose in rest space. Apply the same transforms to joints
+        # and to the weighted sleeve rings, without leaving a frame-1 pose.
+        def bend(p, degrees):
+            return (
+                Matrix.Translation(p)
+                @ Matrix.Rotation(radians(degrees), 4, "Y")
+                @ Matrix.Translation(-p)
+            )
+
+        transforms = {}
+        for side, s in enumerate((-1, 1)):
+            arm, forearm, wrist = (part + str(side) for part in ("arm", "forearm", "wrist"))
+            pivot = Vector((-s * 0.19, 0, 1.35 * self.height_scale))
+            elbow = Vector(self.elbows[forearm])
+            elbow.z *= self.height_scale
+            upper = transforms[arm] = bend(pivot, s * 27)
+            lower = transforms[forearm] = upper @ bend(elbow, s * 12)
+            hand = lower @ bend(self.links[wrist][0], -s * 22)
+            arm_joint = upper @ elbow
+            self.elbows[forearm] = (arm_joint.x, arm_joint.y, arm_joint.z / self.height_scale)
+            for key, (a, b, parent) in self.links.items():
+                if key == wrist or transforms.get(parent) is hand:
+                    transforms[key] = hand
+                    self.links[key] = (hand @ a, hand @ b, parent)
+        identity = Matrix.Identity(4)
+        for i, bone in enumerate(self.parts):
+            other, w = self.blends.get(i, (None, 0))
+            if bone in transforms or other in transforms:
+                p = Vector(self.vertices[i])
+                self.vertices[i] = (transforms.get(bone, identity) @ p).lerp(
+                    transforms.get(other, identity) @ p, w
+                )
+
+    def animate(self, rig):
+        # One root for the cinematic rig. Keep the project's joint names so
+        # the exported figure can be animated using the same conventions.
+        bpy.ops.object.mode_set(mode="EDIT")
+        bones = rig.data.edit_bones
+        root = bones.new("root")
+        root.head, root.tail, root.use_deform = (0, 0, 0), (0, 0.18, 0), False
+        bones["hips"].parent = root
+        bones["spine"].parent = bones["hips"]
+        bones["hips"].tail = bones["spine"].head
+        bones["spine"].tail = (0, 0, 1.35 * self.height_scale)
+        bones["head"].head.z = 1.486 * self.height_scale
+        for s in ("0", "1"):
+            bones["leg" + s].parent = bones["hips"]
+            for a, b in [("arm", "forearm"), ("forearm", "wrist"), ("leg", "knee")]:
+                bones[a + s].tail = bones[b + s].head
+        bpy.ops.object.mode_set(mode="OBJECT")
+        rig.data.display_type = "STICK"
+
+    def pose(self, clip, t):
+        return {}
+
+
+class SrRico(CinematicFigure):
     def __init__(self):
         super().__init__("sr_rico", (1780, "252632", "c28c70"))
 
@@ -266,64 +328,6 @@ class SrRico(Figure):
             prev = ring
         self.face(prev)
         self.tube([(0, 99, 790), (0, 107, 843), (0, 113, 910), (0, 110, 954)], 1.55, "171722", 6)
-
-    def arms(self, coat, skin, shoulder):
-        super().arms(coat, skin, shoulder)
-
-        # Author an A-pose in rest space. Apply the same transforms to joints
-        # and to the weighted sleeve rings, without leaving a frame-1 pose.
-        def bend(p, degrees):
-            return (
-                Matrix.Translation(p)
-                @ Matrix.Rotation(radians(degrees), 4, "Y")
-                @ Matrix.Translation(-p)
-            )
-
-        transforms = {}
-        for side, s in enumerate((-1, 1)):
-            arm, forearm, wrist = (part + str(side) for part in ("arm", "forearm", "wrist"))
-            pivot = Vector((-s * 0.19, 0, 1.35 * self.height_scale))
-            elbow = Vector(self.elbows[forearm])
-            elbow.z *= self.height_scale
-            upper = transforms[arm] = bend(pivot, s * 27)
-            lower = transforms[forearm] = upper @ bend(elbow, s * 12)
-            hand = lower @ bend(self.links[wrist][0], -s * 22)
-            arm_joint = upper @ elbow
-            self.elbows[forearm] = (arm_joint.x, arm_joint.y, arm_joint.z / self.height_scale)
-            for key, (a, b, parent) in self.links.items():
-                if key == wrist or transforms.get(parent) is hand:
-                    transforms[key] = hand
-                    self.links[key] = (hand @ a, hand @ b, parent)
-        identity = Matrix.Identity(4)
-        for i, bone in enumerate(self.parts):
-            other, w = self.blends.get(i, (None, 0))
-            if bone in transforms or other in transforms:
-                p = Vector(self.vertices[i])
-                self.vertices[i] = (transforms.get(bone, identity) @ p).lerp(
-                    transforms.get(other, identity) @ p, w
-                )
-
-    def animate(self, rig):
-        # One root for the cinematic rig. Keep the project's joint names so
-        # the exported figure can be animated using the same conventions.
-        bpy.ops.object.mode_set(mode="EDIT")
-        bones = rig.data.edit_bones
-        root = bones.new("root")
-        root.head, root.tail, root.use_deform = (0, 0, 0), (0, 0.18, 0), False
-        bones["hips"].parent = root
-        bones["spine"].parent = bones["hips"]
-        bones["hips"].tail = bones["spine"].head
-        bones["spine"].tail = (0, 0, 1.35 * self.height_scale)
-        bones["head"].head.z = 1.486 * self.height_scale
-        for s in ("0", "1"):
-            bones["leg" + s].parent = bones["hips"]
-            for a, b in [("arm", "forearm"), ("forearm", "wrist"), ("leg", "knee")]:
-                bones[a + s].tail = bones[b + s].head
-        bpy.ops.object.mode_set(mode="OBJECT")
-        rig.data.display_type = "STICK"
-
-    def pose(self, clip, t):
-        return {}
 
     def build(self, scene):
         rig, obj = super().build(scene)
