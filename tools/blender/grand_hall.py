@@ -227,6 +227,7 @@ def build(m):
     _gallery(m)
     first = len(m.xyz)
     clock(m)
+    scale = 0.82 * 0.58  # Same tall case clock and pawn scale as the full hall.
     for i in range(first, len(m.xyz)):
         x, y, z = m.xyz[i]
-        m.xyz[i] = (0.506 * x, 1.508 + 0.551 * y, FLOOR + 0.54 * z)
+        m.xyz[i] = (scale * x, 1.508 + scale * y, FLOOR + scale * z)

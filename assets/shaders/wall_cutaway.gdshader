@@ -48,6 +48,10 @@ void fragment() {
 	float warmth = smoothstep(0.0, 0.29, paint.r - paint.b);
 	ALBEDO = paint * (1.0 + (patina - 0.26) * (0.42 + warmth * 0.52));
 	EMISSION = glow.rgb * strength;
-	ROUGHNESS = 0.74;
-	SPECULAR = 0.22;
+	// Aplique o mesmo verniz e latão dos interiores nas peças em miniatura.
+	float wood = warmth * (1.0 - smoothstep(0.55, 0.85, paint.r));
+	float gold = warmth * smoothstep(0.50, 0.85, paint.r) * smoothstep(0.23, 0.55, paint.g);
+	ROUGHNESS = clamp(0.76 - wood * 0.17 - gold * 0.35 + (patina - 0.26) * 0.33, 0.28, 0.91);
+	METALLIC = gold * 0.35;
+	SPECULAR = 0.19 + gold * 0.25;
 }

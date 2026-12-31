@@ -1,6 +1,7 @@
 class_name Pawn3D
 extends Node3D
 
+const MODEL_SCALE := 0.58
 const K = preload("res://scripts/board3d/model_kit.gd")
 var id: StringName
 var model: Node3D
@@ -22,7 +23,7 @@ func setup(card: CardData) -> void:
 	ring.visible = false
 	var scene: PackedScene = load("res://scenes/characters/%s.tscn" % id)
 	model = scene.instantiate()
-	model.scale = Vector3.ONE * 0.58
+	model.scale = Vector3.ONE * MODEL_SCALE
 	model.position.y = 0.14
 	add_child(model)
 	player = model.find_child("AnimationPlayer", true, false) as AnimationPlayer

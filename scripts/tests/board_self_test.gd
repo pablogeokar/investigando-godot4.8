@@ -42,6 +42,16 @@ func _check_weapons() -> void:
 			var prop := board.weapons[id]
 			check(prop == original[id] and prop.weapon_id == id and prop.get_parent() == room,
 					"Arma duplicada ou fora da sala " + id)
+			check(prop.scale.is_equal_approx(Vector3.ONE * Pawn3D.MODEL_SCALE),
+					"Arma fora da escala dos peões " + id)
+			var table := prop.find_child("SideTable", true, false) as MeshInstance3D
+			check(table != null, "Mesa ausente em " + room.data.id)
+			if table:
+				var bounds := table.get_aabb()
+				var foot := room.to_local(table.to_global(bounds.position))
+				var top := room.to_local(table.to_global(bounds.end))
+				check(absf(foot.y - 0.067) < 0.002 and absf(top.y - prop.position.y) < 0.002,
+						"Mesa desalinhada com o piso ou com a arma em " + room.data.id)
 			var point := Vector2(prop.position.x, prop.position.z)
 			var edge := Vector2(room.data.bounds.size) * 0.5 - point.abs()
 			check(minf(edge.x, edge.y) >= 0.36, "Arma fora da maquete " + id)

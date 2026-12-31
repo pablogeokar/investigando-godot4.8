@@ -207,9 +207,9 @@ def _pot(m, x, y, z, h, c):
         )
 
 
-def kitchen(m):
-    place(m, _island, (0, 2.62, 0))
-    place(m, _provisions, (0, 2.62, 0))
+def kitchen(m, *, island_y=2.62, sink=(5.69, 3.81), chimney=7.57):
+    place(m, _island, (0, island_y, 0))
+    place(m, _provisions, (0, island_y, 0))
     # The range and suspended hood reuse the board design, separating them vertically
     # so the hob remains at 90 cm and the extractor lip clears the cook's head.
     start = len(m.xyz)
@@ -218,8 +218,10 @@ def kitchen(m):
         x, y, h = m.xyz[i]
         if h > 1:
             m.xyz[i] = (x, y, h + 0.781)
-    m.panel((0, 7.04, 5.21), 1.174, 0.643, 4.72, "352e27", 0.026)
+    m.panel((0, 7.04, (2.85 + chimney) / 2), 1.174, 0.643, chimney - 2.85, "352e27", 0.026)
     for z in (2.92, 4.14, 5.34, 7.07):
+        if z > chimney:
+            break
         m.panel((0, 7.04, z), 1.235, 0.71, 0.061, BRASS)
     for i in range(-2, 3):
         x = 0.483 * i
@@ -228,7 +230,7 @@ def kitchen(m):
     for s in (-1, 1):
         for i, c in enumerate([f.COPPER, "3c5549", "b86635"]):
             _pot(m, s * (3.23 + i * 0.561), 6.92, 0.91, 0.204 + i * 0.051, c)
-    place(m, _sink, (5.69, 3.81, 0), yaw=-pi / 2)
+    place(m, _sink, (*sink, 0), yaw=-pi / 2)
 
 
 def _sink(m):
@@ -353,10 +355,10 @@ def _crate(m):
             _bottle(m, i * 0.103, j * 0.066, 0.074, "26352a", WINE if i % 2 else BRASS)
 
 
-def cellar(m):
+def cellar(m, *, front_row=(-3.34, 2.63)):
     for side in (-1, 1):
         _row(m, side * 3.21, 5.156, True)
-    _row(m, -3.34, 2.63, False)
+    _row(m, *front_row, False)
     place(m, _crate, (-1.184, 2.601, 0), yaw=-0.21)
     place(m, _crate, (-1.655, 2.011, 0), yaw=0.104)
     # 84 cm tasting counter, with a service shelf and raised-edge tray.

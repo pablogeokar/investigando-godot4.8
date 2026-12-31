@@ -130,22 +130,38 @@ def floor(name, w, h, pieces):
         rgb = terrazzo(x, y, 0.31, "c1b998", "e2d6ad", True)
         wash(rgb, abs(np.hypot(x, y) - 1.19) < 0.044, "65694b")
     elif name == "salao_de_festas":
-        rgb = terrazzo(x, y, 0.79, "32272a", "f1dfc0", True)
+        rgb = terrazzo(x, y, 0.632, "32272a", "f1dfc0", True)
     elif name == "adega":
         rgb = terrazzo(x, y, 0.73, "927867", "a18972")
         rgb *= np.where(abs(np.sin(8 * x) + np.cos(y * 15)) > 0.1, 1, 0.96)[:, :, None]
     elif name in ("cozinha", "area_da_piscina"):
-        rgb = terrazzo(x, y, 0.61, "d9bf9e", "e5d2b7")
+        rgb = terrazzo(x, y, 0.44, "d9bf9e", "e5d2b7")
         if name == "cozinha":
             wash(
                 rgb,
-                (abs((x + 0.305) % 0.61 - 0.305) + abs((y + 0.305) % 0.61 - 0.305)) < 0.091,
+                (abs((x + 0.22) % 0.44 - 0.22) + abs((y + 0.22) % 0.44 - 0.22)) < 0.062,
                 "524135",
             )
+        else:
+            frame = np.maximum(abs(x) - 1.56, abs(y - 0.68) - 1.46)
+            wash(rgb, (frame > 0.123) & (frame < 0.166), "44666b")
     else:
-        rgb = parquet(x, y)
-        if name != "sala_de_jantar":
-            carpet(rgb, x, y + 0.16, w * 0.373, h * 0.358, name == "biblioteca")
+        rgb = parquet(x * 1.31, y * 1.31)
+        rx, ry, center = {
+            "sala_de_jantar": (2.17, 1.14, -0.075),
+            "sala_de_musica": (2.98, 1.64, -0.32),
+            "biblioteca": (2.73, 1.61, -0.26),
+            "escritorio": (1.96, 1.44, -0.2),
+            "quarto_principal": (1.94, 1.48, -0.056),
+        }[name]
+        carpet(
+            rgb,
+            x / 0.58,
+            (y - center) / 0.58,
+            rx / 0.58,
+            ry / 0.58,
+            name in ("biblioteca", "sala_de_jantar"),
+        )
     distance = np.minimum(w / 2 - abs(x), h / 2 - abs(y))
     rgb *= np.clip(0.65 + 0.42 * distance, 0.62, 1)[:, :, None]
     rgb *= contact(pieces, w, h)[:, :, None]

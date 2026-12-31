@@ -278,8 +278,6 @@ def build(m):
     _walls(m)
     _canopy(m)
     for side in [-1, 1]:
-        _chair(m, side * 2.022, 1.038)
-        _chair(m, side * 2.15, -0.818)
         for i, (x, y, h) in enumerate(
             [
                 (2.43, 1.875, 1.51),

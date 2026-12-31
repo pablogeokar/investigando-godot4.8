@@ -2,7 +2,6 @@
 
 from itertools import pairwise
 from math import cos, pi, sin, tau
-from random import Random
 
 from scenery import LIGHT
 
@@ -240,32 +239,19 @@ def paneling(m, l, r, y, h, color, wood):
 
 
 def library(m, l, r, y, h):
-    shelves = max(2, int(h / 0.342))
-    width = r - l
-    columns = max(1, round(width / 1.18))
-    cell = width / columns
-    rng = Random(490)
-    box(m, (l + r) / 2, y - 0.256, h / 2, width, 0.036, h - 0.099, INK)
-    for i in range(columns + 1):
-        x = l + i * cell
-        box(m, x, y - 0.397, h / 2, 0.093, 0.345, h, WALNUT)
-        box(m, x, y - 0.57, h / 2, 0.038, 0.017, h - 0.06, TRIM)
-    for j in range(shelves + 1):
-        box(m, (r + l) / 2, y - 0.415, 0.121 + (h - 0.222) * j / shelves, width, 0.326, 0.071, OAK)
-    for i in range(columns):
-        for j in range(shelves):
-            z = 0.158 + j * (h - 0.222) / shelves
-            x = l + 0.051 + i * cell
-            while x + 0.078 < l + (i + 1) * cell - 0.049:
-                w = rng.uniform(0.083, 0.127)
-                height = (h - 0.222) / shelves - rng.uniform(0.088, 0.146)
-                c = rng.choice(
-                    ["624a36", "442e22", "722f20", "353333", "1b3d39", "58281e", "885837"]
-                )
-                box(m, x + w / 2, y - 0.415, z + height / 2, w - 0.006, 0.237, height, c)
-                if rng.random() < 0.74:
-                    box(m, x + w / 2, y - 0.536, z + height - 0.057, w - 0.02, 0.009, 0.021, BRASS)
-                x += w
+    # interior_walls imports the underlying masonry and hardware from this module.
+    # Delay importing the shared book spines until both modules are initialized.
+    from interior_walls import _place, _stacks
+
+    with _place(m, l, y - 0.085, 0.067, 0.6, 0.88, 0.64):
+        _stacks(m, 0, (r - l) / 0.6, (h - 0.067) / 0.64)
+    for z, depth, height, c in [
+        (0.12, 0.547, 0.106, OAK),
+        (h - 0.036, 0.568, 0.068, WALNUT),
+        (h, 0.573, 0.018, GILT),
+        (h + 0.031, 0.61, 0.046, TRIM),
+    ]:
+        box(m, (l + r) / 2, y - depth / 2, z, r - l + 0.052, depth, height, c)
 
 
 def balustrade(m, l, r, y, tall):
@@ -356,91 +342,167 @@ def cellar_door(m, y):
     box(m, 0, y - 0.123, 1.005, 0.18, 0.057, 0.243, BRASS)
 
 
+FLOOR = 0.067
+SCALE = 0.58
+COUNTER = FLOOR + 0.91 * SCALE
+
+
 def bottle_rack(m, x, y):
-    box(m, x, y - 0.225, 0.882, 1.32, 0.071, 1.648, INK)
-    for s in [-1, 1]:
-        box(m, x + s * 0.651, y - 0.44, 0.885, 0.076, 0.48, 1.66, OAK)
-    for j in range(6):
-        z = 0.145 + j * 0.312
-        box(m, x, y - 0.44, z, 1.37, 0.482, 0.066, TRIM)
-        if j == 5:
-            break
-        for i in range(5):
-            px = x + (i - 2) * 0.241
-            c = ["2c3927", "221719", "462026"][(i + 2 * j) % 3]
-            m.rail([(px, y - 0.314, z + 0.14), (px, y - 0.586, z + 0.14)], 0.107, c, 8)
-            m.rail([(px, y - 0.577, z + 0.14), (px, y - 0.676, z + 0.14)], 0.045, c, 6)
-            oval(m, px, y - 0.679, z + 0.14, 0.079, 0.079, GILT if i % 3 else "89372b")
-    box(m, x, y - 0.44, 1.784, 1.447, 0.517, 0.099, OAK)
+    from interior_walls import _place, _wine_rack
+
+    # Two narrow bays flanking the gate, each with two sets of five shelves.
+    for side in (-1, 1):
+        for level in (0, 1):
+            with _place(m, x + 0.345 * side, y - 0.089, 0.043 + level * 0.745, 0.47, 0.51, 0.419):
+                _wine_rack(m)
+    box(m, x, y - 0.309, 0.102, 1.405, 0.326, 0.075, OAK)
+    box(m, x, y - 0.311, 1.574, 1.414, 0.334, 0.044, TRIM)
+    box(m, x, y - 0.311, 1.603, 1.412, 0.339, 0.014, GILT)
 
 
 def kitchen(m, y):
-    for s in [-1, 1]:
-        x = s * 2.491
-        box(m, x, y - 0.802, 0.547, 2.371, 1.065, 0.979, OAK)
-        for j in range(3):
-            dx = x + 0.758 * (j - 1)
-            box(m, dx, y - 1.356, 0.57, 0.726, 0.069, 0.819, WALNUT)
-            box(m, dx, y - 1.402, 0.57, 0.642, 0.034, 0.73, TRIM)
-            box(m, dx, y - 1.443, 0.783, 0.101, 0.071, 0.066, BRASS)
-        box(m, x, y - 0.78, 1.046, 2.393, 1.158, 0.108, "bc9268")
-        for z in [1.53, 2.033]:
-            box(m, x, y - 0.36, z, 2.39, 0.34, 0.064, OAK)
-        for j in range(5):
-            dx = x + 0.442 * (j - 2)
-            for k in range(2 + j % 3):
-                m.turn(
-                    (dx, y - 0.361, 1.568 + k * 0.059),
-                    [(0, 0.127), (0.046, 0.185), (0.066, 0.18)],
-                    IVORY if j % 2 else STONE,
-                    10,
+    """Enamel splashback and pantry flanking the stove. Leave a 1.58-square opening."""
+    for s in (-1, 1):
+        x = s * 2.277
+        box(
+            m,
+            x,
+            y - 0.489,
+            (COUNTER + FLOOR - 0.043) / 2,
+            2.931,
+            0.413,
+            COUNTER - FLOOR - 0.043,
+            WALNUT,
+        )
+        m.panel((x, y - 0.50, COUNTER - 0.0215), 2.974, 0.466, 0.043, IVORY)
+        for i in range(8):
+            u = x + (i - 3.5) * 0.365
+            box(m, u, y - 0.698, 0.332, 0.353, 0.026, 0.40, OAK)
+            box(m, u, y - 0.715, 0.332, 0.304, 0.015, 0.342, TRIM)
+            box(m, u, y - 0.735, 0.465, 0.046, 0.038, 0.029, GILT)
+        # A single face per glazed tile keeps the rear elevation economical.
+        box(m, x, y - 0.244, 1.326, 2.974, 0.028, 1.505, STONE)
+        for i in range(12):
+            u = x + (i - 5.5) * 0.246
+            for j in range(6):
+                z = 0.719 + 0.246 * j
+                color = ["c7baa0", "e3d7b8", "ded0b1"][(i * j + 3 * j + i) % 3]
+                corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+                m.face(
+                    [m.point((u + a * 0.12, y - 0.26, z + b * 0.12), color) for a, b in corners],
+                    color,
                 )
-            if j % 2:
-                m.rail(
-                    [
-                        (dx - 0.158, y - 0.305, 1.476),
-                        (dx - 0.158, y - 0.484, 1.476),
-                        (dx - 0.158, y - 0.484, 1.368),
-                    ],
-                    0.017,
-                    BRASS,
-                    6,
-                )
+                if j == 4:
+                    m.face(
+                        [
+                            m.point(
+                                (
+                                    u + 0.085 * cos(k * pi / 2),
+                                    y - 0.264,
+                                    z + 0.085 * sin(k * pi / 2),
+                                ),
+                                "536760",
+                            )
+                            for k in range(4)
+                        ],
+                        "536760",
+                    )
+        for z in [1.644, 2.211]:
+            h = FLOOR + SCALE * z
+            box(m, x, y - 0.372, h, 2.823, 0.23, 0.028, OAK)
+            for j in range(9):
+                u = x + (j - 4) * 0.293
+                # Closed stack with rolled rims, no hidden bases between plates.
+                profile = [(0, 0.053)]
+                for k in range(2 + j % 3):
+                    profile.extend([(k * 0.021 + 0.016, 0.088), (k * 0.021 + 0.021, 0.074)])
+                m.turn((u, y - 0.38, h + 0.014), profile, IVORY if j % 2 else "597376", 8)
+        sconce(m, x, y - 0.285, 1.757)
+        for i in (-2, -1, 1, 2):
+            for j, (r, c) in enumerate(
+                [(0.332, STONE), (0.298, IVORY), (0.229, "657565"), (0.171, IVORY)]
+            ):
+                oval(m, x + 0.55 * i, y - 0.275 - j * 0.005, 1.95, r, r, c)
+
+
+def _buffet(m, y):
+    from interior_walls import BACK, _place, _sideboard
+
+    with _place(m, 0, y - 0.205 - BACK * SCALE, FLOOR, SCALE, SCALE, SCALE * 0.91 / 1.16):
+        _sideboard(m)
+    for side in (-1, 1):
+        for i, color in enumerate(["223f34", "682832", INK]):
+            x = side * (1.241 + 0.09 * i)
+            p = (x, y - 0.464, COUNTER)
+            m.turn(p, [(0, 0.024), (0.115, 0.024), (0.141, 0.009), (0.178, 0.009)], color, 8)
+            m.turn(p, [(0.041, 0.025), (0.091, 0.025)], IVORY, 8, caps=False)
+            m.turn(p, [(0.163, 0.01), (0.185, 0.011)], GILT, 8)
+        p = (2.314 * side, y - 0.464, COUNTER)
+        m.turn(p, [(0, 0.079), (0.039, 0.063), (0.136, 0.105), (0.198, 0.063)], "184639", 12)
+        m.turn(p, [(0.19, 0.073), (0.208, 0.075)], GILT, 12)
+        for j in range(7):
+            a = j * tau / 7
+            m.turn(
+                (p[0] + 0.097 * cos(a), p[1] + 0.097 * sin(a), COUNTER + 0.188),
+                [(0, 0.035), (0.083, 0.069), (0.135, 0.029)],
+                [SILK, IVORY, "9f3548"][j % 3],
+                7,
+            )
+        m.turn(p, [(0.197, 0.071), (0.33, 0.085), (0.39, 0.037)], SILK, 8)
+
+
+def _sunburst(m, y):
+    for i, c in enumerate([WALNUT, GILT, TRIM, "643038"]):
+        box(m, 0, y - 0.204 - 0.017 * i, 1.504, 2.935 - i * 0.061, 0.018, 1.31 - i * 0.061, c)
+    z = 1.683
+    for i in range(32):
+        a = i * tau / 32
+        r = 0.379 if i % 2 else 0.304
+        m.face(
+            [
+                m.point((rad * cos(t), y - 0.281, z + rad * sin(t)), GILT)
+                for rad, t in [(0.148, a - 0.08), (r, a), (0.148, a + 0.08)]
+            ],
+            GILT,
+        )
+    for i, (d, c) in enumerate([(0.379, BRASS), (0.338, GILT), (0.281, "9e8870")]):
+        oval(m, 0, y - 0.288 - i * 0.007, z, d, d, c)
 
 
 def rear_decor(m, key, y):
+    from interior_walls import _place, _portrait, window
+
     if key in ("salao_de_festas", "sala_de_musica"):
         for s in [-1, 1]:
-            casement(m, 2.245 * s, y - 0.18)
+            with _place(m, 2.245 * s, y - 0.18, 0, 1, 1, 1):
+                window(m)
             for x in [1.07, 3.43]:
                 sconce(m, x * s, y - 0.19, 1.461)
         if key == "sala_de_musica":
             fireplace(m, 0, y - 0.201)
         else:
-            art(m, 0, y - 0.204, 1.454, 1.16, 1.086)
+            _portrait(m, 0, y - 0.204, 1.454, 1.16, 1.086, 0)
             chandelier(m, y - 0.18)
     elif key == "biblioteca":
         fireplace(m, -2.39, y - 0.199)
-        for l, r in [(-3.779, -3.272), (-1.516, -1.086), (0.108, 3.825)]:
+        # Leave the full 1.24-wide door header and the hinge sweep clear.
+        for l, r in [(-3.779, -3.317), (-1.454, -1.18), (0.18, 3.825)]:
             library(m, l, r, y, 2.277)
     elif key == "sala_de_jantar":
         for i in range(-1, 2):
-            art(m, 1.412 * i, y - 0.183, 1.548, 0.897, 1.084)
+            _portrait(m, 1.412 * i, y - 0.183, 1.548, 0.897, 1.084, i + 1)
         for x in [-2.13, -0.713, 0.713, 2.13]:
             sconce(m, x, y - 0.18, 1.355)
-        box(m, 0, y - 0.415, 0.532, 4.18, 0.406, 0.891, OAK)
-        for i in range(-2, 3):
-            box(m, i * 0.806, y - 0.647, 0.553, 0.754, 0.048, 0.678, WALNUT)
-            box(m, i * 0.806, y - 0.674, 0.553, 0.672, 0.036, 0.597, TRIM)
-            box(m, i * 0.806, y - 0.718, 0.73, 0.11, 0.067, 0.045, BRASS)
-        box(m, 0, y - 0.481, 1.004, 4.273, 0.551, 0.081, TRIM)
+        _buffet(m, y)
     elif key == "escritorio":
-        library(m, 0.129, 2.699, y, 1.446)
+        library(m, 0.18, 2.699, y, 1.446)
         art(m, 1.486, y - 0.17, 1.838, 1.413, 0.604, False)
-        art(m, -1.88, y - 0.188, 1.82, 1.34, 0.664, False)
+        library(m, -2.691, -1.18, y, 1.446)
+        _portrait(m, -1.88, y - 0.188, 1.82, 0.64, 0.564, 2)
     elif key == "quarto_principal":
+        _sunburst(m, y)
         for s in [-1, 1]:
-            art(m, s * 2.319, y - 0.221, 1.393, 0.879, 1.059)
+            _portrait(m, s * 2.319, y - 0.221, 1.393, 0.879, 1.059, int(s > 0))
             sconce(m, s * 2.976, y - 0.177, 1.41)
     elif key == "adega":
         cellar_door(m, y)
@@ -500,7 +562,7 @@ def build(m, room):
             for x in [-1.021, 1.021]:
                 sconce(m, x, y - 0.181, 1.357)
         elif outside and key == "biblioteca":
-            library(m, -2.13, 1.663, y + 0.25, 2.22)
+            library(m, -2.13, 1.663, y, 2.22)
         for j in range(first_light, len(m.lamps)):
             x, v, z = m.lamps[j]
             m.lamps[j] = (ny * x + nx * v, -nx * x + ny * v, z)

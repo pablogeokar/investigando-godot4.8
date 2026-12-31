@@ -121,7 +121,7 @@ def _atlas_set(m):
     m.turn((2.538, -0.174, 0.344), [(0, 0.063), (0.104, 0.042)], BRASS, 12)
 
 
-def desk(m, library):
+def desk(m, library, *, console=(-4.388, 5.095), palm=(-5.34, 3.31)):
     y = 3.33
     for s in (-1, 1):
         _cabinet(m, 0.892 * s, y, 0.93)
@@ -160,9 +160,9 @@ def desk(m, library):
             )
         m.turn((0.676, y - 0.14, 0.777), [(0, 0.033), (0.012, 0.031)], f.RUBY, 10)
         place(m, _safe, (3.425, 4.59, 0), yaw=-0.31)
-        place(m, sc.console, (-4.388, 5.095, 0), (0.79, 0.76, 1), 0.38)
-        place(m, lambda p: f.bouquet(p, 0, 0, 0), (-4.388, 5.095, 0.768), (0.88,) * 3)
-        place(m, sc.palm, (-5.34, 3.31, 0), (0.742,) * 3)
+        place(m, sc.console, (*console, 0), (0.79, 0.76, 1), 0.38)
+        place(m, lambda p: f.bouquet(p, 0, 0, 0), (*console, 0.768), (0.88,) * 3)
+        place(m, sc.palm, (*palm, 0), (0.742,) * 3)
 
 
 def _valance(m):

@@ -29,6 +29,9 @@ import conservatory
 import grand_hall
 import inlays
 import mansion_walls
+import miniature_atriums
+import miniature_displays
+import miniature_rooms
 import miniatures
 import scenery as sc
 
@@ -116,9 +119,9 @@ def room_water(scene, name, mats):
                 second = np.minimum(second, np.maximum(d, distance))
                 distance = np.minimum(distance, d)
         rgb = inlays.color("4797a4") + 0.32 * np.exp(-14 * (second - distance))[:, :, None]
-        return [
-            plane(scene, "Piscina", 3.12, 2.92, 0.074, textured(surface("Reflexos", rgb), 0.23))
-        ]
+        water = plane(scene, "Piscina", 3.12, 2.92, 0.074, textured(surface("Reflexos", rgb), 0.23))
+        water.location.y = miniature_atriums.POOL_Y
+        return [water]
     if name not in ("jardim_de_inverno", "hall_central"):
         return []
     m = sc.Piece()
@@ -134,19 +137,19 @@ def room_water(scene, name, mats):
     return [painted(scene, m, "Água da fonte", mats)]
 
 
-def export_room(scene, name, objects):
+def export_model(path, objects):
     for obj in objects:
         obj.select_set(True)
     bpy.context.view_layer.objects.active = objects[0]
     result = bpy.ops.export_scene.gltf(
-        filepath=str(OUT / (name + ".glb")),
+        filepath=str(path),
         use_selection=True,
         use_active_scene=True,
         export_animations=False,
         export_vertex_color="MATERIAL",
     )
     if "FINISHED" not in result:
-        raise RuntimeError(name)
+        raise RuntimeError(path)
     for obj in objects:
         obj.select_set(False)
 
@@ -160,7 +163,10 @@ def miniature(scene, room, mats, ink, center, w, h):
         conservatory.build(walls)
     else:
         mansion_walls.build(walls, room)
-    props = miniatures.assemble(name)
+    props = miniature_rooms.assemble(name)
+    positions = miniature_displays.anchors(
+        room, walls, props, miniature_rooms.SCALE, miniature_rooms.FLOOR
+    )
     rgb = inlays.floor(name, w, h, [walls, props])
     walls.panel((0, 0, -0.03), w, h, 0.18, "46281b", 0.034)
     objects = [
@@ -180,12 +186,21 @@ def miniature(scene, room, mats, ink, center, w, h):
         objects.append(glass.mesh(scene, "Canopy", [mat]))
     # Empty markers let Godot place glow sprites on the same bulbs as the studio lights.
     markers = []
-    for position in getattr(walls, "lamps", []):
-        marker = bpy.data.objects.new("Sconce", None)
-        scene.collection.objects.link(marker)
-        marker.location = position
-        markers.append(marker)
-    export_room(scene, name, objects + markers)
+    for kind, points in (("Sconce", getattr(walls, "lamps", [])), ("TableLamp", props.lamps)):
+        for position in points:
+            marker = bpy.data.objects.new(kind, None)
+            scene.collection.objects.link(marker)
+            marker.location = position
+            markers.append(marker)
+    # Store each table's surface in the same coordinate system as the furniture.
+    for index, position in enumerate(positions):
+        slot = bpy.data.objects.new(f"Evidence_{name}_{index}", None)
+        slot.empty_display_type = "CIRCLE"
+        slot.empty_display_size = miniature_displays.RADIUS * miniature_rooms.SCALE
+        slot.location = position
+        scene.collection.objects.link(slot)
+        objects.append(slot)
+    export_model(OUT / (name + ".glb"), objects + markers)
     for marker in markers:
         bulb = bpy.data.lights.new("Âmbar", "POINT")
         bulb.energy = 4.5
@@ -429,6 +444,13 @@ def generate():
         w, h = b["x1"] - x + 1, b["z1"] - z + 1
         occupied.update((i, j) for i in range(x, x + w) for j in range(z, z + h))
         miniature(scene, room, mats, ink, Vector((x + w / 2 - 14, 14 - z - h / 2, 0)), w, h)
+    # Keep one editable original. Godot only instantiates tables for present weapons.
+    table = sc.Piece()
+    miniature_displays.table(table)
+    display = painted(scene, table, "SideTable", mats)
+    export_model(board.OUT / "mesa_de_provas.glb", [display])
+    display.hide_render = True
+    display.hide_set(True)
     board_surface(scene, occupied, mats)
     fittings(scene, layout, mats, gilt)
     studio(scene, layout)

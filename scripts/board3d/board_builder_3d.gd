@@ -4,78 +4,8 @@ extends Node3D
 const K = preload("res://scripts/board3d/model_kit.gd")
 const DOOR = preload("res://scenes/board3d/door_3d.tscn")
 
-# Altura da superfície em coordenadas locais. No piso, acrescentamos uma mesa lateral.
-const FLOOR := 0.067
-const TABLE_HEIGHT := 0.56
-const TRAY_HEIGHT := 0.055
-const WEAPON_SLOTS := {
-	&"jardim_de_inverno": [
-		Vector3(-1.55, FLOOR, 0), Vector3(1.08, FLOOR, 1.35),
-		Vector3(-1.08, FLOOR, -1.13), Vector3(1.08, FLOOR, -1.13),
-		Vector3(-1.08, FLOOR, 1.35), Vector3(0, FLOOR, -1.47),
-		Vector3(0, FLOOR, 1.45), Vector3(-1.68, FLOOR, -1.76),
-	],
-	&"salao_de_festas": [
-		Vector3(3.16, FLOOR, -0.44), Vector3(-2.54, FLOOR, 0.82),
-		Vector3(2.83, FLOOR, -1.6), Vector3(1.86, FLOOR, -1.6),
-		Vector3(0.87, FLOOR, -1.6), Vector3(-0.17, FLOOR, -1.52),
-		Vector3(-2.54, FLOOR, 1.78), Vector3(3.16, FLOOR, 1.52),
-	],
-	&"sala_de_musica": [
-		Vector3(0.31, FLOOR, 0.31), Vector3(-1.78, FLOOR, -0.85),
-		Vector3(-0.85, FLOOR, -0.85), Vector3(0.03, FLOOR, -0.85),
-		Vector3(-1.89, FLOOR, 1.96), Vector3(2.49, FLOOR, 1.93),
-		Vector3(-1.81, FLOOR, -1.85), Vector3(2.73, FLOOR, -1.81),
-	],
-	&"area_da_piscina": [
-		Vector3(-2.35, FLOOR, 0.64), Vector3(2.13, FLOOR, -1.27),
-		Vector3(-2.33, FLOOR, -0.18), Vector3(-2.25, FLOOR, -0.99),
-		Vector3(2.22, FLOOR, 2.14), Vector3(1.32, FLOOR, 2.14),
-		Vector3(-2.33, FLOOR, 2.28), Vector3(0.42, FLOOR, 2.14),
-	],
-	&"sala_de_jantar": [
-		Vector3(2.77, FLOOR, 0.05), Vector3(-2.72, FLOOR, 0.49),
-		Vector3(2.77, FLOOR, -0.89), Vector3(2.77, FLOOR, 0.85),
-		Vector3(-2.7, FLOOR, 1.34), Vector3(2.13, FLOOR, 1.39),
-		Vector3(-2.72, FLOOR, -1.28), Vector3(-1.81, FLOOR, -1.28),
-	],
-	&"adega": [
-		Vector3(0, FLOOR, 0.42), Vector3(0, FLOOR, -0.52),
-		Vector3(-2.06, 1.05, 0.69), Vector3(-1.15, 1.05, 0.69),
-		Vector3(-2.06, 1.05, -0.75), Vector3(2.06, 1.05, -0.75),
-		Vector3(-1.15, 1.05, -0.75), Vector3(1.15, 1.05, -0.75),
-	],
-	&"quarto_principal": [
-		Vector3(-2.27, FLOOR, 0.53), Vector3(2.16, FLOOR, 0.58),
-		Vector3(-2.27, FLOOR, 1.4), Vector3(2.16, FLOOR, 1.4),
-		Vector3(-0.45, FLOOR, 1.62), Vector3(0.45, FLOOR, 1.62),
-		Vector3(-1.33, FLOOR, 1.62), Vector3(1.33, FLOOR, 1.62),
-	],
-	&"biblioteca": [
-		Vector3(-1.93, FLOOR, 0.52), Vector3(1.62, FLOOR, 1.2),
-		Vector3(2.53, FLOOR, 1.2), Vector3(-2.86, FLOOR, 0.66),
-		Vector3(-2.96, FLOOR, -0.39), Vector3(0.56, FLOOR, 1.25),
-		Vector3(3.32, FLOOR, 1.24), Vector3(-1.83, FLOOR, -0.73),
-	],
-	&"escritorio": [
-		Vector3(1.97, FLOOR, -0.05), Vector3(-1.98, FLOOR, 0.16),
-		Vector3(-1.97, FLOOR, 1.17), Vector3(-1.06, FLOOR, 1.21),
-		Vector3(-0.18, FLOOR, 1.21), Vector3(-0.14, FLOOR, 2.02),
-		Vector3(-1.99, FLOOR, -0.63), Vector3(-1.06, FLOOR, 2.02),
-	],
-	&"cozinha": [
-		Vector3(1.78, 1.215, 0.48), Vector3(-2.93, FLOOR, 0.84),
-		Vector3(3.24, 1.119, 0.6), Vector3(3.24, 1.119, -0.29),
-		Vector3(3.24, 1.119, -1.18), Vector3(-2.93, FLOOR, -1.42),
-		Vector3(-1.46, FLOOR, 1.98), Vector3(1.46, FLOOR, 1.98),
-	],
-	&"hall_central": [
-		Vector3(-1.68, FLOOR, 1.1), Vector3(1.68, FLOOR, 1.1),
-		Vector3(-2.7, FLOOR, 1.08), Vector3(2.7, FLOOR, 1.08),
-		Vector3(-2.6, FLOOR, 2.24), Vector3(2.6, FLOOR, 2.24),
-		Vector3(-1.68, FLOOR, 2.24), Vector3(1.68, FLOOR, 2.24),
-	],
-}
+const DISPLAY := preload("res://assets/models/board/mesa_de_provas.glb")
+
 var corridor_cells: Array[Vector2i] = []
 var tiles := MultiMeshInstance3D.new()
 var rooms: Dictionary[StringName, RoomExterior3D] = {}
@@ -188,33 +118,14 @@ func _sync_weapons(locations: Dictionary[StringName, StringName]) -> void:
 			prop.weapon_id = id
 			room.add_child(prop)
 			weapons[id] = prop
-			_add_weapon_base(prop)
+			prop.scale = Vector3.ONE * Pawn3D.MODEL_SCALE
+			K.decor(prop, DISPLAY, Vector3.ZERO)
 		var weapon := weapons[id]
 		if weapon.get_parent() != room:
 			weapon.reparent(room, false)
 		var slot: int = used.get(room_id, 0)
-		var point: Vector3 = WEAPON_SLOTS[room_id][slot]
-		var on_floor := point.y == FLOOR
-		weapon.get_node("SideTable").visible = on_floor
-		weapon.position = point + Vector3.UP * (TRAY_HEIGHT + (TABLE_HEIGHT if on_floor else 0.0))
+		weapon.position = room.weapon_slots[slot]
 		used[room_id] = slot + 1
-
-
-func _add_weapon_base(prop: WeaponProp3D) -> void:
-	var kit := K.new()
-	kit.disc(Vector3.DOWN * 0.0325, 0.72, 0.045, K.BRASS)
-	kit.disc(Vector3.DOWN * 0.006, 0.64, 0.012, Color("#b7996e"))
-	kit.build(prop)
-	var table := Node3D.new()
-	table.name = "SideTable"
-	table.position.y = -TRAY_HEIGHT - TABLE_HEIGHT
-	prop.add_child(table)
-	kit.disc(Vector3.UP * 0.036, 0.53, 0.072, K.WOOD)
-	kit.disc(Vector3.UP * 0.09, 0.37, 0.05, K.BRASS)
-	kit.disc(Vector3.UP * 0.3, 0.18, 0.4, Color("#854523"))
-	kit.disc(Vector3.UP * 0.44, 0.29, 0.07, K.BRASS)
-	kit.disc(Vector3.UP * 0.516, 0.7, 0.088, K.WOOD)
-	kit.build(table)
 
 
 func _process(_delta: float) -> void:

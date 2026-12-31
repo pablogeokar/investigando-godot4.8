@@ -17,6 +17,7 @@ const FURNITURE := {
 	&"cozinha": preload("res://assets/models/mansion/cozinha.glb"),
 	&"hall_central": preload("res://assets/models/mansion/hall_central.glb"),
 }
+var weapon_slots: Array[Vector3] = []
 var data: RoomData
 var hatch: SecretHatch
 var plaque := Node3D.new()
@@ -42,6 +43,11 @@ func setup(room: RoomData) -> void:
 	position = BoardLayout.grid_to_world(room.bounds.position) + Vector3(_x - 0.5, 0, _z - 0.5)
 	var model := K.decor(self, FURNITURE[room.id], Vector3.ZERO)
 	model.name = "Furniture"
+	for i in range(8):
+		var slot := model.get_node("Evidence_%s_%d" % [room.id, i]) as Node3D
+		weapon_slots.append(slot.position)
+	for marker: Node3D in model.find_children("TableLamp*", "Node3D", false, false):
+		Atmosphere.halo(marker, Vector3.ZERO, Vector2.ONE * 0.74, Color(Atmosphere.AMBER, 0.34), 0.04)
 	_finish(model.get_node("Walls_" + str(room.id)) as MeshInstance3D, true)
 	_finish(model.get_node("Furnishings_" + str(room.id)) as MeshInstance3D, false)
 	for marker: Node3D in model.find_children("Sconce*", "Node3D", false, false):
@@ -64,7 +70,7 @@ func setup(room: RoomData) -> void:
 			_glass_opacity = _glass.albedo_color.a
 			roof.material_override = _glass
 		&"area_da_piscina":
-			K.surface(self, Vector3(0, 0.074, 0), Vector2(3.12, 2.92), WATER)
+			K.surface(self, Vector3(0, 0.074, -0.68), Vector2(3.12, 2.92), WATER)
 		&"biblioteca", &"sala_de_musica":
 			var x := -2.39 if room.id == &"biblioteca" else 0.0
 			Atmosphere.halo(self, Vector3(x, 0.51, -_z + 0.66), Vector2(1.4, 1.19),
