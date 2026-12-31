@@ -14,20 +14,22 @@ from mathutils import Quaternion, Vector
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import suspect_fabrics
 import suspect_faces
 import suspect_hair
+import suspect_tailoring
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/models/characters"
 # Height, tailoring and complexion. Face profiles are in suspect_faces.
 CARDS = {
-    "coronel_brandao": (1800, "594b31", "b98769"),
-    "delegado_moura": (1780, "997246", "ab7455"),
+    "coronel_brandao": (1800, "554933", "af7859"),
+    "delegado_moura": (1780, "917859", "aa7054"),
     "dona_branca": (1700, "ecd9b6", "e3b396"),
     "dra_verde": (1720, "215237", "d7a17e"),
     "madame_violeta": (1740, "481c3d", "dfaa86"),
-    "professor_lima": (1770, "68432a", "c69473"),
-    "sr_marinho": (1790, "192539", "c49476"),
+    "professor_lima": (1770, "77553a", "bd8869"),
+    "sr_marinho": (1790, "192539", "bf8c6c"),
     "srta_rosa": (1710, "82151b", "e0ab89"),
 }
 GOLD, PEARL, INK, IVORY = "ce9b52", "ffedca", "20191a", "f0dfbf"
@@ -52,7 +54,7 @@ class Figure:
         complexion = CARDS[name][2]
         self.skin = tint(complexion)
         self.polished = set()
-        self.tweed = set()
+        self.cloth = set()
         self.lapel = tint(CARDS[name][1], 1.17)
         self.links = {}
         self.axes = {}
@@ -87,15 +89,16 @@ class Figure:
         )
         self.bone = "spine"
 
-    def point(self, v, color, uv=(0, 0)):
+    def point(self, v, color, uv=(0, 0), cloth=False):
         x, y, z = v
         if self.bone == "head":
             z = 1478 + (z - 1500) * 1.04
             y += 10
         self.vertices.append((-x * 0.001, y * 0.001, z * self.height_scale * 0.001))
-        if self.professor and color in (CARDS[self.name][1], self.lapel):
-            self.tweed.add(len(self.uv))
-            uv = ((x + 0.55 * y) / 44, (z + 0.65 * y) / 44)
+        if self.bone != "head" and (cloth or color == CARDS[self.name][1]):
+            self.cloth.add(len(self.uv))
+            # Rest-space weave follows the animated garment, even on slanted lapels.
+            uv = ((x + 0.32 * y) / 96, (z + 0.16 * y) / 96)
         self.uv.append(uv)
         if color in (
             GOLD,
@@ -118,7 +121,7 @@ class Figure:
         if not material:
             if indices[0] in self.polished:
                 material = 2
-            elif indices[0] in self.tweed:
+            elif all(i in self.cloth for i in indices):
                 material = 3
         self.materials.append(material)
 
@@ -183,34 +186,47 @@ class Figure:
         skin = self.skin
         for s in (-1, 1):
             x = s * (width - 2)
-            self.oval(x, -2, ear_z, 13, 16, 28, skin)
-            self.oval(x + s * 11, 0, ear_z, 3, 10, 17, tint(CARDS[self.name][2], 0.68))
+            # Helix, scapha and concha share a dished surface turned towards the cheek.
+            contour = [(6, -23), (12, -14), (16, 1), (18, 14), (14, 24), (6, 29),
+                       (-3, 28), (-11, 24), (-15, 15), (-15, 5), (-12, -6),
+                       (-9, -18), (-5, -24), (1, -26)]
+
+            def pinna(u, z, depth):
+                return (x + s * (.48 * u + .88 * depth + .09 * z),
+                        -.88 * u + .48 * depth + 2, ear_z + z)
+
+            prev = None
+            for scale, depth, tone in [
+                (.56, -7, .68), (.92, -2, .85), (1, 5, .93), (.95, 10, 1.02),
+                (.84, 12, 1.04), (.74, 9, .75), (.58, 10, .87), (.42, 8, .71), (.25, 5, .50),
+            ]:
+                ring = []
+                for u, z in contour:
+                    lobule = max(0, min(1, (-z - 7) / 12))
+                    d = depth + (12 - depth) * lobule * .48
+                    col = tuple(v * tone * warmth for v, warmth in zip(skin, (1, .88, .84))) + (1,)
+                    ring.append(self.point(pinna(u * scale, z * scale, d), col))
+                if s < 0:
+                    ring.reverse()
+                if prev:
+                    self.link(prev, ring)
+                else:
+                    self.face(ring[::-1])
+                prev = ring
+            self.face(prev)
+            self.oval(*pinna(-9, -4, 11), 3, 4, 6, skin, 8)
             self.tube(
-                [
-                    (x + s * 9, 10, ear_z + 5),
-                    (x + s * 9, 9, ear_z + 19),
-                    (x + s * 8, -4, ear_z + 24),
-                    (x + s * 9, -14, ear_z + 10),
-                    (x + s * 10, -10, ear_z - 9),
-                    (x + s * 9, 1, ear_z - 19),
-                ],
-                [2, 4, 4, 4, 3, 2],
-                skin,
+                [pinna(u, z, 9) for u, z in [(-10, 4), (-6, 8), (-2, 9), (4, 5)]],
+                [1.1, 2.5, 2.3, .85], skin, 6,
             )
-            # Lobule, tragus and an inner antihelix.
-            self.oval(x + s * 10, 8, ear_z - 4, 4, 5, 7, skin)
             self.tube(
-                [
-                    (x + s * 13, y, ear_z + z)
-                    for y, z in [(1, -11), (-5, -4), (-6, 7), (0, 14), (4, 12)]
-                ],
-                [1, 2.3, 2.2, 1.7, 0.8],
-                skin,
+                [pinna(u, z, 11) for u, z in [(0, -13), (5, -8), (6, 4), (2, 11), (-3, 15)]],
+                [1.1, 2.1, 2.2, 1.9, .8], skin, 6,
             )
             if self.woman:
                 px = x + s * 7
-                py = 41 if self.rosa else 29 if self.violet else 23
-                self.oval(x, 17, ear_z - 14, 10, min(23, py - 9), 13, skin)
+                py = 34 if self.rosa else 26 if self.violet else 19
+                self.oval(x, 12, ear_z - 16, 7, min(17, py - 8), 10, skin)
                 self.tube([(x, 5, ear_z - 20), (px, py, ear_z - 21)], 2, GOLD)
                 self.oval(px, py, ear_z - 21, 7, 5, 7, GOLD)
                 self.oval(px, py + 4, ear_z - 21, 5, 4, 5, PEARL if not self.violet else "7c3685")
@@ -230,6 +246,15 @@ class Figure:
                         ],
                         PEARL if not self.violet else "7c3685",
                     )
+                    if self.violet:
+                        edge = [
+                            (px + dx, py + 3, ear_z + dz)
+                            for dx, dz in [(0, -30), (4, -35), (7, -41), (7, -46),
+                                           (4, -50), (0, -51), (-4, -50), (-7, -46),
+                                           (-7, -41), (-4, -35), (0, -30)]
+                        ]
+                        self.tube(edge, .98, GOLD, 5)
+                        self.oval(px - 1.7, py + 6.3, ear_z - 40, 1.3, .8, 2, "e2a5cf", 6)
 
     def lock(self, points, widths, color, sides):
         curve = []
@@ -262,10 +287,10 @@ class Figure:
             (1435, 111, 83, 85),
             (1444, 82, 75, 79),
             (1456, 65, 65, 70),
-            (1472, 56, 59, 63),
-            (1490, 53, 56, 59),
-            (1510, 54, 56, 59),
-            (1530, 54, 55, 62),
+            (1472, 50 if self.woman else 55, 57, 63),
+            (1490, 46 if self.woman else 52, 53, 59),
+            (1510, 47 if self.woman else 53, 54, 59),
+            (1530, 49 if self.woman else 54, 55, 62),
             (1550, 52, 50, 64),
             (1570, 47, 43, 62),
             (1584, 39, 39, 55),
@@ -332,24 +357,27 @@ class Figure:
                 pleat = max(0, 1 - z / 1100) if skirt else 0
                 fold = cos(12 * t + 0.3 * sin(z / 180 + 3 * t))
                 scale = 1 + pleat * (0.05 * fold + 0.015 * cos(24 * t))
-                if z >= 1456 or (dress and z >= 1240):
-                    shadow = 0.97 - 0.27 * max(0, min(1, (z - 1444) / 48))
+                bare = z >= 1456 or (dress and z >= 1240)
+                if bare:
+                    shadow = 0.92 - 0.34 * max(0, min(1, (z - 1444) / 48))
+                    if dress and b > 0:
+                        # Clavicle and the two tendons that lead from jaw to sternum.
+                        tendon = abs(x) - 14 - (z - 1410) * .34
+                        shadow += .065 * exp(-(tendon / 10) ** 2 - ((z - 1440) / 55) ** 2)
+                        shadow -= .126 * exp(-((z - 1407 - abs(x) * .10) / 7) ** 2)
+                        shadow += .084 * exp(-((z - 1394 - abs(x) * .12) / 9) ** 2)
                     color = tuple(c * shadow for c in self.skin[:3]) + (1,)
                 else:
                     seam = 1 - 0.20 * exp(-(((abs(a) - 0.68) / 0.067) ** 2)) * max(
                         0, 1 - abs(z - 1060) / 425
                     )
-                    color = (
-                        coat
-                        if self.professor
-                        else tint(coat, shade * (1 + 0.28 * pleat * fold) * seam)
-                    )
+                    color = tint(coat, shade * (1 + 0.28 * pleat * fold) * seam)
                 # Skip interior vertices of the arm openings. Only the boundary
                 # is shared between the chest and the first ring of the sleeve.
                 if 1278 < z < 1424 and (12 <= j <= 20 or 44 <= j <= 52):
                     ring.append(None)
                     continue
-                ring.append(self.point((x * scale, depth * scale, level), color))
+                ring.append(self.point((x * scale, depth * scale, level), color, cloth=not bare))
                 if 1190 < z < 1444 and abs(a) > 0.68:
                     amount = 0.17 * min(1, (z - 1190) / 88, (1444 - z) / 38, (abs(a) - 0.68) / 0.20)
                     self.blends[ring[-1]] = ("arm" + str(int(a > 0)), amount)
@@ -388,13 +416,13 @@ class Figure:
         def trim(coords, c, offset=5, radius=2):
             self.tube([surface(x, z, offset) for x, z in coords], radius, c, 6)
 
-        def weave(rows, c, lift, texture=None):
+        def weave(rows, c, lift):
             # Crosswise strips follow the underlying garment at a fixed offset.
             # Sample between anchor rows so a lapel never slices through
             # the chest, even where the curvature changes at the collarbone.
             dense = [rows[0]]
             for a, b in pairwise(rows):
-                count = 1 if texture else 1 + int((b[0] - a[0]) / 18)
+                count = 1 + int((b[0] - a[0]) / 18)
                 for k in range(1, count + 1):
                     dense.append(tuple(v + (w - v) * k / count for v, w in zip(a, b)))
             prev = None
@@ -402,25 +430,21 @@ class Figure:
                 ring = []
                 for j in range(9):
                     u = j / 8
-                    uv = (0, 0)
-                    if texture:
-                        a, b, h = texture[i]
-                        uv = ((a + (b - a) * u) / 345, 1 - h / 460)
                     rgb = tint(c) if isinstance(c, str) else c
                     shadow = 0.78 + 0.28 * sin(u * pi)
                     if c == self.skin:
-                        shadow = 0.97 - 0.27 * max(0, min(1, (z - 1444) / 48))
+                        shadow = 0.92 - 0.34 * max(0, min(1, (z - 1444) / 48))
                     fabric = tuple(v * shadow for v in rgb[:3]) + (1,)
-                    if self.professor and c == self.lapel:
-                        fabric = c
                     ring.append(
                         self.point(
-                            surface(l + (r - l) * u, z, lift + 2.5 * sin(u * pi)), fabric, uv
+                            surface(l + (r - l) * u, z, lift + 2.5 * sin(u * pi)),
+                            fabric,
+                            cloth=c == self.lapel,
                         )
                     )
                 if i:
                     for j in range(8):
-                        self.face((prev[j], prev[j + 1], ring[j + 1], ring[j]), int(bool(texture)))
+                        self.face((prev[j], prev[j + 1], ring[j + 1], ring[j]))
                 prev = ring
 
         def stud(x, z, radius, base, face, lift):
@@ -505,10 +529,10 @@ class Figure:
                         path = [
                             (-s * 45, -130, 1304 - 13 * k),
                             (s * 97, -114, 1319 - 13 * k),
-                            (s * 168, -74, 1325 - 13 * k),
-                            (s * 211, -33, 1320 - 13 * k),
-                            (s * 220, 22, 1310 - 13 * k),
-                            (s * 196, 64, 1299 - 13 * k),
+                            (s * 179, -74, 1325 - 13 * k),
+                            (s * 229, -39, 1320 - 13 * k),
+                            (s * 244, 17, 1310 - 13 * k),
+                            (s * 216, 66, 1299 - 13 * k),
                         ]
                         path.extend(
                             surface(s * x, z - 13 * k, 10)
@@ -614,7 +638,8 @@ class Figure:
             if self.white or self.doctor:
                 weave(
                     [
-                        (1120, -16, 16),
+                        (1067, -2, 2),
+                        (1120, -24, 24),
                         (1278, -61, 61),
                         (1350, -68, 68),
                         (1405, -81, 81),
@@ -649,7 +674,10 @@ class Figure:
                     shirt,
                     4,
                 )
-                tie = "292735" if self.marine else "36261f"
+                # The two leaves of the turned collar frame a small V at the throat.
+                weave([(1411, -3, 3), (1435, -26, 26), (1454, -46, 46),
+                       (1462, -51, 51)], self.skin, 6)
+                tie = "222335" if self.marine else "2e211b"
                 weave(
                     [
                         (1124, -3, 3),
@@ -662,7 +690,8 @@ class Figure:
                     8,
                 )
                 self.loft(
-                    [(1381, 14, 10, 0, 116), (1408, 25, 13, 0, 108), (1420, 20, 10, 0, 102)],
+                    [(1381, 14, 10, 0, 116), (1390, 17, 12, 0, 115),
+                     (1408, 24, 13, 0, 108), (1416, 22, 12, 0, 106), (1424, 13, 8, 0, 101)],
                     tie,
                     12,
                 )
@@ -683,16 +712,7 @@ class Figure:
                             (1252, 41 * s, 76 * s),
                             (1298, 66 * s, 78 * s),
                         ]
-                        sample = None
-                        if self.professor:
-                            sample = [
-                                (183, 192, 297),
-                                (183, 192, 289),
-                                (183, 192, 281),
-                                (180, 187, 272),
-                                (178, 181, 268),
-                            ]
-                        weave(layers, vest, 12, sample)
+                        weave(layers, "9a7350" if self.professor else vest, 12)
                         trim(
                             [
                                 (s * x, z)
@@ -841,16 +861,6 @@ class Figure:
                                 6,
                             )
                     trim([(s * 82, 1362), (s * 94, 1362)], GOLD, 26, 1.6)
-                # Retain the exact order and colours of the ribbon bar on the card.
-                weave(
-                    [(1184, 75, 156), (1198, 75, 156), (1210, 75, 156)],
-                    coat,
-                    23,
-                    [(185, 229, 292), (185, 229, 285), (185, 229, 280)],
-                )
-                weave(
-                    [(1210, 98, 133), (1219, 98, 133)], coat, 24, [(199, 217, 281), (199, 217, 276)]
-                )
                 trim(
                     [
                         (75, 1184),
@@ -986,6 +996,8 @@ class Figure:
             if not self.white:
                 self.oval(*surface(0, 1333, 10), 12, 8, 17, GOLD)
                 self.oval(*surface(0, 1333, 16), 8, 6, 12, "981834" if self.rosa else "7c3685")
+
+        suspect_tailoring.detail(self, surface, coat)
 
     def body(self):
         coat = CARDS[self.name][1]
@@ -1373,13 +1385,7 @@ class Figure:
             self.tube([(-89, 168, 1177), (42, 195, 1088)], 1.3, "8f6539", 6)
             self.tube([(-198, 195, 1023), (-90, 166, 1177)], 6, IVORY)
             label = [(-104, 192, 1077), (-35, 204, 1031), (-12, 198, 1064), (-81, 187, 1110)]
-            self.face(
-                [
-                    self.point(p, IVORY, (u / 345, 1 - v / 460))
-                    for p, (u, v) in zip(label, [(140, 310), (170, 332), (180, 319), (150, 297)])
-                ],
-                1,
-            )
+            suspect_tailoring.case_label(self, label)
 
     def sleeve(self, side, shoulder, elbow, wrist, coat, skin):
         """Sweep one surface through each bent arm, weighting the elbow arc."""
@@ -1779,9 +1785,9 @@ class Figure:
             v.color = c
         for loop in mesh.loops:
             uv.data[loop.index].uv = self.uv[loop.vertex_index]
-        materials = ["fabric", "portrait", "jewellery"]
-        if self.tweed:
-            materials.append("tweed")
+        materials = ["fabric", "portrait", "jewellery", "cloth", "hair"]
+        assert materials[suspect_hair.HAIR] == "hair"
+        maps = {"portrait": face, "cloth": suspect_fabrics.weave(self), "hair": suspect_hair.fibres()}
         for m in materials:
             mat = bpy.data.materials.new(self.name + "_" + m)
             mat.use_nodes = True
@@ -1790,9 +1796,13 @@ class Figure:
             bsdf.inputs["Roughness"].default_value = 0.27 if m == "jewellery" else 0.72
             if m == "jewellery":
                 bsdf.inputs["Metallic"].default_value = 0.48
-            if m == "portrait":
+            if m in maps:
+                if m == "hair":
+                    bsdf.inputs["Roughness"].default_value = 0.68
+                elif m == "cloth":
+                    bsdf.inputs["Roughness"].default_value = 0.48 if self.violet or self.rosa else 0.81
                 tex = nodes.new("ShaderNodeTexImage")
-                tex.image = face
+                tex.image = maps[m]
                 tex.location = (-830, 140)
                 vertex = nodes.new("ShaderNodeVertexColor")
                 vertex.layer_name = "paint"
@@ -1810,23 +1820,9 @@ class Figure:
                 mat.node_tree.links.new(
                     next(s for s in mul.outputs if s.type == "RGBA"), bsdf.inputs[0]
                 )
-            elif m == "tweed":
-                # A packed, seamless herringbone weave for Lima's jacket.
-                # Texture coordinates follow the cloth in the rest pose.
-                tex = nodes.new("ShaderNodeTexImage")
-                tex.image = bpy.data.images.new("espinha_peixe", width=96, height=96, alpha=False)
-                pixels = []
-                for y in range(96):
-                    for x in range(96):
-                        diagonal = y + abs(x % 48 - 24)
-                        yarn = 0.91 + 0.13 * cos(diagonal * pi / 4) + 0.05 * sin(x * pi / 2)
-                        pixels.extend([0.46 * yarn, 0.32 * yarn, 0.21 * yarn, 1])
-                tex.image.pixels.foreach_set(pixels)
-                tex.image.pack()
             else:
                 tex = nodes.new("ShaderNodeVertexColor")
                 tex.layer_name = "paint"
-            if m != "portrait":
                 mat.node_tree.links.new(tex.outputs[0], bsdf.inputs[0])
             mesh.materials.append(mat)
         for p, i in zip(mesh.polygons, self.materials):
@@ -1930,7 +1926,7 @@ def generate(save_blend=False):
                 view.region_3d.view_perspective = "ORTHO"
                 view.region_3d.view_rotation = Quaternion((1, 0, 0), pi / 2)
                 view.region_3d.view_location = (0, 0, 0.90)
-                view.region_3d.view_distance = 2.25
+                view.region_3d.view_distance = 4.05
         bpy.context.view_layer.update()
         bpy.ops.wm.save_as_mainfile(
             filepath=str(Path(__file__).with_name("Personagens.blend")), compress=True

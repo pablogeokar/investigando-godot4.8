@@ -38,9 +38,9 @@ STUDIES = {
         (261, 321, 355, 442),
         (312, 518),
         ((181, 378), (173, 398), (190, 402), (239, 399)),
-        (73, 0.81, 0.80, 30, 106),
-        (10, 16, 70, 14, 41, 25),
-        (3.6, 7.2, 5.3, 3.8),
+        (74, 0.85, 0.86, 30.6, 106),
+        (10.5, 14.7, 69, 14.3, 40, 26.7),
+        (3.2, 7.4, 4.4, 3.3),
     ),
     "delegado_moura": Study(
         1,
@@ -49,9 +49,9 @@ STUDIES = {
         (235, 302, 358, 434),
         (293, 521),
         ((154, 373), (152, 391), (172, 397), (206, 330)),
-        (80, 1.01, 1.08, 31.7, 110),
-        (15, 20, 70, 18, 42, 31),
-        (7, 4.5, 3, 7.2),
+        (79, .98, .98, 31.7, 111),
+        (15.6, 19.2, 71, 18, 43, 31),
+        (6.4, 5.1, 3.5, 6.4),
     ),
     "dra_verde": Study(
         2,
@@ -60,9 +60,9 @@ STUDIES = {
         (267, 324, 360, 416),
         (311, 492),
         ((184, 368), (170, 390), (195, 404), (253, 382)),
-        (72, 0.82, 0.84, 30.5, 109),
-        (11, 15.8, 70, 13, 40, 24),
-        (3.4, 5.7, 5.3, 3.1),
+        (73.5, .86, .86, 30.5, 109),
+        (11.7, 15.1, 70, 13.9, 40, 24.8),
+        (3.6, 6.3, 4.1, 3.6),
     ),
     "sr_marinho": Study(
         3,
@@ -71,9 +71,9 @@ STUDIES = {
         (164, 222, 293, 414),
         (222, 503),
         ((144, 346), (124, 363), (119, 354), (126, 331)),
-        (78, 0.94, 1, 31.6, 112),
-        (14, 19, 72, 16, 43, 30),
-        (5.8, 5.8, 3.1, 5.7),
+        (78.5, .96, .93, 32, 112),
+        (14.6, 19.8, 71.5, 16.6, 43, 31),
+        (5.4, 6.5, 3.1, 6.3),
     ),
     "coronel_brandao": Study(
         4,
@@ -82,9 +82,9 @@ STUDIES = {
         (149, 210, 289, 407),
         (207, 497),
         ((137, 344), (120, 356), (116, 350), (121, 334)),
-        (81, 1, 0.98, 32, 115),
-        (16, 21.5, 72, 17, 44, 33),
-        (7.5, 6.1, 3, 6.9),
+        (81, .97, .94, 32, 115),
+        (16.5, 21, 70, 17.6, 43, 33),
+        (7.8, 6.6, 3.2, 7.2),
     ),
     "dona_branca": Study(
         5,
@@ -93,9 +93,9 @@ STUDIES = {
         (161, 203, 265, 414),
         (201, 494),
         ((139, 337), (117, 356), (115, 341), (145, 302)),
-        (75, 0.89, 0.82, 30, 107),
-        (10.6, 16, 71, 15, 41, 26),
-        (3.7, 6, 3.5, 3.6),
+        (76, .92, .84, 30.7, 107),
+        (11.2, 15.7, 69.8, 14.6, 40, 26.7),
+        (3.4, 7, 3.6, 4),
     ),
     "professor_lima": Study(
         6,
@@ -104,9 +104,9 @@ STUDIES = {
         (247, 310, 355, 418),
         (301, 503),
         ((162, 374), (152, 394), (170, 405), (206, 389)),
-        (77, 0.90, 0.97, 32.2, 112),
-        (15.3, 21, 69, 16, 42, 27),
-        (5, 5, 3, 4.6),
+        (76, .925, .92, 32, 112),
+        (16.8, 20.2, 68.5, 16.4, 42, 28.5),
+        (5.6, 5.6, 2.8, 5.2),
     ),
     "srta_rosa": Study(
         7,
@@ -115,9 +115,9 @@ STUDIES = {
         (272, 327, 368, 410),
         (314, 489),
         ((190, 370), (174, 400), (195, 412), (264, 397)),
-        (72, 0.79, 0.77, 30.3, 108),
-        (9.2, 15.5, 70, 13.3, 42, 24.5),
-        (3.4, 6.5, 6.4, 3.6),
+        (73, .79, .78, 31, 107),
+        (9.7, 14.9, 69.5, 14.3, 41.5, 25.5),
+        (3.1, 6.9, 5.4, 3.5),
     ),
 }
 
@@ -142,12 +142,12 @@ def outline(study, h):
     w, front, back = stations(
         h,
         (
-            (0, 0.23 * chin, 77, 45),
-            (3, 0.412 * chin, 84, 28),
-            (9, 0.557 * chin + 0.018, 88, 8),
-            (17, 0.58 * jaw + 0.11, 89, -10),
-            (30, 0.64 * jaw + 0.142, 88, -31),
-            (47, 0.648 * jaw + 0.223, 91, -54),
+            (0, 0.256 * chin, 77, 46),
+            (3, 0.418 * chin, 83, 29),
+            (9, 0.54 * chin + 0.018, 87, 8),
+            (17, 0.56 * jaw + 0.118, 88, -10),
+            (30, 0.64 * jaw + 0.143, 89, -31),
+            (47, 0.648 * jaw + 0.235, 91, -54),
             (67, 0.392 * jaw + 0.532, 91, -72),
             (88, 0.98, 90, -88),
             (99, 1, 89, -94),
@@ -167,6 +167,19 @@ def outline(study, h):
     return width * w, front, back
 
 
+def eyelids(study, u):
+    """Same almond opening for the sculpt and for the pigmented lash line."""
+    _, _, _, eye, level = study.skull
+    width, opening, slope = (
+        (15.2, 5.2, 1.65), (14.2, 3.85, .25), (14.6, 5.3, .82), (14, 4.25, .55),
+        (14, 3.85, .2), (14.3, 4.65, .28), (14.2, 4.35, .35), (15.6, 5.3, 1.92),
+    )[study.cell]
+    t = (u - eye) / width
+    chord = np.maximum(0, 1 - t * t)
+    line = level - .85 + slope * t
+    return t, line + opening * chord * (1 - .14 * t), line - opening * .79 * chord
+
+
 def surface(study, x, h, b, front, back):
     """Continuous relief, down to the lids, alae, cupid's bow and mental fold."""
     _, _, _, eye, level = study.skull
@@ -180,30 +193,42 @@ def surface(study, x, h, b, front, back):
         return np.exp(-(((u - cx) / rx) ** 2 + ((h - ch) / rh) ** 2))
 
     # The lower jaw turns up behind the chin. Keep the under-chin plane continuous.
-    z = h + 7.2 * (1 - b) ** 1.42 * np.maximum(0, 1 - h / 89) ** 2
+    z = h + 8.5 * (1 - b) ** 1.42 * np.maximum(0, 1 - h / 89) ** 2
     f = cheek * 0.73 * g(40, level - 21, 24, 22) - (1.2 if chin < 4 else 2.3) * g(51, 62, 14, 17)
     f += 2.4 * g(16, 48, 24, 19) + chin * g(0, 16, 23, 12) - 2.2 * g(0, mouth - 13, 19, 5.6)
-    f -= 0.87 * g(wing + 6 + (apex - h) * 0.45, apex - 11, 4, 15)
+    mature = study.cell in (1, 3, 4, 5, 6)
+    f -= (1.65 if mature else .71) * g(wing + 4 + (apex - h) * .44, apex - 12, 3.8, 15)
+    f += 1.65 * g(47, level - 14, 14, 10) - 1.05 * g(59, level + 4, 9, 14)
+    f -= (2.8 if mature else .8) * g(44, 54, 12, 23)
+    f -= 1.05 * g(0, 15, 3.6, 6.4) if study.cell in (1, 4, 6) else 0
     # Recessed orbit, raised eyeball, upper lid margin and infraorbital rim.
     arch = level + 13 + 3.2 * np.sin((u - 17) / 11)
+    if study.cell in (1, 4):
+        arch += .18 * (u - eye)
+        f -= 1.5 * g(4 + .2 * (h - level - 10), level + 16, 2.1, 7)
     f += ridge * g(eye - 2, arch, 24, 8.6) + 2.3 * g(8, level + 11, 8, 9)
-    f -= 7.6 * g(eye, level + 1.7, 20, 11)
-    f += 5.7 * g(eye, level, 12, 6.1)
-    lid = level + 5.1 - 0.023 * (u - eye) ** 2 + 0.05 * (u - eye)
-    f += 1.3 * g(eye, lid, 14, 1.85) - 1.25 * g(eye, lid + 3, 14, 2.1)
-    f += 1.45 * g(eye, level - 6 + 0.017 * (u - eye) ** 2, 13, 2.1)
+    _, lid, lower = eyelids(study, u)
+    f -= 8.8 * g(eye, level + 1.7, 20, 12)
+    f += 7.8 * g(eye, level, 12.5, 7.7)
+    f += 1.54 * g(eye, lid + .65, 14, 1.75) - 1.52 * g(eye, lid + 3.5, 15, 2)
+    f += 1.33 * g(eye, lower - .8, 13, 1.85)
+    if mature:
+        f += 1.3 * g(eye, lower - 5.5, 12, 3.6) - .9 * g(eye, lower - 9, 13, 2.1)
     # Distinct nasal dorsum, lateral cartilages, nostrils and columella.
     f += bridge * g(0, apex + 19, 10.7, 23.5) + 4 * g(0, level, 12.5, 16)
-    f += tip * 0.86 * g(0, apex, wing * 0.99, 11.6)
-    f += 8.6 * g(wing * 0.81, apex - 2.7, 6.2, 6.4) - 2.7 * g(wing, apex + 3.5, 3.6, 7)
-    f -= 3.6 * g(wing * 0.57, apex - 6.2, 3.9, 2.6) + 1.9 * g(0, apex - 10, 14, 3.9)
-    f += 1.4 * g(4, apex - 14, 2.4, 6.4)
+    f += tip * .81 * g(0, apex, wing * .84, 12.4)
+    f += 2.75 * g(0, apex - 2.2, 7.4, 5.1) + 3.1 * g(0, apex - 6.5, 3.8, 5.4)
+    f += 9.3 * g(wing * .83, apex - 3.5, 6.2, 6.4) - 2.4 * g(wing + 1, apex + 2, 3.5, 7)
+    f -= 4.3 * g(wing * .56, apex - 6.9, 3.8, 2.9) + 1.9 * g(0, apex - 11, 14, 4.2)
+    f += 1.25 * g(4, apex - 14, 2.4, 6.4)
     # Distinguish the upper lip from the lower pad and dimple the corners.
-    parting = mouth + 0.8 * np.sin(u / 4) + 1.3 * (u / half) ** 2
+    smile = (1.8, -1.5, 1.4, .35, -.65, 2.9, .56, 1.4)[study.cell]
+    parting = mouth + .66 * np.sin(u / 4) + smile * (u / half) ** 2
     f += fullness * (
         g(0, parting + 3.9, half * 0.84, 4.2) + 0.96 * g(0, parting - 4, half * 0.67, 4.5)
     )
-    f -= 1.5 * g(0, parting, half * 0.87, 1.55) + 1.9 * g(half, mouth + 1, 3.6, 3.6)
+    f += .96 * g(5, parting + 5.4, 4, 3)
+    f -= 1.3 * g(0, parting, half * .87, 1.4) + 2 * g(half, mouth + smile, 3.6, 3.6)
     if study.cell in (1, 3, 4):
         # The swept moustache grows out from the philtrum, with curled ends on Brandão.
         reach = {1: 34, 3: 33, 4: 38}[study.cell]
@@ -272,6 +297,79 @@ RESOLUTION = 512
 
 def pigment(angle, h):
     return (1 - ease(0.87, 1.51, abs(angle))) * ease(-0.5, 17, h) * (1 - ease(157, 190, h))
+
+
+def eyes(study, paint, x, h):
+    """Resolve the tiny irises, moist rims and upper lashes in the illustration."""
+    _, _, _, eye, level = study.skull
+    # Iris colours and gaze in local millimetres. Keep the catchlights on the
+    # same side on both eyes, even where the cheek was mirrored.
+    iris, gaze = (
+        ((.37, .23, .16), -.75), ((.35, .26, .19), -.5),
+        ((.34, .23, .16), -.5), ((.29, .29, .26), .25),
+        ((.30, .24, .15), .4), ((.37, .30, .20), .7),
+        ((.31, .35, .24), -.7), ((.37, .22, .13), -1.1),
+    )[study.cell]
+    select = (abs(abs(x) - eye) < 22) & (abs(h - level) < 13)
+    u = x[select]
+    z = np.broadcast_to(h, x.shape)[select]
+    base = paint[select]
+    t, top, bottom = eyelids(study, abs(u))
+    visible = ease(-.32, .92, np.minimum(top - z, z - bottom)) * (1 - ease(.86, 1, abs(t)))
+    dx = u - np.sign(u) * eye - gaze
+    dz = z - level
+    r = np.hypot(dx, dz)
+    angle = np.arctan2(dz, dx)
+    radius = 5.75 if study.cell in (0, 2, 7) else 5.38
+    fibres = .065 * np.sin(29 * angle + .36 * r) + .041 * np.cos(17 * angle - .6 * r)
+    glow = .78 + .47 * ease(2, -3.8, dz) + fibres
+    disc = np.array(iris) * glow[:, None]
+    ink = np.array([.075, .048, .043])
+    disc = mix(disc, ink, ease(radius - 1.4, radius - .12, r))
+    disc = mix(ink, disc, ease(2.24, 3.05, r))
+    sclera = np.array([.91, .834, .74]) * (.71 + .28 * ease(0, 5, top - z) - .21 * t**2)[:, None]
+    glass = mix(disc, sclera, ease(radius - .22, radius + .55, r))
+    base = mix(base, glass, visible * .75)
+    light = np.hypot(dx + 1.8, dz - 1.9)
+    base = mix(base, np.array([1, .992, .93]), visible * (1 - ease(.41, 1.36, light)))
+    kohl = study.cell in (0, 7)
+    edge = (.95 if kohl else .68) + .38 * t
+    lashes = np.exp(-((z - top - .4) / edge) ** 2) * (1 - ease(.82, 1.08, abs(t)))
+    base = mix(base, ink, lashes * (.91 if kohl else .73))
+    water = np.exp(-((z - bottom + .65) / .58) ** 2) * (1 - ease(.72, 1, abs(t)))
+    paint[select] = mix(base, np.array([.99, .77, .63]), water * .34)
+
+
+def complexion(study, paint, x, h):
+    """Paint within the head UVs, preserving the card's linework and asymmetry."""
+    level = study.skull[-1]
+    _, _, apex, wing, mouth, half = study.profile
+    u = abs(x)
+    # Recover ink edges lost to subpixel resampling, not the JPEG block boundaries.
+    smooth = sum(np.roll(paint, i, axis=j) for i in (-3, 3) for j in (0, 1)) * .25
+    paint += np.clip((paint - smooth) * .58, -.066, .047)
+    eyes(study, paint, x, h)
+    blush = np.exp(-((u - 42) / 20) ** 2 - ((h - level + 24) / 15) ** 2)
+    paint *= 1 - blush[..., None] * np.array([.007, .059, .068])
+    nostril = ((u - wing * .55) / 3.6) ** 2 + ((h - apex + 6.2 - .17 * (u - 7)) / 1.63) ** 2
+    paint = mix(paint, np.array([.18, .065, .039]), .66 * np.exp(-nostril))
+    if study.cell in (0, 2, 5, 7):
+        lip = np.exp(-((h - mouth) / 7.4) ** 4 - (u / (half * .94)) ** 6)
+        paint *= 1 - lip[..., None] * np.array([.004, .11, .064])
+        gloss = np.exp(-((h - mouth + 4.1) / .93) ** 2 - ((x + 4) / 6.4) ** 2)
+        paint = mix(paint, np.array([1, .80, .69]), .29 * gloss)
+    if study.cell in (1, 3, 4, 5, 6):
+        # Fine creases fade out before the hairline.
+        for j in range(3):
+            fold = level + 25 + 6.1 * j - 1.6 * np.cos(x * .093 + .54 * j)
+            length = np.exp(-((u - 10) / (31 - 3 * j)) ** 4)
+            paint *= 1 - (.088 * length * np.exp(-((h - fold) / .84) ** 2))[..., None]
+    if study.cell == 1:
+        # Stubble follows Moura's cheeks and turns warm near the ears.
+        beard = (1 - ease(19, 37, h - .65 * u)) * ease(5, 23, u) * (1 - ease(48, 73, u))
+        fleck = np.sin(4.65 * x + .67 * h + np.sin(2.22 * x)) * np.cos(h * 3.9 + x)
+        paint *= 1 - (beard * (.08 + .16 * fleck))[..., None]
+    return paint
 
 
 def bake(figure, study, image):
@@ -359,9 +457,10 @@ def bake(figure, study, image):
     fill = np.maximum(fill, (side == -near) * missing)
     paint = mix(paint, other, fill)
     margin = margin * (1 - fill) + pad * fill
+    paint = complexion(study, paint, x, h)
     skin = np.array(figure.skin[:3])
     limit = 129 if figure.detective else 173
-    coverage = ease(-6, 23, margin) * ease(-2, 13, h) * (1 - ease(limit - 15, limit + 7, h))
+    coverage = ease(-6, 30, margin) * ease(-2, 13, h) * (1 - ease(limit - 15, limit + 7, h))
     coverage *= 1 - ease(0.94, 1.45, abs(angle))
     forehead = level + 52 - 14 * ease(23, 57, abs(x))
     if figure.violet or figure.rosa:
@@ -393,9 +492,16 @@ def bake(figure, study, image):
     # Transfer colour control to the mesh on the ears, temples and under the
     # jaw. Using the same vertex paint as the neck works in both GL and Cycles.
     fade = pigment(angle, h)
-    paint = mix(skin**0.70, paint * 0.942 + 0.006, coverage)
-    paint /= mix(skin, np.ones(3), fade) ** 0.59
-    paint = mix(1.0, paint, ease(0, 0.9, fade))
+    # Work in linear light for the transition to the neck. Divide by the actual
+    # vertex colour only once, otherwise the edge of the chin becomes chalk white.
+    albedo = np.maximum((paint * .94 + .055) / 1.055, 0) ** 2.4
+    border = skin * np.array([.955, .872, .803])
+    albedo = mix(border, albedo, coverage)
+    jaw = (1 - ease(0, 42, h)) * (.49 + .51 * ease(10, 48, abs(x)))
+    temple = ease(.62, 1.20, abs(angle)) * (1 - ease(104, 157, h))
+    albedo *= 1 - (.38 * jaw + .17 * temple)[..., None]
+    paint = 1.055 * (albedo / mix(skin, np.ones(3), fade)) ** (1 / 2.4) - .055
+    paint = mix(1., paint, 1 - ease(1.34, 1.57, abs(angle)))
     result = bpy.data.images.new(
         "Rosto_" + figure.name, width=RESOLUTION, height=RESOLUTION, alpha=False
     )
@@ -424,7 +530,9 @@ def cranium(figure, study):
             86,
             91,
             95,
-            *range(97, 134, 2),
+            *range(97, 103, 2),
+            *range(103, 119),
+            *range(119, 134, 2),
             137,
             141,
             146,
@@ -448,9 +556,9 @@ def cranium(figure, study):
         ],
         dtype=float,
     )[:, None]
-    arc = np.linspace(-pi / 2, pi / 2, 63)
-    arc = arc - 0.168 * np.sin(2 * arc)
-    a = np.concatenate((arc, np.linspace(pi / 2, pi * 1.5, 23)[1:-1]))
+    arc = np.linspace(-pi / 2, pi / 2, 65)
+    arc = arc - 0.199 * np.sin(2 * arc)
+    a = np.concatenate((arc, np.linspace(pi / 2, pi * 1.5, 18)[1:-1]))
     w, front, back = outline(study, h)
     x = w * np.sin(a)
     y, z = surface(study, x, h, np.cos(a), front, back)
@@ -475,31 +583,67 @@ def cranium(figure, study):
     figure.face(last)
 
 
+def strokes(figure, study):
+    """Tapered lashes and moustache locks sit on the shaped face, in head space."""
+    eye = study.skull[3]
+    mouth = study.profile[4]
+
+    def sweep(u, h, lift, radius, ink):
+        width, front, back = outline(study, h)
+        y, z = surface(study, u, h, np.sqrt(1 - (u / width) ** 2), front, back)
+        for sign in (-1, 1):
+            figure.tube(list(zip(sign * u, y + lift, 1500 + z)), radius.tolist(), ink, 5)
+
+    kohl = figure.rosa or figure.violet
+    u = eye + np.linspace(-13, 18 if kohl else 14, 14)
+    t, upper, _ = eyelids(study, u)
+    upper += .54 + 2.5 * ease(.86, 1.19, t)
+    taper = np.sin(np.linspace(0, pi, len(t))) ** .61
+    sweep(u, upper, .13 + .32 * taper, .10 + (.81 if kohl else .45) * taper, "251216" if kohl else "472a1b")
+    if study.cell not in (1, 3, 4):
+        return
+    reach, drop, curl, colors = {
+        1: (33, 8, -4, ("30241e", "524032", "78624d")),
+        3: (32, 5, -1, ("6b5b4f", "a59684", "d3c5ae")),
+        4: (38, 9, 6, ("483d34", "746353", "b19b7d")),
+    }[study.cell]
+    along = np.linspace(0, 1, 6)
+    shape = np.sin(pi * along) ** .62
+    for i in range(14):
+        f = (i + .5) / 14
+        u = 1 + f * (reach - 9) + (4 + 6 * f) * along ** 1.55
+        q = u / reach
+        center = mouth + 10 - drop * q**2 + curl * q**4
+        z = center + (5.9 - 12 * along) * (1 - .67 * q**2)
+        sweep(u, z, .36 * shape, .09 + .60 * shape, colors[(i * i + i // 3) % 3])
+
+
 def spectacles(figure, study):
     """Round wire rims with a raised saddle and temples that wrap behind the ear."""
     width, _, _, eye, level = study.skull
     prof = figure.professor
-    wire = "4d3021" if prof else "866849"
-    radius = 1.40 if prof else 1.03
+    wire = "362117" if prof else "624634"
+    radius = 1.56 if prof else 1.13
     # The front frame stands free of the cheeks, rather than following the eye socket.
     for s in (-1, 1):
         rim = []
         for j in range(41):
             a = j * pi / 20
             x = eye + (0.6 if prof else 0.9) + (23.9 if prof else 22.7) * cos(a)
-            h = level - 5.8 + (21.2 if prof else 20.5) * sin(a) + 1.2 * cos(a)
-            y = 101 - 0.0044 * x * x
+            h = level - (7.6 if prof else 6.9) + (20.7 if prof else 20.1) * sin(a) + cos(a)
+            y = 102 - 0.0048 * x * x
             rim.append((s * x, y, 1500 + h))
         figure.tube(rim, radius, wire, 8)
         figure.oval(*rim[0], 2.6, 2.5, 2.25, "ce9b52", 8)
         figure.tube(
             [
                 rim[0],
-                (s * 62, 88, 1500 + level),
-                (s * (width - 2), 58, 1504 + level),
-                (s * (width + 5), 23, 1509 + level),
-                (s * (width + 6), 1, 1509 + level),
-                (s * (width + 5), -14, 1496 + level),
+                (s * 61, 86, 1496 + level),
+                (s * (width - 2), 58, 1502 + level),
+                (s * (width + 4), 28, 1509 + level),
+                (s * (width + 5), 6, 1514 + level),
+                (s * (width + 5), -14, 1513 + level),
+                (s * (width + 5), -21, 1498 + level),
             ],
             radius * 1.12,
             wire,
@@ -507,16 +651,18 @@ def spectacles(figure, study):
         figure.tube(
             [
                 rim[19],
-                (s * 6.5, 106, 1501 + level),
-                (s * 3, 107, 1503 + level),
-                (0, 107, 1503 + level),
+                (s * 6.5, 106, 1499 + level),
+                (s * 3, 107, 1501 + level),
+                (0, 107, 1501 + level),
             ],
             radius * 1.15,
             wire,
             8,
         )
         if prof:
-            figure.tube([rim[18], (s * 5, 105, 1506 + level), (0, 106, 1507 + level)], 1.05, wire)
+            figure.tube([rim[18], (s * 5, 105, 1504 + level), (0, 106, 1505 + level)], 1.05, wire)
+        figure.tube([rim[20], (s * 9, 97, 1490 + level)], .93, wire, 6)
+        figure.oval(s * 9, 97, 1489 + level, 1.55, 2.3, 3.4, "b19361", 7)
 
 
 def portrait(figure, image):
@@ -524,6 +670,7 @@ def portrait(figure, image):
     study = STUDIES[figure.name]
     atlas = bake(figure, study, image)
     cranium(figure, study)
+    strokes(figure, study)
     if figure.professor or figure.doctor:
         spectacles(figure, study)
     return atlas

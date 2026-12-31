@@ -4,16 +4,44 @@ from math import cos, exp, pi, sin, tau
 
 from mathutils import Vector
 
+# One small tile, shared by all brush strokes. Its U axis crosses the hair.
+HAIR = 4
+
+
+def fibres():
+    import bpy
+    import numpy as np
+
+    tile = bpy.data.images.get("Fios_de_cabelo")
+    if tile is None:
+        n = 128
+        u, v = np.meshgrid(tau * (np.arange(n) + 0.5) / n, tau * (np.arange(n) + 0.5) / n)
+        # Vary the intervals and thickness along the root-to-tip direction.
+        u += 0.018 * np.sin(v + u * 3) + 0.012 * np.sin(2 * v + 6 * u)
+        fibres = np.sin(19 * u + 2.2 * np.sin(u * 7 + v))
+        fine = np.sin(43 * u + np.sin(v + u * 4))
+        gloss = np.cos(8 * u - 0.36 * np.cos(3 * v))
+        yarn = 0.79 + 0.088 * fibres + 0.058 * fine + 0.07 * gloss
+        yarn += 0.098 * (0.5 + 0.5 * np.cos(27 * u + v)) ** 5
+        rgba = np.ones((n, n, 4), np.float32)
+        rgba[:, :, :3] = np.clip(yarn[:, :, None], 0, 1)
+        tile = bpy.data.images.new("Fios_de_cabelo", width=n, height=n, alpha=False)
+        tile.pixels.foreach_set(rgba.ravel())
+        tile.pack()
+
+    return tile
+
+
 # Recesses, local colour and reflected light. Each has its own warm/cool balance.
 PALETTE = {
-    "madame_violeta": ("100c11", "291a21", "72515b"),
-    "delegado_moura": ("19120e", "32261f", "92785c"),
-    "dra_verde": ("100c0a", "291a14", "715346"),
-    "sr_marinho": ("584d42", "b6aa9b", "fff4d9"),
-    "coronel_brandao": ("2e241d", "6b5b50", "c8b396"),
-    "dona_branca": ("736356", "cabaa9", "fff6e7"),
-    "professor_lima": ("18100e", "38241a", "8a6240"),
-    "srta_rosa": ("100b0b", "2a1914", "754836"),
+    "madame_violeta": ("070506", "1c1117", "674e52"),
+    "delegado_moura": ("0f0c0a", "2e2522", "8d786d"),
+    "dra_verde": ("080504", "1a110f", "6d5042"),
+    "sr_marinho": ("453b34", "998d81", "fff5e9"),
+    "coronel_brandao": ("271f1f", "5f5449", "ceb99c"),
+    "dona_branca": ("786655", "bbad9c", "fff9ef"),
+    "professor_lima": ("0f0a07", "261812", "96704e"),
+    "srta_rosa": ("080403", "20120e", "6e4938"),
 }
 
 
@@ -81,20 +109,21 @@ class _Comb:
                 angle = tau * k / sides
                 angle -= 0.54 * sin(angle)
                 a, b = sin(angle), cos(angle)
-                phase = cos(2.85 * k + 0.45 * sin(5 * t + a))
-                strand = 0.53 * phase + 0.17 * sin(k * 7.45)
-                highlight = (0.18 + 0.63 * cos(9 * t + 0.45 * a) ** 4) * gain
+                phase = cos(1.53 * k + 0.38 * sin(5 * t + a))
+                strand = 0.29 * phase + 0.16 * sin(k * 7.45)
+                highlight = (0.25 + 0.85 * cos(8.7 * t + 0.52 * a) ** 6) * gain
                 shine = max(0, b) * sin(pi * t) ** 0.5
-                color = self._tone((highlight + strand) * shine - 0.66 * (1 - shine) - 0.14)
-                h = thickness * b * (1 + 0.048 * phase)
+                color = self._tone((highlight + strand) * shine - 0.84 * (1 - shine) - 0.15)
+                h = thickness * b * (1 + 0.037 * phase)
                 xyz = p.xyz + (radial * h + across * a) * width
-                ring.append(self.f.point((xyz.x, xyz.y, 1500 + xyz.z), color))
+                uv = (a * 0.53 + 0.024 * sin(t * 5), 1.7 * t)
+                ring.append(self.f.point((xyz.x, xyz.y, 1500 + xyz.z), color, uv))
             if i:
-                self.f.link(last, ring)
+                self.f.link(last, ring, HAIR)
             else:
-                self.f.face(ring[::-1])
+                self.f.face(ring[::-1], HAIR)
             last = ring
-        self.f.face(last)
+        self.f.face(last, HAIR)
 
     def scalp(self):
         from suspects import section
@@ -145,11 +174,11 @@ class _Comb:
                 y = (front + back) * 0.5 + b * ((front - back) * 0.5 + r)
                 y += max(0, b) * a * a * 26 * (1 - u)
                 color = self._tone(-0.33 + 0.22 * sin(phase) + 0.1 * cos(8 * t + 3 * u))
-                ring.append(f.point((x, y, z), color))
+                ring.append(f.point((x, y, z), color, (phase * 2 / tau, u)))
             if step:
-                f.link(last, ring)
+                f.link(last, ring, HAIR)
             last = ring
-        f.face(last)
+        f.face(last, HAIR)
 
     def tailored(self):
         f, w = self.f, self.width
@@ -157,13 +186,13 @@ class _Comb:
         if not f.detective:
             # Side part with a rolled forelock. Lima has a deeper, looser wave
             # while Brandão wears a high, tightly brushed military cut.
-            lift = 3 if f.colonel else -7 if f.professor else 0
+            lift = 7 if f.colonel else -7 if f.professor else 0
             for j in range(4):
                 u = j / 3
                 self.wave(
                     [
                         (35 - 18 * u, 80 - 55 * u, 174 + 47 * u, 3),
-                        (17 - 19 * u, 92 - 59 * u, 191 + 37 * u, 17),
+                        (17 - 19 * u, 92 - 59 * u, 191 + 37 * u + lift * .5, 17),
                         (-13 - 17 * u, 92 - 52 * u, 193 + 35 * u + lift, 20),
                         (-42 - 5 * u, 81 - 44 * u, 187 + 33 * u + lift, 19),
                         (-w + 12, 58 - 39 * u, 174 + 28 * u, 17),
@@ -174,7 +203,7 @@ class _Comb:
                     ],
                     0.57 if f.professor else 0.46,
                     1.13 if f.marine else 0.90,
-                    18,
+                    16,
                     sign,
                 )
             for j in range(3):
@@ -228,6 +257,19 @@ class _Comb:
             _fedora(f)
         else:
             self._crown(sign)
+            if f.professor:
+                self.wave(
+                    [
+                        (-37, 70, 176, 3),
+                        (-22, 92, 183, 10),
+                        (-7, 98, 176, 10),
+                        (18, 101, 176, 10),
+                        (37, 96, 187, 10),
+                        (53, 73, 187, 6),
+                        (60, 47, 172, 1),
+                    ],
+                    0.66, 0.98, 13,
+                )
 
     def _crown(self, sign):
         w = self.width
@@ -236,8 +278,8 @@ class _Comb:
                 [
                     (27, 77, 174, 4),
                     (25 + 15 * s, 77, 195, 15),
-                    (21 + 26 * s, 59, 213, 19),
-                    (18 + 32 * s, 22, 223, 19),
+                    (21 + 23 * s, 59, 214, 23),
+                    (18 + 30 * s, 22, 226, 21),
                     (11 + 36 * s, -19, 221, 18),
                     (34 * s, -74, 211, 17),
                     (31 * s, -96, 181, 15),
@@ -271,21 +313,21 @@ class _Comb:
         # cheek for the bob, and sweep back behind the ear for the pinned styles.
         for j in range(4):
             u = j / 3
-            droop = (2 if f.doctor else 17 if f.white else 23) * (1 - u)
+            droop = (15 if f.doctor else 21 if f.white else 25) * (1 - u)
             self.wave(
                 [
                     (29 - 13 * u, 72 - 46 * u, 163 + 54 * u, 7),
-                    (10 - 9 * u, 94 - 54 * u, 190 + 34 * u, 22),
-                    (-19, 93 - 52 * u, 189 + 37 * u, 22),
-                    (-37, 91 - 48 * u, 183 + 37 * u - droop * 0.8, 18),
-                    (-60, 74 - 46 * u, 175 + 36 * u - droop, 18),
+                    (10 - 9 * u, 94 - 54 * u, 190 + 34 * u, 20),
+                    (-19, 93 - 52 * u, 189 + 37 * u, 21),
+                    (-37, 91 - 48 * u, 182 + 38 * u - droop * 0.8, 17),
+                    (-60, 74 - 46 * u, 171 + 40 * u - droop, 16),
                     (-w, 49 - 47 * u, 171 + 27 * u - droop * 0.8, 18),
                     (-w - 2, -15 - 20 * u, 165 + 22 * u, 13),
                     (-51, -82, 158 + 21 * u, 2),
                 ],
-                0.71,
+                0.73,
                 1.04,
-                19,
+                17,
                 sign,
             )
         for j in range(3):
@@ -337,6 +379,34 @@ class _Comb:
             else:
                 self._curls(s)
         self._crown(sign)
+        if f.doctor:
+            self.wave(
+                [
+                    (-27, 86, 175, 3),
+                    (-26, 78, 202, 12),
+                    (-14, 58, 220, 16),
+                    (9, 33, 230, 18),
+                    (29, -1, 223, 16),
+                    (40, -38, 203, 10),
+                    (36, -71, 183, 1),
+                ], 0.78, 1, 13,
+            )
+        if f.white or f.doctor:
+            # Upswept finger wave running from the part, over the brow,
+            # then behind the temple. Its turn catches light at the tip.
+            self.wave(
+                [
+                    (-28, 87, 175, 3),
+                    (-19, 102, 195, 12),
+                    (2, 102, 200, 15),
+                    (22, 99, 193, 13),
+                    (45, 98, 174, 11),
+                    (65, 79, 168, 11),
+                    (75, 54, 177, 9),
+                    (68, 31, 180, 6),
+                    (49, 19, 177, 2),
+                ], 0.74, 1.15, 14,
+            )
         if f.doctor or f.violet:
             self._bun()
         if f.rosa or f.violet:
@@ -373,12 +443,18 @@ class _Comb:
             # Narrow curl falling free of the swept-up chignon.
             self.wave(
                 [
-                    (62, 58, 151, 4),
-                    (81, 58, 129, 6),
-                    (74, 61, 112, 5),
-                    (80, 62, 101, 4),
-                    (73, 64, 87, 2.6),
-                    (80, 58, 79, 1),
+                    (68, 67, 157, 4),
+                    (88, 69, 143, 8),
+                    (92, 78, 126, 7),
+                    (80, 79, 113, 6),
+                    (83, 80, 104, 6),
+                    (92, 79, 92, 5),
+                    (89, 81, 83, 4.4),
+                    (77, 81, 72, 3.9),
+                    (79, 85, 63, 3),
+                    (87, 85, 58, 2.6),
+                    (88, 83, 51, 1.8),
+                    (81, 84, 46, 0.5),
                 ],
                 0.74,
                 0.85,
@@ -390,8 +466,8 @@ class _Comb:
         f, w = self.f, self.width
         bob = f.rosa
         rise = 4 if bob else 39 if f.white else 24
-        for j in range(7):
-            u = j / 6
+        for j in range(6):
+            u = j / 5
             angle = u * 1.44
             path = []
             for k, (h, radius, r) in enumerate(
@@ -430,7 +506,35 @@ class _Comb:
                     y -= 20 * zcurl * exp(-(((h - 45) / 27) ** 2))
                 z = h + 7 * sin(s + u * 9) + rise * t
                 path.append((x, y, z, r))
-            self.wave(path, 0.79, 0.84, 12, s)
+            self.wave(path, 0.82, 0.95, 12, s)
+        # Overlapping S curves give the two pinned coiffures and the
+        # short bob different silhouettes, leaving space around the earrings.
+        self.wave(
+            [
+                (w - 25, 69, 176, 5),
+                (w - 8, 71, 152, 10),
+                (w + 14, 56, 145, 15),
+                (w + 20, 28, 157, 14),
+                (w + 13, 6, 169, 9),
+                (w + 3, -14, 172, 1),
+            ], 0.71, 1.06, 12, s,
+        )
+        if bob or f.violet:
+            for j in range(2):
+                z = (51 if bob else 73) + 37 * j
+                y = -8 + j * 13
+                self.wave(
+                    [
+                        (w + 6, y + 17, z + 37, 4),
+                        (w + 13, y + 18, z + 19, 12),
+                        (w + 29, y + 13, z + 7, 12),
+                        (w + 34, y + 3, z - 11, 13),
+                        (w + 23, y - 11, z - 21, 11),
+                        (w + 4, y - 4, z - 18, 9),
+                        (w - 1, y + 6, z - 9, 7),
+                        (w + 10, y + 10, z, 2),
+                    ], 0.86, 1.26, 12, s,
+                )
         if f.rosa:
             self.wave(
                 [
@@ -523,7 +627,7 @@ def _fedora(self):
                 (1675, 139, 153),
                 (1677, 94, 105),
             ],
-            "886643",
+            "53412e",
         ),
         (
             [
@@ -537,9 +641,9 @@ def _fedora(self):
                 (1750, 46, 59),
                 (1746, 22, 38),
             ],
-            "977551",
+            "685138",
         ),
-        ([(1674, 101, 116), (1678, 102, 117), (1702, 98, 112), (1705, 96, 111)], "493529"),
+        ([(1674, 101, 116), (1678, 102, 117), (1702, 98, 112), (1705, 96, 111)], "251b17"),
     ]:
         prev = None
         for i, (h, w, d) in enumerate(rows):
@@ -548,16 +652,21 @@ def _fedora(self):
                 t = j * pi / 24
                 pinch = exp(-(((abs(sin(t)) - 0.57) / 0.23) ** 2) - ((h - 1750) / 29) ** 2)
                 pinch *= 0.25 + max(0, cos(t))
-                slope = max(0, (w - 100) / 45) * (11 * sin(t) ** 2 - 7 * cos(t))
-                dent = max(0, (h - 1705) / 70) * (5 * sin(t) - 9 * cos(t) ** 4)
+                slope = max(0, (w - 100) / 45) * (17 * sin(t) ** 2 - 4 * cos(t))
+                dent = max(0, (h - 1705) / 70) * (3 * sin(t) - 11 * cos(t) ** 4)
+                tone = 0.94 - 0.44 * pinch + 0.14 * cos(5 * t)
+                if w >= 139:
+                    tone *= (0.52, 0.42, 0.61, 1.1)[i - 1]
+                elif h >= 1746 and i >= 4:
+                    tone *= (1.06, 0.92, 0.66, 0.54, 0.42)[i - 4]
                 ring.append(
                     self.point(
                         (
-                            (w - 14 * pinch) * sin(t),
-                            (d - 10 * pinch) * cos(t),
-                            h + slope + dent - 13 + 0.082 * (h - 1670) - 0.092 * w * sin(t),
+                            (w - 17 * pinch) * sin(t),
+                            (d - 15 * pinch) * cos(t),
+                            h + slope + dent - 14 + 0.044 * (h - 1670) - 0.078 * w * sin(t),
                         ),
-                        tint(color, 0.97 - 0.46 * pinch + 0.11 * cos(5 * t)),
+                        tint(color, tone),
                     )
                 )
             if i:
@@ -569,7 +678,7 @@ def _fedora(self):
 def _tiara(self):
     from suspects import GOLD
 
-    # Velvet headband and two tapered, curved plumes with a gold rachis.
+    # Velvet headband with a low, asymmetric spray of ostrich plumes.
     self.lock(
         [
             (-83, 10, 1647),
@@ -581,32 +690,47 @@ def _tiara(self):
             (82, 9, 1652),
         ],
         [5, 8, 8, 9, 9, 7, 4],
-        "4e2346",
+        "34132f",
         9,
     )
-    for k in (0, 1):
+    for k, (span, height, bend, width) in enumerate(
+        [(-106, 84, 1.90, 11), (-56, 88, 1.53, 8), (-5, 82, 1.51, 6), (53, 25, 2.35, 8)]
+    ):
         stem = []
-        for i in range(19):
-            f = i / 18
-            x = 74 + 32 * f - (105 - 60 * k) * f * f
-            z = 1691 + (111 - 6 * k) * sin(f * 1.87)
-            p = Vector((x, 44 - 31 * f - k * 9, z))
+        previous = None
+        for i in range(18):
+            f = i / 17
+            x = 71 + span * f ** (1.5 if k == 0 else 2.6) + (8 + k * 3) * sin(f * pi)
+            z = 1695 + height * sin(f * bend)
+            p = Vector((x, 63 - 22 * f - k * 6, z))
             stem.append(p)
-            if i:
-                tangent = (p - stem[-2]).normalized()
-                across = Vector((tangent.z, 0, -tangent.x))
-                for side in (-1, 1):
-                    size = (14 if k == 0 else 11) * sin(f * pi) ** 0.72
-                    self.tube(
-                        [
-                            p,
-                            p + (side * across + tangent) * size * 0.65,
-                            p + (side * across + tangent * 1.7) * size,
-                        ],
-                        [2.6, 3.5, 0.35],
-                        "54204e" if (i + side) % 3 else "733364",
-                        5,
-                    )
-        self.tube(stem, 1.35, "ac7184", 5)
-    self.oval(76, 52, 1695, 11, 7, 15, GOLD)
-    self.oval(76, 58, 1695, 8, 5, 11, "7c3685")
+            tangent = (p - stem[-2]).normalized() if i else Vector((0, 0, 1))
+            across = Vector((tangent.z, 0, -tangent.x))
+            ring = []
+            size = width * sin(f * pi) ** 0.72
+            for side, dy, col in [
+                (-1, 0, "301635"), (0, 2, "512644"), (1, 0, "240f28"), (0, -2, "371333")
+            ]:
+                tip = p + across * side * (size + 0.2) + tangent * (0.94 * abs(side) * size)
+                ring.append(self.point((tip.x, tip.y + dy, tip.z), col))
+            if previous:
+                self.link(previous, ring)
+            else:
+                self.face(ring[::-1])
+            previous = ring
+            if 1 < i < 17:
+                side = 1 if i % 2 else -1
+                size *= 1.17 + 0.26 * sin(i * 6.68 + side)
+                self.tube(
+                    [
+                        p, p + (side * across + tangent) * size * 0.65,
+                        p + (side * across + tangent * 1.55) * size,
+                    ],
+                    [2.4, 2.3, 0.23],
+                    "28152d" if i % 3 else "462041",
+                    4,
+                )
+        self.face(previous)
+        self.tube(stem, 1.05, "553155", 5)
+    self.oval(72, 64, 1695, 9, 7, 15, GOLD)
+    self.oval(72, 70, 1695, 6, 5, 11, "7c3685")
