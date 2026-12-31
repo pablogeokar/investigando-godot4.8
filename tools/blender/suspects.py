@@ -49,13 +49,15 @@ def section(rows, z):
 
 
 class Figure:
-    def __init__(self, name):
+    def __init__(self, name, spec=None):
         self.name = name
-        complexion = CARDS[name][2]
+        # Standalone cinematic characters use the same body without a suspect card.
+        self.spec = CARDS[name] if spec is None else spec
+        complexion = self.spec[2]
         self.skin = tint(complexion)
         self.polished = set()
         self.cloth = set()
-        self.lapel = tint(CARDS[name][1], 1.17)
+        self.lapel = tint(self.spec[1], 1.17)
         self.links = {}
         self.axes = {}
         self.blends = {}
@@ -76,7 +78,7 @@ class Figure:
             if self.violet or self.professor or self.doctor
             else None
         )
-        self.height_scale = CARDS[name][0] / (
+        self.height_scale = self.spec[0] / (
             1790 if self.violet else 1764 if self.detective else 1731
         )
         self.vertices, self.faces, self.uv, self.colors, self.parts, self.materials = (
@@ -95,7 +97,7 @@ class Figure:
             z = 1478 + (z - 1500) * 1.04
             y += 10
         self.vertices.append((-x * 0.001, y * 0.001, z * self.height_scale * 0.001))
-        if self.bone != "head" and (cloth or color == CARDS[self.name][1]):
+        if self.bone != "head" and (cloth or color == self.spec[1]):
             self.cloth.add(len(self.uv))
             # Rest-space weave follows the animated garment, even on slanted lapels.
             uv = ((x + 0.32 * y) / 96, (z + 0.16 * y) / 96)
@@ -191,7 +193,7 @@ class Figure:
                        (-3, 28), (-11, 24), (-15, 15), (-15, 5), (-12, -6),
                        (-9, -18), (-5, -24), (1, -26)]
 
-            def pinna(u, z, depth):
+            def pinna(u, z, depth, x=x, s=s):
                 return (x + s * (.48 * u + .88 * depth + .09 * z),
                         -.88 * u + .48 * depth + 2, ear_z + z)
 
@@ -265,7 +267,7 @@ class Figure:
                 radii.append(widths[i] * (1 - t) + widths[i + 1] * t)
         self.tube(curve, radii, color, sides)
 
-    def tailoring(self, coat, waist, shoulder, hem):
+    def coat_base(self, coat, waist, shoulder, hem):
         dress = self.rosa or self.violet
         skirt = dress or self.white
         # One envelope from hem to neck. The back of the rib cage is flatter
@@ -411,6 +413,11 @@ class Figure:
             if side:
                 indices = [indices[0]] + indices[:0:-1]
             self.armholes[side] = indices
+        return surface
+
+    def tailoring(self, coat, waist, shoulder, hem):
+        surface = self.coat_base(coat, waist, shoulder, hem)
+        dress = self.rosa or self.violet
         dark = tint(coat, 0.57)
 
         def trim(coords, c, offset=5, radius=2):
@@ -619,6 +626,7 @@ class Figure:
                 )
             # Rolled collar follows the nape and joins the front lapels. Keep the
             # throat open and use the same shoulder profile as the underlying coat.
+            prev = None
             for i, (z, width, depth) in enumerate(
                 [(1430, 131, 94), (1446, 98, 88), (1462, 78, 80), (1471, 67, 73), (1470, 58, 64)]
             ):
@@ -999,13 +1007,7 @@ class Figure:
 
         suspect_tailoring.detail(self, surface, coat)
 
-    def body(self):
-        coat = CARDS[self.name][1]
-        skin = self.skin
-        dress = self.rosa or self.violet
-        suit = "312b29" if self.detective else coat
-        waist = (131 if dress else 147) if self.woman else (173 if self.colonel else 164)
-        shoulder = 174 if self.woman else 193
+    def legs(self, dress, suit):
         for side, s in enumerate((-1, 1)):
             self.bone = "leg" + str(side)
             x = 89 * s
@@ -1056,6 +1058,15 @@ class Figure:
                     tint(suit, 0.71),
                     24,
                 )
+
+    def body(self):
+        coat = self.spec[1]
+        skin = self.skin
+        dress = self.rosa or self.violet
+        suit = "312b29" if self.detective else coat
+        waist = (131 if dress else 147) if self.woman else (173 if self.colonel else 164)
+        shoulder = 174 if self.woman else 193
+        self.legs(dress, suit)
         self.bone = "spine"
         hem = 542 if self.detective else 786
         self.tailoring(coat, waist, shoulder, hem)
@@ -1129,7 +1140,7 @@ class Figure:
 
         if not self.violet:
             # Nail plate tangent to the distal pad, including the rotated thumb.
-            nail = "8d292b" if self.rosa else tint(CARDS[self.name][2], 1.17)
+            nail = "8d292b" if self.rosa else tint(self.spec[2], 1.17)
             center = points[3].lerp(points[4], 0.57)
             r = radii[3]
             for k, scale in enumerate((1, 0.68, 0.18)):
@@ -1745,6 +1756,16 @@ class Figure:
             anim.action = None
             track.mute = True
 
+    def head(self):
+        sheet = bpy.data.images.load(
+            str(ROOT / "assets/images/suspeitos/fotos_3x4.jpeg"), check_existing=True
+        )
+        face = suspect_faces.portrait(self, sheet)
+        width = suspect_faces.STUDIES[self.name].skull[0]
+        self.ears(width, 1599)
+        suspect_hair.hair(self, width)
+        return face
+
     def build(self, scene):
         self.body()
         # The hips carry the hem, buttons and belt while the upper body bows.
@@ -1771,13 +1792,7 @@ class Figure:
                 self.parts[i] = knee
                 if z > 410:
                     self.blends[i] = (part, (z - 410) / 120)
-        sheet = bpy.data.images.load(
-            str(ROOT / "assets/images/suspeitos/fotos_3x4.jpeg"), check_existing=True
-        )
-        face = suspect_faces.portrait(self, sheet)
-        width = suspect_faces.STUDIES[self.name].skull[0]
-        self.ears(width, 1599)
-        suspect_hair.hair(self, width)
+        face = self.head()
         mesh = bpy.data.meshes.new(self.name)
         mesh.from_pydata(self.vertices, [], self.faces)
         mesh.update()
