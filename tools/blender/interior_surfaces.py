@@ -44,8 +44,17 @@ def floor(name, walls, props):
             wash(rgb, (frame > 0.18) & (frame < 0.245), "44666b")
     else:
         rgb = parquet(x * 0.76, y * 0.76)
-        if name != "sala_de_jantar":
-            carpet(rgb, x / 1.39, (y - 2.61) / 1.39, 3.68, 2.61, name == "biblioteca")
+        # Match each carpet to the seating group and leave clear parquet at the doors.
+        if name == "sala_de_jantar":
+            carpet(rgb, x, y - 3.37, 3.72, 1.97, True)
+        else:
+            width, depth, center = {
+                "biblioteca": (4.52, 2.73, 2.98),
+                "escritorio": (3.42, 2.51, 3.25),
+                "quarto_principal": (3.27, 2.54, 3.473),
+                "sala_de_musica": (5.03, 2.72, 3.22),
+            }[name]
+            carpet(rgb, x, y - center, width, depth, name == "biblioteca")
     border = np.minimum(WIDTH / 2 - abs(x), DEPTH / 2 - abs(y - CENTER))
     if name not in ("adega", "area_da_piscina"):
         wash(rgb, (abs(border - 0.62) < 0.048) | (abs(border - 0.795) < 0.022), "644431")

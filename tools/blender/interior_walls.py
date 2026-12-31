@@ -5,7 +5,8 @@ positions in m.lamps follow their individual sconces through both transforms.
 """
 
 from contextlib import contextmanager
-from math import cos, pi, sin
+from math import cos, pi, sin, tau
+from random import Random
 
 import mansion_walls as mw
 from mansion_walls import BRASS, GILT, IVORY, OAK, PLASTER, STONE, TRIM, WALNUT, box
@@ -127,6 +128,54 @@ def _pilaster(m, x, y, name):
         box(m, x, y - d / 2, z, w, d, h, c)
 
 
+def window(m):
+    """Layers between the existing casement glass and the wooden muntins."""
+    mw.casement(m, 0, 0)
+    y = -0.097
+    sky = [
+        m.point((x, y, z), c)
+        for x, z, c in [
+            (-0.7, 0.36, "567690"),
+            (0.7, 0.36, "567690"),
+            (0.7, 2.104, "14243e"),
+            (-0.7, 2.104, "14243e"),
+        ]
+    ]
+    m.face(sky, "14243e")
+    for i in range(17):
+        mw.oval(
+            m,
+            0.624 * sin(31 * i),
+            y - 0.001,
+            1.576 + 0.351 * cos(7 * i),
+            0.013,
+            0.009,
+            IVORY,
+        )
+    # Clumps of cypresses and lower shrubs below the horizon.
+    for i in range(9):
+        x = (i - 4) * 0.143
+        h = 0.89 + 0.174 * cos(1.52 * i) + 0.08 * sin(17 * i)
+        c = "1a3036" if i % 2 else "304451"
+        u = y - 0.003 - i * 0.0004
+        verts = [(x - 0.109, u, 0.36), (x + 0.109, u, 0.36)]
+        verts.extend(
+            (x + 0.109 * cos(a), u, 0.521 + (h - 0.521) * sin(a))
+            for a in [pi * j / 8 for j in range(9)]
+        )
+        m.face([m.point(v, c) for v in verts], c)
+        mw.oval(m, x, u - 0.004, 0.464, 0.248, 0.216 + 0.093 * sin(i), "193030")
+    for s in (-1, 1):
+        x = 0.744 * s
+        m.rail([(x, -0.31, 1.036), (x - s * 0.068, -0.361, 0.883)], 0.009, GILT)
+        m.turn(
+            (x - s * 0.068, -0.361, 0.76),
+            [(0, 0.039), (0.093, 0.018), (0.106, 0.025), (0.133, 0.011)],
+            GILT,
+            10,
+        )
+
+
 def _side(m, name, side):
     # In this frame the tangent is +Y along the left wall, -Y along the right.
     l, r = (FRONT, BACK) if side == -1 else (-BACK, -FRONT)
@@ -141,7 +190,16 @@ def _side(m, name, side):
                 with _place(m, 0, y + 0.223, 3.1, 1, 1.30, 1):
                     mw.masonry(m, a, b, 0, height)
             else:
-                box(m, 1.85, y + 0.093, 3.1 + height / 2, b - a, 0.19, height, FINISHES[name][0])
+                box(
+                    m,
+                    1.85,
+                    y + 0.093,
+                    3.1 + height / 2,
+                    b - a,
+                    0.19,
+                    height,
+                    FINISHES[name][0],
+                )
                 with _place(m, 1.85, y - 0.015, 4.21, 1.12, 1, 1.15):
                     mw.art(m, 0, 0, 0, 1.29, 1.03, False)
         else:
@@ -159,12 +217,12 @@ def _side(m, name, side):
                 continue
             x = -side * u
             if name == "biblioteca" and i in [1, 2, 4]:
-                with _place(m, x, y + 0.25, 0, 1.45, 1.37, 1.64):
-                    mw.library(m, -1.025, 1.025, 0, 3.12)
+                with _place(m, x, y + 0.25, 0, 1.03, 1.37, 1.11):
+                    _stacks(m, -1.44, 1.44, 4.61)
                 continue
             if i in [1, 4] or (i == 2 and name in ("salao_de_festas", "cozinha")):
                 with _place(m, x, y - 0.08, 0, 1.47, 1.36, 2.305):
-                    mw.casement(m, 0, 0)
+                    window(m)
             else:
                 with _place(m, x, y - 0.055, 3.38, 1.5, 1.26, 1.86):
                     if i == 3:
@@ -176,9 +234,99 @@ def _side(m, name, side):
                 mw.sconce(m, 0, 0, 0)
 
 
+def _stacks(m, left, right, height):
+    """Only model visible spines and the page edges at the top of each volume."""
+    rng = Random(490)
+    width = right - left
+    bays = max(1, round(width / 1.1))
+    rows = round(height / 0.338)
+    pitch = (height - 0.22) / rows
+    center = (left + right) / 2
+    box(m, center, -0.256, height / 2, width, 0.036, height - 0.099, mw.INK)
+    for i in range(bays + 1):
+        x = left + i * width / bays
+        box(m, x, -0.397, height / 2, 0.077, 0.345, height, WALNUT)
+        box(m, x, -0.57, height / 2, 0.038, 0.017, height - 0.06, TRIM)
+    for j in range(rows + 1):
+        z = 0.114 + pitch * j
+        box(m, center, -0.415, z, width, 0.326, 0.039, OAK)
+        if j == rows:
+            break
+        for i in range(bays):
+            x = left + i * width / bays + 0.042
+            stop = left + (i + 1) * width / bays - 0.042
+            while stop - x > 0.036:
+                w = min(stop - x, rng.uniform(0.045, 0.091))
+                h = pitch - rng.uniform(0.068, 0.124)
+                c = rng.choice(
+                    [
+                        "765137",
+                        "442e22",
+                        "812f20",
+                        "353333",
+                        "1b3d39",
+                        "58281e",
+                        "41546a",
+                    ]
+                )
+                y = rng.uniform(-0.545, -0.512)
+                a, b = x + 0.002, x + w - 0.002
+                top = z + 0.02 + h
+
+                def edge(level, depth, color, a=a, b=b):
+                    return [m.point((u, depth, level), color) for u in (a, b)]
+
+                rim = edge(top, y, c)
+                m.strip(edge(z + 0.02, y, c), rim, c, False)
+                m.strip(rim, edge(top, -0.336, STONE), c, False)
+                if rng.random() < 0.63:
+                    m.strip(
+                        edge(top - 0.057, y - 0.003, GILT),
+                        edge(top - 0.044, y - 0.003, GILT),
+                        GILT,
+                        False,
+                    )
+                x += w
+
+
+def _wine_rack(m):
+    # Bottles disappear into dark cubbies. A single shoulder and a foil seal
+    # replace two closed cylinders on every bottle.
+    box(m, 0, -0.225, 0.88, 1.32, 0.071, 1.65, mw.INK)
+    for side in (-1, 1):
+        box(m, side * 0.651, -0.44, 0.885, 0.076, 0.48, 1.66, OAK)
+    for j in range(6):
+        z = 0.145 + j * 0.312
+        box(m, 0, -0.44, z, 1.37, 0.482, 0.066, TRIM)
+        if j == 5:
+            break
+        for i in range(5):
+            x = (i - 2) * 0.241
+            c = ["293d31", "28191c", "422226"][(i + 2 * j) % 3]
+            foil = GILT if i % 3 else "a1372b"
+            rings = []
+            for y, radius, tone in [(-0.53, 0.101, c), (-0.681, 0.036, foil)]:
+                rings.append(
+                    [
+                        m.point(
+                            (
+                                x + radius * cos(k * tau / 8),
+                                y,
+                                z + 0.134 + radius * sin(k * tau / 8),
+                            ),
+                            tone,
+                        )
+                        for k in range(8)
+                    ]
+                )
+            m.strip(*rings, c)
+            m.face(rings[-1], foil)
+    box(m, 0, -0.44, 1.784, 1.447, 0.517, 0.099, OAK)
+
+
 def _books(m, x1, x2, h):
-    with _place(m, x1, BACK + 0.222, 0, 1.48, 1.52, 1.63):
-        mw.library(m, 0, (x2 - x1) / 1.48, 0, h / 1.63)
+    with _place(m, x1, BACK + 0.222, 0, 1.03, 1.52, 1.11):
+        _stacks(m, 0, (x2 - x1) / 1.03, h / 1.11)
     for z, d, height, col in [
         (0.138, 0.68, 0.18, OAK),
         (h - 0.084, 0.712, 0.184, WALNUT),
@@ -197,12 +345,35 @@ def _pantry(m):
             box(m, x, BACK - 0.029, z, 0.387, 0.063, 0.388, pigment)
             if j == 7:
                 points = [
-                    (x + 0.147 * cos(a * pi / 2), BACK - 0.068, z + 0.147 * sin(a * pi / 2))
+                    (
+                        x + 0.147 * cos(a * pi / 2),
+                        BACK - 0.068,
+                        z + 0.147 * sin(a * pi / 2),
+                    )
                     for a in range(4)
                 ]
                 m.face([m.point(p, "536760") for p in points], "536760")
-    with _place(m, 0, 7.62, -0.062, 1.75, 1.199, 1.102):
-        mw.rear_decor(m, "cozinha", 0)
+    # Continuous rear worktop aligned with the cookware in interior_service.
+    for s in (-1, 1):
+        x = 3.9 * s
+        box(m, x, 7.077, 0.418, 5.1, 0.698, 0.836, WALNUT)
+        m.panel((x, 7.057, 0.873), 5.13, 0.803, 0.074, IVORY)
+        for i in range(8):
+            u = x + (i - 3.5) * 0.63
+            box(m, u, 6.717, 0.462, 0.611, 0.048, 0.693, OAK)
+            box(m, u, 6.689, 0.462, 0.538, 0.016, 0.605, TRIM)
+            m.rail([(u, 6.687, 0.699), (u, 6.629, 0.699)], 0.024, GILT)
+        for z in [1.644, 2.211]:
+            m.panel((x, 7.211, z), 4.864, 0.393, 0.051, OAK)
+            for j in range(9):
+                u = x + (j - 4) * 0.506
+                for k in range(2 + j % 4):
+                    m.turn(
+                        (u, 7.181, z + 0.026 + k * 0.034),
+                        [(0, 0.093), (0.029, 0.151), (0.036, 0.15)],
+                        IVORY if j % 2 else "597376",
+                        12,
+                    )
     for s in [-1, 1]:
         with _place(m, 4.47 * s, BACK - 0.06, 3.24, 1.73, 1.47, 1.96):
             mw.sconce(m, 0, 0, 0)
@@ -249,16 +420,8 @@ def _portrait(m, x, y, z, w, h, variant):
 
 
 def _buffet(m):
-    # The bottles on the sideboard share the satinwood top at 1.16 m.
-    box(m, 0, 7.131, 0.575, 8.9, 0.604, 1.066, OAK)
-    box(m, 0, 7.086, 0.098, 9.007, 0.681, 0.18, WALNUT)
-    for j in range(-2, 3):
-        x = j * 1.75
-        for i, col in enumerate([WALNUT, TRIM, GILT, OAK]):
-            box(m, x, 6.824 - i * 0.032, 0.624, 1.69 - 0.137 * i, 0.039, 0.871 - 0.088 * i, col)
-        box(m, x, 6.701, 0.883, 0.127, 0.122, 0.071, BRASS)
-    box(m, 0, 7.058, 1.082, 9.14, 0.81, 0.052, BRASS)
-    box(m, 0, 7.058, 1.133, 9.243, 0.837, 0.054, TRIM)
+    with _place(m, 0, 0, 0, 1, 1, 0.91 / 1.16):
+        _sideboard(m)
     for i in range(-1, 2):
         _portrait(m, i * 3.029, BACK - 0.077, 2.967, 1.856, 2.252, i + 1)
     for x in [-4.572, -1.534, 1.534, 4.572]:
@@ -266,12 +429,41 @@ def _buffet(m):
             mw.sconce(m, 0, 0, 0)
 
 
+def _sideboard(m):
+    box(m, 0, 7.131, 0.575, 8.9, 0.604, 1.066, OAK)
+    box(m, 0, 7.086, 0.098, 9.007, 0.681, 0.18, WALNUT)
+    for j in range(-2, 3):
+        x = j * 1.75
+        for i, col in enumerate([WALNUT, TRIM, GILT, OAK]):
+            box(
+                m,
+                x,
+                6.824 - i * 0.032,
+                0.624,
+                1.69 - 0.137 * i,
+                0.039,
+                0.871 - 0.088 * i,
+                col,
+            )
+        box(m, x, 6.701, 0.883, 0.127, 0.122, 0.071, BRASS)
+    box(m, 0, 7.058, 1.082, 9.14, 0.81, 0.052, BRASS)
+    box(m, 0, 7.058, 1.133, 9.243, 0.837, 0.054, TRIM)
+
+
 def _back(m, name):
     _base(m, name, -HALF, HALF, BACK)
     _frieze(m, name, -HALF, HALF, BACK)
     if name == "adega":
-        with _place(m, 0, 7.718, -0.117, 2.22, 1.553, 2.12):
-            mw.rear_decor(m, name, 0)
+        with _place(m, 0, 7.66, -0.091, 1.378, 1.553, 1.33):
+            mw.cellar_door(m, 0)
+        for side in (-1, 1):
+            with _place(m, side * 1.667, 7.404, 2.21, 1.38, 1.35, 1.55):
+                mw.sconce(m, 0, 0, 0)
+            for i in range(4):
+                x = side * (2.597 + i * 1.097)
+                for j in range(3):
+                    with _place(m, x, 7.52, j * 1.082, 0.755, 0.832, 0.61):
+                        _wine_rack(m)
         return
     if name == "cozinha":
         _pantry(m)
@@ -293,6 +485,34 @@ def _back(m, name):
     elif name == "sala_de_jantar":
         _buffet(m)
     elif name == "quarto_principal":
+        # Framed silk damask over the canopy, with a gilt sunburst.
+        for i, c in enumerate([WALNUT, GILT, TRIM, "643038"]):
+            box(
+                m,
+                0,
+                BACK - 0.09 - 0.021 * i,
+                3.416,
+                5.43 - 0.093 * i,
+                0.032,
+                3.94 - 0.093 * i,
+                c,
+            )
+        for j in range(-10, 11):
+            for k in range(6):
+                x, z = j * 0.235, 1.859 + 0.548 * k + (j % 2) * 0.294
+                mw.oval(m, x, BACK - 0.179, z, 0.067, 0.145, "874744")
+        for i in range(32):
+            a = i * tau / 32
+            r = 0.88 if i % 2 else 0.668
+            m.face(
+                [
+                    m.point((rad * cos(t), BACK - 0.192, 3.81 + rad * sin(t)), GILT)
+                    for rad, t in [(0.296, a - 0.08), (r, a), (0.296, a + 0.08)]
+                ],
+                GILT,
+            )
+        for i, (d, c) in enumerate([(0.82, BRASS), (0.731, GILT), (0.614, "9e8870")]):
+            mw.oval(m, 0, BACK - 0.201 - 0.009 * i, 3.81, d, d, c)
         for side in [-1, 1]:
             _portrait(m, side * 4.374, BACK - 0.084, 3.264, 1.852, 2.364, int(side > 0))
             with _place(m, side * 5.72, BACK - 0.077, 3.132, 1.714, 1.52, 1.958):
@@ -300,7 +520,7 @@ def _back(m, name):
     else:
         for s in [-1, 1]:
             with _place(m, 3.995 * s, BACK - 0.08, 0, 1.82, 1.443, 2.287):
-                mw.casement(m, 0, 0)
+                window(m)
             for x in [1.795, 6.089]:
                 with _place(m, x * s, BACK - 0.048, 3.083, 1.619, 1.45, 1.732):
                     mw.sconce(m, 0, 0, 0)
@@ -325,7 +545,14 @@ def _chandelier(m):
             box(m, x, 1.828, 2.116, 0.142, 0.049, 0.21, GILT)
     m.turn(
         (0, 4.2, 5.88),
-        [(0, 0.072), (0.09, 0.092), (0.14, 0.046), (1.345, 0.046), (1.445, 0.155), (1.55, 0.248)],
+        [
+            (0, 0.072),
+            (0.09, 0.092),
+            (0.14, 0.046),
+            (1.345, 0.046),
+            (1.445, 0.155),
+            (1.55, 0.248),
+        ],
         GILT,
         20,
     )

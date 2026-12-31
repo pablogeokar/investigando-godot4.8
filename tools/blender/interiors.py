@@ -109,7 +109,15 @@ def build(scene, key, mats, water_mat, glass_mat):
     )
     if "FINISHED" not in result:
         raise RuntimeError(key)
-    print("Interior", key, len(scene.objects), "objects", len(fixtures), "lamps", flush=True)
+    print(
+        "Interior",
+        key,
+        len(scene.objects),
+        "objects",
+        len(fixtures),
+        "lamps",
+        flush=True,
+    )
     return fixtures
 
 
@@ -148,10 +156,12 @@ def studio(scene, key, fixtures):
     scene.render.resolution_y = 1080
     cam = bpy.data.objects.new("Vista geral", bpy.data.cameras.new("Interior"))
     scene.collection.objects.link(cam)
-    cam.location = (0, -9.1, 4.1)
-    cam.rotation_euler = (Vector((0, 2, 1.55)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.location = (0, -9.1, 3.96)
+    cam.rotation_euler = (
+        (Vector((0, 1.65, 1.36)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    )
     cam.data.sensor_fit = "VERTICAL"
-    cam.data.angle_y = radians(47)
+    cam.data.angle_y = radians(40)
     scene.camera = cam
 
 

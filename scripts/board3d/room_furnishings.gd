@@ -77,7 +77,7 @@ func _light_room(lighting: Node3D, interior: Node3D, id: StringName) -> void:
 	var cellar := id == &"adega"
 	var key := Color("#c8dfed") if garden else Color("#ffe2bd")
 	_light(lighting, Vector3(-1.3, 5.45, -1.6), key, 1.42 if cellar else 1.85, 11.6, true)
-	_light(lighting, Vector3(0.55, 2.95, 4.27), Color("#ffe8d5"), 1.34, 7.75)
+	_light(lighting, Vector3(-0.25, 2.75, 3.76), Color("#ffe8d5"), 2.55, 6.6)
 	for side: int in [-1, 1]:
 		var tint := Color("#a5d3ec") if garden else Color("#ffc583")
 		_light(lighting, Vector3(4.03 * side, 3.26, -5.26), tint, 1.48, 5.75)
@@ -109,5 +109,6 @@ func _light(parent: Node3D, point: Vector3, tint: Color, power: float, radius: f
 	light.light_energy = power
 	light.omni_range = radius
 	light.shadow_enabled = shadows
-	light.shadow_bias = 0.046
+	light.shadow_bias = 0.022
+	light.shadow_normal_bias = 0.45
 	parent.add_child(light)

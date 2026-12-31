@@ -16,6 +16,7 @@ var _camera_motion: Tween
 var _door_motion: Tween
 var _hatch_motion: Tween
 var _base_overview_fov := 47.0
+var _wide_display := false
 var _base_entry_fov := 58.0
 var _base_suggestion_fov := 50.0
 
@@ -34,7 +35,11 @@ func _sync_room_fov() -> void:
 		boost = lerpf(21.0, 0.0, clampf((aspect - 0.45) / 0.55, 0.0, 1.0))
 	var overview := get_node_or_null("Cameras/CAM_OVERVIEW") as Camera3D
 	if overview:
-		overview.fov = _base_overview_fov + boost
+		# Preserve a visão lateral na tela estreita e aproxime a mobília em paisagem.
+		var crop := 0.0
+		if _interior and not _wide_display:
+			crop = 7.0 * smoothstep(1.0, 1.55, aspect)
+		overview.fov = _base_overview_fov + boost - crop
 	var entry := get_node_or_null("Cameras/CAM_ENTRY") as Camera3D
 	if entry:
 		entry.fov = _base_entry_fov + boost * 0.85
@@ -78,7 +83,7 @@ func _ready() -> void:
 		_interior = RoomFurnishings.new()
 		_interior.setup(self, room_id)
 		var overview: Camera3D = $Cameras/CAM_OVERVIEW
-		overview.position = Vector3(0, 4.1, 9.1)
+		overview.position = Vector3(0, 3.96, 9.1)
 		overview.look_at(_focus())
 		overview.fov = 47.0
 		var entry: Camera3D = $Cameras/CAM_ENTRY
@@ -150,6 +155,10 @@ func sync(state: MatchState, featured: StringName = &"", item: StringName = &"")
 	_sync_group(state.weapons, weapons, $WeaponSlots, "weapons", item)
 	if _interior:
 		_interior.show_displays(weapons)
+		# Reserve largura para as armas nas pontas dos aparadores.
+		_wide_display = weapons.values().any(func(prop: Node3D) -> bool:
+			return absf(prop.position.x) > 3.5)
+		_sync_room_fov()
 
 
 func _sync_group(locations: Dictionary, models: Dictionary[StringName, Node3D],
@@ -182,6 +191,9 @@ func _sync_group(locations: Dictionary, models: Dictionary[StringName, Node3D],
 			var marker: Marker3D = free.pop_front()
 			model.set_meta("slot", marker)
 			model.global_transform = marker.global_transform
+			if _interior and folder == "characters":
+				K.surface(model, Vector3.UP * 0.004, Vector2(0.77, 0.54),
+						preload("res://assets/shaders/room_contact.gdshader"))
 
 
 func play_character(id: StringName, clip: StringName) -> void:
@@ -286,7 +298,7 @@ func _approach(target: Vector3, distance: float, speed: float) -> void:
 
 
 func _focus() -> Vector3:
-	return Vector3(0, 1.55, -2) if _interior else Vector3(0, 1.45, -0.73)
+	return Vector3(0, 1.36, -1.65) if _interior else Vector3(0, 1.45, -0.73)
 
 
 func inspect(delta: float, zoom: float) -> void:
