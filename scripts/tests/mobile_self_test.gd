@@ -172,6 +172,7 @@ func _ready() -> void:
 	check(hud._pending_move == cell, "Prévia da casa tocada.")
 	await _rotate("destino")
 	await _room_exit(hud)
+	await _solo_refutation(hud)
 	AudioManager.stop()
 	await _layout()
 	if failures == 0:
@@ -211,3 +212,46 @@ func _room_exit(hud: GameHud) -> void:
 		check(game.state.room() == &"salao_de_festas" and not game.state.pawn_cells.has(actor),
 				"A prévia alterou a posição da partida.")
 	viewport.gui_disable_input = true
+
+
+func _solo_refutation(hud: GameHud) -> void:
+	var game := hud.game
+	var state := game.state
+	var person := state.current_index
+	check(not hud._shared and not state.active().is_ai, "Esperava uma pessoa contra a IA.")
+	# A IA imediatamente anterior faz um palpite que a pessoa pode contestar.
+	state.current_index = (person + state.players.size() - 1) % state.players.size()
+	_make_guess(hud, person)
+	await _layout()
+	var cards := hud.overlay.find_children("*", "TextureButton", true, false)
+	check(hud.locked and hud.viewer == person and not cards.is_empty(), "Contestação solo não abriu diretamente.")
+	if cards.is_empty():
+		return
+	cards[0].pressed.emit()
+	await _layout()
+	check(not hud.locked and state.pending == null and hud._is_ai(), "IA não retomou após a contestação.")
+	# Agora a pessoa recebe uma carta da IA sem precisar passar o aparelho.
+	state.current_index = person
+	_make_guess(hud, (person + 1) % state.players.size())
+	await _layout()
+	check(hud._is_ai(), "Esperava que a IA contestasse o palpite.")
+	hud._execute(game.step_ai)
+	await _layout()
+	check(hud.locked and hud.viewer == person and hud.overlay.find_children("*", "Sprite3D", true, false).size() == 1,
+			"A prova da IA não foi revelada diretamente.")
+	for button: Button in hud.overlay.find_children("*", "Button", true, false):
+		if button.text.begins_with("Registrar"):
+			button.pressed.emit()
+	await _layout()
+	check(not hud.locked and state.phase == GameController.TurnPhase.ACCUSATION_PHASE, "Turno travado após registrar prova.")
+
+
+func _make_guess(hud: GameHud, responder: int) -> void:
+	var state := hud.game.state
+	var ids: Array[StringName] = [&"madame_violeta", &"cachimbo", &"area_da_piscina"]
+	var card := state.players[responder].hand[0]
+	ids[AssetRegistry.cards[card].category] = card
+	state.place_in_room(state.active().suspect_id, ids[2])
+	state.phase = GameController.TurnPhase.SUGGESTION_PHASE
+	hud._execute(hud.game.suggest.bind(ids[0], ids[1]))
+	check(state.pending != null and state.pending.refuter_index == responder, "Destinatário da contestação.")

@@ -171,6 +171,7 @@ export async function buildApp(config: Config, db: Db): Promise<AppContext> {
       });
       if (roomId) {
         await matches.resume(identity.id);
+        if (hub.get(identity.id) !== conn) return;
         await matches.onPresence(identity.id, true);
         await rooms.broadcast(roomId);
       }
@@ -183,7 +184,8 @@ export async function buildApp(config: Config, db: Db): Promise<AppContext> {
       if (!playerId || !hub.detach(conn)) return;
       void (async () => {
         const roomId = await rooms.roomOf(playerId);
-        if (!roomId) return;
+        // O jogador pode ter aberto outro socket durante a consulta ao banco.
+        if (!roomId || hub.isOnline(playerId)) return;
         if (matches.hasLive(roomId)) {
           await matches.onPresence(playerId, false);
           return;

@@ -7,6 +7,7 @@ var failures := 0
 var my_turns := 0
 var resynced := false
 var moved_by_touch := false
+var reconnected_for_card := false
 var last_action_frame := 0
 var suggestion_modals := 0
 var dice_animated := false
@@ -109,6 +110,17 @@ func play() -> void:
 				and game.remote.pending_events() == 0:
 			await resync(screen)
 			continue
+		if not reconnected_for_card and game.state.phase == Phase.REFUTATION_WAITING \
+				and game.state.pending.refuter_index == game.remote.my_index and screen.locked:
+			reconnected_for_card = true
+			var options := game.matching_cards(game.remote.my_index)
+			await resync(screen, true)
+			var resumed := hud()
+			check(await until(func() -> bool: return resumed.locked and not resumed.world.busy), "Contestação não reabriu.")
+			check(resumed.game.matching_cards(resumed.game.remote.my_index) == options, "Cartas diferentes após a queda.")
+			check(resumed.overlay.find_children("*", "TextureButton", true, false).size() == options.size(), "Opções de contestação ausentes.")
+			print("Contestação retomada após queda do WebSocket.")
+			continue
 		# Como uma pessoa: age sobre a janela que estiver aberta, mesmo com eventos ainda na fila.
 		if _modal(screen):
 			last_action_frame = frame
@@ -182,31 +194,32 @@ func _modal(screen: GameHud) -> bool:
 			button.pressed.emit()
 			return true
 	return false
-func resync(screen: GameHud) -> void:
-	resynced = true
+func resync(screen: GameHud, disconnect := false) -> void:
 	var game := screen.game
+	var me := game.local_player()
+	me.notepad.cycle_mark(&"cachimbo", (me.index + 1) % game.state.players.size())
+	var marks := me.notepad.marks.duplicate(true)
 	var before := {
 		"cells": game.state.pawn_cells.duplicate(), "rooms": game.state.pawn_rooms.duplicate(),
 		"weapons": game.state.weapons.duplicate(), "turn": game.state.current_index,
 		"history": game.state.history.size(), "hand": game.local_player().hand.duplicate(),
 		"phase": game.state.phase,
 	}
-	var events := [0]
-	var counter := func(_n: String, _d: Dictionary, _s: int) -> void: events[0] += 1
-	NetClient.game_event.connect(counter)
-	# Simula uma queda: o servidor reenvia o retrato e o cliente reconstrói a tela.
-	NetClient.send("match.sync")
 	var old_id := screen.get_instance_id()
+	if disconnect:
+		NetClient._socket.close()
+		check(await until(NetClient.is_reconnecting, 4.0), "A queda não disparou a reconexão.")
+	else:
+		resynced = true
+		NetClient.notification(NOTIFICATION_APPLICATION_RESUMED)
+	check(await until(func() -> bool: return is_instance_valid(app._recovery) and app._recovery.is_inside_tree(), 3.0),
+			"Sem indicação de retomada.")
 	check(await until(func() -> bool: return hud() != null and hud().get_instance_id() != old_id, 10.0), "A retomada não reconstruiu a tela.")
-	NetClient.game_event.disconnect(counter)
 	await frames(15)
 	var fresh := hud().game
 	check(fresh.local_player().hand == before.hand, "Mão diverge.")
 	check(fresh.local_player().notepad != null, "Bloco ausente após retomar.")
-	if events[0] > 0:
-		# Outro jogador agiu durante a retomada: a comparação estrutural seria injusta.
-		resynced = false
-		return
+	check(fresh.local_player().notepad.marks == marks, "Anotações perdidas ao retomar.")
 	check(fresh.state.pawn_cells == before.cells, "Peões divergem após ressincronizar.")
 	check(fresh.state.pawn_rooms == before.rooms, "Peões em salas divergem.")
 	check(fresh.state.weapons == before.weapons, "Armas divergem.")

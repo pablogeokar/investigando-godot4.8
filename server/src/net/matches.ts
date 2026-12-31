@@ -349,7 +349,7 @@ export class MatchManager {
         const actor = live.match.pendingActor();
         if (actor < 0) return;
         const since = live.disconnectedAt.get(actor);
-        if (since === undefined || now - since < this.o.graceMs) return;
+        if (since === undefined || now - since < this.o.graceMs || this.o.hub.isOnline(live.seats[actor]!)) return;
         const refuting = live.match.phase === 'REFUTATION_WAITING';
         const before = live.match.snapshot();
         const result = refuting ? live.match.autoRefute(actor) : live.match.forfeit(actor);

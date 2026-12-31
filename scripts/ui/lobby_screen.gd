@@ -288,7 +288,10 @@ func _show_room() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var actions := U.footer(body)
 	U.button(actions, "Sair da sala", _command.bind("room.leave"), U.WALNUT)
-	if is_host:
+	if room.get("status") == "playing":
+		U.button(actions, "Retomar partida", NetClient.request_sync, U.GOLD)
+		_say("A partida está em andamento.")
+	elif is_host:
 		var start := U.button(actions, ("Iniciar (%d/%d)" if narrow else "Iniciar partida  (%d/%d prontos)") % [room.ready_count, MIN_READY],
 				_command.bind("room.start"), U.GOLD, U.sprite("icon_magnifier"), 22)
 		start.disabled = not room.can_start

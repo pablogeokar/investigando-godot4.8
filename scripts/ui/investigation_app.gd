@@ -12,6 +12,7 @@ var screen := Control.new()
 @onready var settings := InvestigationSettings.new()
 var orbit := false
 var _splash := true
+var _recovery: Control
 
 
 func _notification(what: int) -> void:
@@ -37,6 +38,10 @@ func _ready() -> void:
 	_build_world()
 	NetClient.match_started.connect(_remote_started)
 	NetClient.match_resumed.connect(_remote_resumed)
+	NetClient.status_changed.connect(_network_changed)
+	NetClient.sync_started.connect(_recover_match)
+	NetClient.match_unavailable.connect(_return_to_lobby)
+	NetClient.game_event.connect(_on_network_event)
 	if DisplayServer.get_name() != "headless":
 		add_child(preload("res://scripts/board3d/render_warmup.gd").new())
 	var opening := preload("res://scripts/ui/opening.gd").new()
@@ -134,11 +139,51 @@ func open_lobby() -> void:
 	var page := LobbyScreen.new()
 	page.back_requested.connect(menu)
 	screen.add_child(page)
+
+
+func _network_changed(status: int) -> void:
+	if status == NetClient.Status.OFFLINE and NetClient.is_reconnecting():
+		_recover_match()
+
+
+func _recover_match() -> void:
+	if not NetClient.in_match or not world.game.is_remote():
+		return
+	if is_instance_valid(_recovery) and _recovery.is_inside_tree():
+		return
+	_recovery = Control.new()
+	screen.add_child(_recovery)
+	U.fill(_recovery)
+	var body := U.modal(_recovery, "Retomando partida", 460)
+	U.paragraph(body, "Aguardando o servidor para atualizar o turno e as cartas.")
+	U.button(U.footer(body), "Voltar à conexão", func() -> void:
+		NetClient.disconnect_from_server()
+		open_lobby())
+
+
+func _return_to_lobby() -> void:
+	if world.game.is_remote():
+		open_lobby()
+
+
+func _on_network_event(event: String, _data: Dictionary, _seq: int) -> void:
+	if event == "game_over" and is_instance_valid(_recovery):
+		_recovery.queue_free()
+
+
 func _remote_started(message: Dictionary) -> void:
 	_start_remote(message, true)
 func _remote_resumed(message: Dictionary) -> void:
 	_start_remote(message, false)
 func _start_remote(message: Dictionary, fresh: bool) -> void:
+	var match_id := str(message.get("match_id", ""))
+	var previous := world.game.remote
+	var notes: DeductionNotepad
+	var observed := 0
+	if not fresh and previous and not match_id.is_empty() and previous.match_id == match_id \
+			and previous.my_index == int(message.state.you):
+		notes = world.game.local_player().notepad
+		observed = world.game.state.history.size()
 	orbit = false
 	_splash = false
 	U.clear(screen)
@@ -147,10 +192,19 @@ func _start_remote(message: Dictionary, fresh: bool) -> void:
 	if world.reduce_motion:
 		world.rig.snap_to_target()
 	var remote := world.game.attach_remote()
+	remote.match_id = match_id
 	remote.load_snapshot(message.state, fresh, message.get("order", []), message.get("rolls", {}),
 			int(message.get("seq", 0)))
+	# As marcações feitas à mão não são enviadas ao servidor.
+	var history := world.game.state.history
+	if notes and observed <= history.size():
+		for i in range(observed, history.size()):
+			notes.observe(history[i], true)
+		world.game.local_player().notepad = notes
 	if fresh:
 		await _deal()
+		if not is_instance_valid(remote) or remote != world.game.remote:
+			return
 	else:
 		world.present_restored()
 	var page: GameHud = HUD.instantiate()
@@ -220,8 +274,9 @@ func _deal() -> void:
 				order += 1
 		AudioManager.play("paper")
 	await get_tree().create_timer(0.58 if world.reduce_motion else 1.71).timeout
-	screen.remove_child(layer)
-	layer.queue_free()
+	if is_instance_valid(layer) and layer.get_parent() == screen:
+		screen.remove_child(layer)
+		layer.queue_free()
 
 
 func resume_saved() -> void:

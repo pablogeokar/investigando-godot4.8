@@ -5,6 +5,7 @@ extends Node
 # emitindo os mesmos sinais que o motor local emite. O estado local contém apenas o que este
 # jogador pode saber (a própria mão, o próprio bloco e registros de palpites redigidos).
 var game: GameController
+var match_id := ""
 var my_index := -1
 var matching: Array[StringName] = []
 var awaiting := false
@@ -17,7 +18,7 @@ func pending_events() -> int:
 	return _queue.size()
 func _process(_delta: float) -> void:
 	# Um evento por quadro: cada um pode iniciar uma animação que fecha a porta para o próximo.
-	if not _queue.is_empty() and gate.call():
+	if not _queue.is_empty() and not NetClient.syncing() and not NetClient.is_reconnecting() and gate.call():
 		var event: Dictionary = _queue.pop_front()
 		_apply(event.name, event.data)
 func _ready() -> void:
@@ -29,7 +30,7 @@ func _exit_tree() -> void:
 	if NetClient.status_changed.is_connected(_on_status):
 		NetClient.status_changed.disconnect(_on_status)
 func send_action(action: String, args: Dictionary = {}) -> bool:
-	if awaiting or not NetClient.is_online() or game.state.phase == GameController.TurnPhase.GAME_OVER:
+	if awaiting or not NetClient.is_online() or NetClient.syncing() or game.state.phase == GameController.TurnPhase.GAME_OVER:
 		return false
 	awaiting = true
 	NetClient.send("game." + action, args, _answered)
@@ -121,8 +122,8 @@ func load_snapshot(view: Dictionary, announce: bool, order: Array = [], rolls: D
 		state.pending = _record(view.pending)
 	if view.get("envelope") is Dictionary:
 		state.envelope = _envelope(view.envelope)
-	matching = _ids(view.get("matching_cards", []))
 	game.state = state
+	_restore_matching(view)
 	game.graph = BoardGraph.new(AssetRegistry.board)
 	game._targets = {}
 	if state.phase == GameController.TurnPhase.SELECTING_MOVE and game.is_local_turn():
@@ -151,6 +152,10 @@ func _on_event(event_name: String, data: Dictionary, seq: int) -> void:
 		_apply(event_name, data)
 		return
 	if seq > 0 and seq <= last_seq:
+		return
+	if seq > last_seq + 1 and last_seq > 0:
+		# Não aplique uma ação sem o evento que definiu a fase anterior.
+		NetClient.request_sync()
 		return
 	if seq > 0:
 		last_seq = seq
@@ -262,10 +267,21 @@ func _suggestion(data: Dictionary) -> void:
 	state.weapons[record.weapon_id] = record.room_id
 	game.pawn_and_weapon_summoned.emit(record.suspect_id, record.weapon_id, record.room_id)
 	game.suggestion_announced.emit(record.for_player())
+func _restore_matching(data: Dictionary) -> void:
+	matching = []
+	var pending := game.state.pending
+	if not pending or pending.refuter_index != my_index:
+		return
+	matching = _ids(data.get("matching_cards", []))
+	if matching.is_empty():
+		# Use somente a mão local. O servidor continua validando a escolha.
+		matching = GameRules.matches(game.local_player().hand, pending.ids())
+
+
 func _refutation_requested(data: Dictionary) -> void:
 	var refuter := int(data.refuter_index)
 	game.state.pending.refuter_index = refuter
-	matching = _ids(data.get("matching_cards", []))
+	_restore_matching(data)
 	var redacted: Array[StringName] = []
 	game.refutation_requested.emit(refuter, redacted, int(data.suggester_index))
 func _refutation_completed(data: Dictionary) -> void:

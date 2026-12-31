@@ -71,6 +71,14 @@ func _ready() -> void:
 	game.refutation_completed.connect(_on_refuted)
 	game.turn_started.connect(_turn)
 	if game.is_remote():
+		if game.state.pending:
+			_announce(game.state.pending)
+		elif game.state.phase == Phase.ACCUSATION_PHASE and not game.state.history.is_empty():
+			# A carta pode ter chegado enquanto o aplicativo estava suspenso.
+			var last: SuggestionRecord = game.state.history.back()
+			if last.turn_number == game.state.turn_number and last.suggester_index == game.remote.my_index \
+					and last.shown_card_id != &"":
+				_shown = last.for_player(game.remote.my_index)
 		game.dice_rolled.connect(_remote_dice)
 		game.remote_changed.connect(func() -> void: _refresh = true)
 		game.remote_notice.connect(func(text: String) -> void:
@@ -152,6 +160,9 @@ func _announce(record: SuggestionRecord) -> void:
 
 
 func _on_refuted(record: SuggestionRecord, _redacted: StringName) -> void:
+	# A contestação pode ter sido resolvida pelo servidor durante a suspensão.
+	if game.is_remote() and record.refuter_index == game.remote.my_index and locked and viewer == record.refuter_index:
+		_resume()
 	if record.refuter_index == -1:
 		_notice = "Ninguém contestou o palpite!"
 		AudioManager.play("sting", 0.52)
@@ -169,7 +180,8 @@ func _on_refuted(record: SuggestionRecord, _redacted: StringName) -> void:
 # Online, a interface só se redesenha quando a resposta do servidor e os eventos dela já foram aplicados.
 # Sem isso o HUD lia a fase antiga (ex.: SUGGESTION_PHASE) e reabria a janela de palpite já enviado.
 func _remote_settling() -> bool:
-	return game.is_remote() and (game.remote.awaiting or game.remote.pending_events() > 0)
+	return game.is_remote() and (game.remote.awaiting or game.remote.pending_events() > 0 \
+			or NetClient.syncing() or NetClient.is_reconnecting())
 func _my_turn() -> bool:
 	return game.is_local_turn()
 func _connection_changed(index: int, connected: bool) -> void:
@@ -299,29 +311,18 @@ func _dispatch() -> void:
 		_ending()
 		return
 	if _shown:
-		if game.is_remote():
-			_hide_private()
-			_dialog()
-			viewer = game.remote.my_index
-			_reveal()
-		else:
-			_curtain(state.current_index, _reveal)
+		_private_for(_shown.suggester_index, _reveal)
 		return
 	if state.phase == Phase.REFUTATION_WAITING and not _is_ai():
-		if not game.is_remote():
-			_curtain(state.pending.refuter_index, _choose_refutation)
-			return
-		if state.pending.refuter_index == game.remote.my_index:
-			_hide_private()
-			_dialog()
-			viewer = game.remote.my_index
-			_choose_refutation()
+		var refuter := state.pending.refuter_index
+		if refuter >= 0 and (not game.is_remote() or refuter == game.remote.my_index):
+			_private_for(refuter, _choose_refutation)
 			return
 	if _is_ai():
 		_hide_private()
 		_delay = (0.98 if state.phase in [Phase.TURN_START, Phase.SUGGESTION_PHASE, Phase.ACCUSATION_PHASE] else 0.42) / settings.get_value("ai", 1.0)
 	elif _shared and viewer != state.current_index:
-		_curtain(state.current_index, _resume)
+		_private_for(state.current_index, _resume)
 		return
 	elif game.is_remote():
 		viewer = game.remote.my_index
@@ -358,9 +359,13 @@ func _dismiss() -> void:
 	_close = Callable()
 
 
-func _curtain(index: int, next: Callable) -> void:
+func _private_for(index: int, next: Callable) -> void:
 	_hide_private()
 	_dialog()
+	if not _shared:
+		viewer = index
+		next.call()
+		return
 	var curtain := PrivacyCurtain.new()
 	overlay.add_child(curtain)
 	curtain.cover(game.state.players[index], func() -> void:
@@ -370,9 +375,15 @@ func _curtain(index: int, next: Callable) -> void:
 
 
 func _choose_refutation() -> void:
+	var cards := game.matching_cards(viewer)
+	if cards.is_empty() and game.is_remote():
+		var body := U.modal(overlay, "Atualizar contestação", 480)
+		U.paragraph(body, "As cartas desta contestação ainda não chegaram.")
+		U.button(U.footer(body), "Sincronizar partida", NetClient.request_sync, U.GOLD)
+		return
 	var dialog := RefutationModal.new()
 	overlay.add_child(dialog)
-	dialog.choose(game.state.pending.for_player(), game.matching_cards(viewer), _refute)
+	dialog.choose(game.state.pending.for_player(), cards, _refute)
 
 
 func _refute(id: StringName) -> void:
@@ -891,6 +902,7 @@ func _pause() -> void:
 	U.button(body, "Retomar", _dismiss, U.GOLD)
 	U.button(body, "Configurações", _preferences, U.WALNUT)
 	if game.is_remote():
+		U.button(body, "Sincronizar partida", NetClient.request_sync, U.TEAL)
 		U.button(body, "Abandonar a partida", menu_requested.emit, U.RED)
 		return
 	U.button(body, "Salvar e voltar ao menu", _save, U.WALNUT)
@@ -962,6 +974,11 @@ func _final_notes() -> void:
 	if game.is_remote():
 		_open_notes(game.local_player())
 		return
+	if not _shared:
+		for player: PlayerState in game.state.players:
+			if not player.is_ai:
+				_open_notes(player)
+				return
 	var body := U.modal(overlay, "Escolha seu bloco")
 	for player: PlayerState in game.state.players:
 		if not player.is_ai:
@@ -979,7 +996,7 @@ func _final_cover(player: PlayerState) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if waiting or world.busy or _finished:
+	if waiting or world.busy or _finished or _remote_settling():
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
@@ -994,7 +1011,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_notes()
 		elif not locked and event.keycode == KEY_SPACE and _my_turn() and game.available_actions().can_roll:
 			_execute(game.roll_dice)
-	if locked or not _my_turn() or game.state.phase != Phase.SELECTING_MOVE or _remote_settling():
+	if locked or not _my_turn() or game.state.phase != Phase.SELECTING_MOVE:
 		return
 	if event is InputEventMouseMotion and is_instance_valid(_distance):
 		if event.device != InputEvent.DEVICE_ID_EMULATION:

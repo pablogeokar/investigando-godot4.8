@@ -25,4 +25,4 @@ func cover(player: PlayerState, reveal: Callable) -> void:
 	button.custom_minimum_size.x = minf(420.0, U.safe_rect(self).size.x - 60.0)
 	resized.connect(func() -> void: button.custom_minimum_size.x = minf(420.0, U.safe_rect(self).size.x - 60.0))
 	button.disabled = true
-	button.create_tween().tween_property(button, "disabled", false, 0.01).set_delay(0.28)
+	button.create_tween().tween_callback(button.set_disabled.bind(false)).set_delay(0.28)

@@ -291,6 +291,62 @@ describe('partida completa', () => {
 });
 
 describe('reconexão e abandono', () => {
+  it('retoma a contestação na piscina, mantém a prova privada e libera o próximo turno', async () => {
+    const a = new Client(url, 'Mariana');
+    const b = new Client(url, 'Claudia');
+    const c = new Client(url, 'Rui');
+    const again = new Client(url, b.name);
+    try {
+      for (const x of [a, b, c]) await x.connect();
+      await a.request({ type: 'room.create' });
+      const code = (await a.waitFor((m) => m.type === 'room_state')).room.code;
+      for (const x of [b, c]) {
+        await x.request({ type: 'room.join', code });
+        await x.request({ type: 'room.ready', ready: true });
+      }
+      await a.request({ type: 'room.start' });
+      for (const x of [a, b, c]) await x.waitFor((m) => m.type === 'match_started');
+
+      // Reproduz o turno 22 sem depender das cartas sorteadas ou da ordem inicial.
+      const live = liveOf(a);
+      const s = live.match.s;
+      s.turnNumber = 22;
+      s.currentIndex = a.state!.you;
+      s.phase = 'SUGGESTION_PHASE';
+      const pawn = s.seats[s.currentIndex].suspectId;
+      delete s.pawnCells[pawn];
+      s.pawnRooms[pawn] = 'area_da_piscina';
+      s.seats[b.state!.you].hand = ['cachimbo'];
+      s.seats[c.state!.you].hand = ['faca'];
+      await a.request({ type: 'game.suggest', suspect: 'madame_violeta', weapon: 'cachimbo' });
+      const ask = await b.waitFor((m) => m.name === 'refutation_requested');
+      expect(ask.data.matching_cards).toEqual(['cachimbo']);
+      b.close();
+      await a.waitFor((m) => m.name === 'player_connection' && !m.data.connected);
+      await again.connect(b.token);
+      const resumed = await again.waitFor((m) => m.type === 'match_resumed');
+      expect(resumed.state).toMatchObject({
+        phase: 'REFUTATION_WAITING', turn_number: 22, matching_cards: ['cachimbo'],
+        pending: { refuter_index: b.state!.you, room_id: 'area_da_piscina' },
+      });
+      // Mesmo que a notificação do socket antigo atrase, a nova conexão já está ativa.
+      live.disconnectedAt.set(b.state!.you, Date.now() - 2000);
+      await ctx.matches.tick();
+      await again.request({ type: 'game.refute', card: 'cachimbo' });
+      for (const player of [a, again, c]) {
+        const result = await player.waitFor((m) => m.name === 'refutation_completed');
+        expect(result.seq).toBe(ask.seq + 1);
+        expect(result.data.record.shown_card_id || '').toBe(player === c ? '' : 'cachimbo');
+      }
+      await a.request({ type: 'game.end_turn' });
+      for (const player of [a, again, c]) {
+        expect((await player.waitFor((m) => m.name === 'turn_started')).data.turn_number).toBe(23);
+      }
+    } finally {
+      for (const x of [a, b, c, again]) x.socket?.close();
+    }
+  });
+
   it('ressincroniza ao reconectar e elimina quem some além da tolerância', async () => {
     const a = new Client(url, 'RA');
     const b = new Client(url, 'RB');
