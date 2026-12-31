@@ -1,15 +1,13 @@
 """Standalone, anonymous introductory character.
 
 blender -b --factory-startup --python-exit-code 1 -P tools/blender/assassino.py
-Use generate(directory) through Blender MCP to author a library beside an open project.
 """
 
 import sys
-from math import cos, exp, pi, sin, tau
+from math import cos, exp, sin, tau
 from pathlib import Path
 
-import bpy
-from mathutils import Quaternion, Vector
+from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -19,10 +17,9 @@ import assassino_boots
 import assassino_cloak
 import assassino_coat
 import assassino_fabrics
-from sr_rico import CinematicFigure, studio
+from cinematic_figure import CinematicFigure, export_character
 from suspects import IVORY, tint
 
-LIBRARY = HERE.parents[1] / "build/assassino/Estudio.blend"
 MATERIALS = ("couro", "lã", "jewellery", "linho", "forro", "sombra")
 BRONZE = ("ab8050", "765635", "d3af75")
 
@@ -190,91 +187,15 @@ class Assassino(CinematicFigure):
         return rig, obj
 
 
-def generate(directory):
-    """Build in a private scene. The active project and its edits stay in memory."""
-    directory = Path(directory)
-    previous = bpy.context.window.scene
-    before = set(bpy.data.user_map())
-    scene = bpy.data.scenes.new("Assassino misterioso")
-    window = bpy.context.window
-    try:
-        window.scene = scene
-        rig, body = Assassino().build(scene)
-        if body.data.validate():
-            raise ValueError("Invalid character mesh")
-        bpy.context.view_layer.update()
-        print(
-            "Assassino:",
-            len(body.data.vertices),
-            "vertices",
-            len(body.data.loop_triangles),
-            "triangles",
-            len(rig.data.bones),
-            "bones",
-            tuple(body.dimensions),
-        )
-        result = bpy.ops.export_scene.gltf(
-            filepath=str(directory / "assassino.glb"),
-            use_selection=True,
-            use_active_scene=True,
-            export_animations=False,
-            export_yup=True,
-            export_image_format="AUTO",
-            export_vertex_color="MATERIAL",
-        )
-        if "FINISHED" not in result:
-            raise RuntimeError("GLB export failed")
-        rig.rotation_euler.z = pi
-        rig.select_set(False)
-        bpy.context.view_layer.objects.active = body
-        studio(scene)
-        scene.view_settings.exposure = -0.74
-        scene.camera.data.ortho_scale = 2.02
-        scene.camera.location.z += 0.01
-        bpy.context.view_layer.update()
-        LIBRARY.parent.mkdir(parents=True, exist_ok=True)
-        bpy.data.libraries.write(str(LIBRARY), {scene}, compress=True)
-    finally:
-        window.scene = previous
-        # Limit cleanup to data created by this synchronous operation.
-        bpy.data.batch_remove(ids=set(bpy.data.user_map()) - before)
-
-
-def finish(directory):
-    """Attach the studio viewport to a standalone file in a clean batch process."""
-    if not bpy.app.background or bpy.data.filepath:
-        raise RuntimeError("Use a fresh background session to assemble the standalone file")
-    path = str(Path(directory) / "Assassino.blend")
-    window = bpy.context.window
-    startup = window.scene
-    with bpy.data.libraries.load(str(LIBRARY), link=False) as (src, dst):
-        dst.scenes = src.scenes
-    (scene,) = dst.scenes
-    window.scene = scene
-    bpy.data.scenes.remove(startup)
-    for obj in scene.objects:
-        # The studio may have been authored while the other character was open.
-        if obj.type == "CAMERA":
-            obj.name = "Corpo inteiro" if obj == scene.camera else "Retrato"
-        obj.hide_set(
-            obj.type not in ("MESH", "ARMATURE") or (obj.parent is None and obj.type == "MESH")
-        )
-    mesh = scene.objects["assassino"]
-    mesh.select_set(True)
-    bpy.context.view_layer.objects.active = mesh
-    for area in bpy.context.screen.areas:
-        if area.type == "VIEW_3D":
-            view = area.spaces.active
-            view.overlay.show_overlays = False
-            view.shading.type = "MATERIAL"
-            view.region_3d.view_perspective = "ORTHO"
-            view.region_3d.view_rotation = Quaternion((1, 0, 0), pi / 2)
-            view.region_3d.view_location = (0, 0, 0.91)
-            view.region_3d.view_distance = 2.8
-    bpy.context.view_layer.update()
-    bpy.ops.wm.save_as_mainfile(filepath=path, compress=True)
+def generate(destination=HERE):
+    export_character(
+        Assassino(),
+        "Assassino misterioso",
+        destination / "Assassino.blend",
+        exposure=-0.74,
+        center=0.91,
+    )
 
 
 if __name__ == "__main__":
-    generate(HERE)
-    finish(HERE)
+    generate()
