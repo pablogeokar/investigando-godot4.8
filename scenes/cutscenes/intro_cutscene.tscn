@@ -1,0 +1,129 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/cutscenes/intro_cutscene.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/cutscenes/intro_cast.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/cutscenes/intro_photography.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/cutscenes/intro_overlay.gd" id="4"]
+[ext_resource type="Animation" path="res://scenes/cutscenes/intro_sequence.tres" id="5"]
+[ext_resource type="Shader" path="res://assets/shaders/intro_lens.gdshader" id="6"]
+
+[sub_resource type="ShaderMaterial" id="Lens"]
+shader = ExtResource("6")
+
+[sub_resource type="AnimationLibrary" id="Library"]
+_data = {&"intro_sequence": ExtResource("5")}
+
+[sub_resource type="Environment" id="Night"]
+resource_local_to_scene = true
+background_mode = 1
+background_color = Color(0.106, 0.173, 0.267, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.68, 0.75, 0.9, 1)
+ambient_light_energy = 0.44
+tonemap_mode = 2
+tonemap_exposure = 0.86
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.106, 0.173, 0.267, 1)
+fog_light_energy = 1.0
+fog_density = 0.86
+fog_depth_curve = 1.35
+glow_enabled = true
+glow_intensity = 0.35
+glow_strength = 0.65
+glow_hdr_threshold = 1.15
+
+[node name="IntroCutscene" type="ColorRect" node_paths=PackedStringArray("cutscene_player", "cameras")]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.027, 0.035, 0.055, 1)
+script = ExtResource("1")
+cutscene_player = NodePath("CutscenePlayer")
+cameras = [NodePath("Stage/Cam_Shot01"), NodePath("Stage/Cam_Shot02"), NodePath("Stage/Cam_Shot03"), NodePath("Stage/Cam_Shot04")]
+
+[node name="Stage" type="SubViewport" parent="."]
+own_world_3d = true
+gui_disable_input = true
+size = Vector2i(1280, 720)
+positional_shadow_atlas_size = 1024
+render_target_update_mode = 2
+
+[node name="Cast" type="Node3D" parent="Stage"]
+script = ExtResource("2")
+
+[node name="Photography" type="Node3D" parent="Stage"]
+script = ExtResource("3")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="Stage/Photography"]
+environment = SubResource("Night")
+
+[node name="Luar" type="DirectionalLight3D" parent="Stage/Photography"]
+rotation_degrees = Vector3(-48, 139, 0)
+light_color = Color(0.61, 0.755, 1, 1)
+light_energy = 1.15
+shadow_enabled = true
+shadow_opacity = 0.72
+directional_shadow_mode = 0
+directional_shadow_max_distance = 25.0
+
+[node name="Pendente" type="SpotLight3D" parent="Stage/Photography"]
+position = Vector3(0.7, 3.63, -8.85)
+rotation_degrees = Vector3(-90, 0, 0)
+light_color = Color(1, 0.795, 0.56, 1)
+light_energy = 3.8
+shadow_enabled = true
+shadow_opacity = 0.65
+spot_range = 8.0
+spot_angle = 68.0
+spot_attenuation = 1.4
+
+[node name="Patio" type="Node3D" parent="Stage/Photography"]
+
+[node name="Garagem" type="Node3D" parent="Stage/Photography"]
+
+[node name="Cam_Shot01" type="Camera3D" parent="Stage"]
+keep_aspect = 0
+near = 0.045
+far = 65.0
+
+[node name="Cam_Shot02" type="Camera3D" parent="Stage"]
+keep_aspect = 0
+near = 0.045
+far = 65.0
+
+[node name="Cam_Shot03" type="Camera3D" parent="Stage"]
+keep_aspect = 0
+near = 0.045
+far = 65.0
+
+[node name="Cam_Shot04" type="Camera3D" parent="Stage"]
+keep_aspect = 0
+near = 0.045
+far = 65.0
+
+[node name="Image" type="TextureRect" parent="."]
+material = SubResource("Lens")
+mouse_filter = 2
+expand_mode = 1
+
+[node name="CutscenePlayer" type="AnimationPlayer" parent="."]
+libraries = {&"": SubResource("Library")}
+
+[node name="Interface" type="CanvasLayer" parent="."]
+layer = 4
+
+[node name="Overlay" type="Control" parent="Interface"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("4")
+
+[node name="Fade" type="ColorRect" parent="Interface"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.0588, 0.02745, 0.01568, 1)
+mouse_filter = 2
+

@@ -61,6 +61,53 @@ func _type_in(field: LineEdit, value: String) -> void:
 	viewport.gui_disable_input = true
 
 
+func _intro() -> void:
+	var accept := InputEventKey.new()
+	accept.keycode = KEY_SPACE
+	accept.pressed = true
+	viewport.gui_disable_input = false
+	viewport.push_input(accept, true)
+	accept.echo = true
+	viewport.push_input(accept, true)
+	viewport.gui_disable_input = true
+	await _layout()
+	var intro := app.screen.get_child(0) as IntroCutscene
+	if not intro:
+		check(false, "A tecla de início deve abrir a introdução uma só vez.")
+		app.menu()
+		return
+	var player := intro.cutscene_player
+	check(player.is_playing() and player.current_animation_length == 40, "Duração da introdução.")
+	check(intro._cast._clips.size() == 10 and intro._cast._right != null, "Elenco e garagem importados.")
+	check(viewport.disable_3d and intro._view.own_world_3d, "Isolamento do tabuleiro.")
+	for i in 4:
+		player.seek([0.0, 10.0, 21.0, 32.0][i], true)
+		check(intro._view.get_camera_3d() == intro.cameras[i], "Corte de câmera %d." % (i + 1))
+		check(intro._cast._killer.visible == (i < 2) and intro._cast._suspects[0].visible == (i >= 2),
+				"Elenco no corte %d." % (i + 1))
+	for cue: float in intro._overlay.CUES:
+		var line := intro._overlay._lines[cue]
+		player.seek(cue - 0.1, true)
+		check(line.modulate.a == 0, "Texto antecipado na placa.")
+		player.seek(cue + 0.6, true)
+		check(line.modulate.a == 1, "Texto ausente na placa.")
+	player.pause()
+	for size: Vector2i in SIZES:
+		viewport.size = size
+		await _layout()
+		_check_bounds("introdução")
+		var plate := intro._overlay._plate
+		var bounds := Rect2(plate.global_position, plate.size * plate.scale)
+		check(Rect2(Vector2.ZERO, Vector2(size)).grow(1).encloses(bounds), "Placa fora da tela.")
+		check(not bounds.intersects(intro._overlay._skip.get_global_rect()), "Pular sobre a placa.")
+	player.play()
+	player.seek(39.9, true)
+	await _layout()
+	await _layout()
+	check(app.screen.get_child_count() == 1 and app.screen.get_child(0) is InvestigationMenu
+			and not viewport.disable_3d, "Fim da introdução deve restaurar o tabuleiro e abrir o menu.")
+
+
 func _ready() -> void:
 	viewport.size = SIZES[0]
 	viewport.own_world_3d = true
@@ -71,7 +118,7 @@ func _ready() -> void:
 	app.settings.config.set_value("settings", "reduce", true)
 	app.settings.apply(app.world)
 	await _rotate("abertura")
-	app.menu()
+	await _intro()
 	await _rotate("menu")
 	var menu: InvestigationMenu = app.screen.get_child(0)
 	menu._help(2)

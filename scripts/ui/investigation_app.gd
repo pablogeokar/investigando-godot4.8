@@ -6,6 +6,7 @@ const BOARD = preload("res://scenes/board3d/board_world.tscn")
 const MENU = preload("res://scenes/main/main_menu.tscn")
 const SETUP = preload("res://scenes/main/match_setup.tscn")
 const HUD = preload("res://scenes/ui/game_hud.tscn")
+@export var show_opening := true
 var save_path := GameHud.SAVE_PATH
 var world: BoardWorld
 var screen := Control.new()
@@ -42,6 +43,9 @@ func _ready() -> void:
 	NetClient.sync_started.connect(_recover_match)
 	NetClient.match_unavailable.connect(_return_to_lobby)
 	NetClient.game_event.connect(_on_network_event)
+	if not show_opening:
+		_enter_menu()
+		return
 	if DisplayServer.get_name() != "headless":
 		add_child(preload("res://scripts/board3d/render_warmup.gd").new())
 	var opening := preload("res://scripts/ui/opening.gd").new()
@@ -56,9 +60,21 @@ func _start_intro() -> void:
 		return
 	_splash = false
 	U.clear(screen)
-	var intro := preload("res://scripts/ui/intro.gd").new()
-	intro.completed.connect(menu, CONNECT_ONE_SHOT)
+	var intro: IntroCutscene = preload("res://scenes/cutscenes/intro_cutscene.tscn").instantiate()
+	intro.next_scene_path = ""
+	if world.reduce_motion:
+		intro.shake_intensity = 0
+	intro.cutscene_finished.connect(_enter_menu, CONNECT_ONE_SHOT)
 	screen.add_child(intro)
+
+
+func _enter_menu() -> void:
+	menu()
+	var fade := U.shade(screen.get_child(0), Color("#0F0704"))
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var transition := fade.create_tween()
+	transition.tween_property(fade, "color:a", 0.0, 0.32)
+	transition.tween_callback(fade.queue_free)
 
 
 func _build_world(preview := false) -> void:
