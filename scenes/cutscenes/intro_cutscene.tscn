@@ -110,6 +110,36 @@ expand_mode = 1
 [node name="CutscenePlayer" type="AnimationPlayer" parent="."]
 libraries = {&"": SubResource("Library")}
 
+[node name="Som" type="Node" parent="."]
+
+[node name="Musica" type="AudioStreamPlayer" parent="Som"]
+bus = &"Music"
+playback_type = 1
+
+[node name="Chuva" type="AudioStreamPlayer" parent="Som"]
+bus = &"Ambience"
+playback_type = 1
+
+[node name="Passos" type="AudioStreamPlayer" parent="Som"]
+bus = &"SFX"
+playback_type = 1
+
+[node name="Folego" type="AudioStreamPlayer" parent="Som"]
+bus = &"SFX"
+playback_type = 1
+
+[node name="Portoes" type="AudioStreamPlayer" parent="Som"]
+bus = &"SFX"
+playback_type = 1
+
+[node name="Arrasto" type="AudioStreamPlayer" parent="Som"]
+bus = &"SFX"
+playback_type = 1
+
+[node name="Queda" type="AudioStreamPlayer" parent="Som"]
+bus = &"SFX"
+playback_type = 1
+
 [node name="Interface" type="CanvasLayer" parent="."]
 layer = 4
 

@@ -7,6 +7,7 @@ const SUSPECTS := [&"Madame_Violeta", &"Delegado_Moura", &"Dra_Verde", &"Sr_Mari
 		&"Coronel_Brandao", &"Dona_Branca", &"Professor_Lima", &"Srta_Rosa"]
 const BODY := Vector3(0.68, 0, -8.45)
 const CONTACT := preload("res://assets/shaders/room_contact.gdshader")
+const SCUFF := preload("res://assets/shaders/intro_scuff.gdshader")
 
 var _clips: Dictionary[Node3D, AnimationPlayer] = {}
 var _shadows: Dictionary[Node3D, MeshInstance3D] = {}
@@ -15,6 +16,7 @@ var _killer: Node3D
 var _suspects: Array[Node3D] = []
 var _skeleton: Skeleton3D
 var _heels: Dictionary[int, MeshInstance3D] = {}
+var _scuff: ShaderMaterial
 var _right: Node3D
 var _left: Node3D
 
@@ -30,10 +32,12 @@ func _ready() -> void:
 	_rico = _actor(&"Sr_Rico", &"perseguicao_arrasto", Color("#4A3525"))
 	_skeleton = _rico.find_child("Skeleton3D", true, false)
 	if _skeleton:
+		var marks := ModelKit.surface(self, Vector3(0.14, 0.003, -5.7), Vector2(1.36, 4.45), SCUFF)
+		_scuff = marks.mesh.surface_get_material(0)
 		for ankle: StringName in [&"ankle0", &"ankle1"]:
 			var bone := _skeleton.find_bone(ankle)
 			if bone >= 0:
-				_heels[bone] = ModelKit.surface(_rico, Vector3.ZERO, Vector2(0.27, 0.43), CONTACT)
+				_heels[bone] = ModelKit.surface(_rico, Vector3.ZERO, Vector2(0.34, 0.46), CONTACT)
 	_killer = _actor(&"Assassino_Anonimo", &"perseguicao_arrasto", Color("#6B1D26"))
 	_cloak()
 	for id: StringName in SUSPECTS:
@@ -114,6 +118,11 @@ func open_doors(angle: float) -> void:
 		_left.rotation.y = deg_to_rad(-angle)
 
 
+func rico_on_floor() -> Vector3:
+	var root := _rico.get_child(0) as Node3D if _clips.has(_rico) else _rico
+	return Vector3(root.position.x, 0, root.position.z)
+
+
 func pose(seconds: float) -> void:
 	# Não interpole as posições em lados opostos do corte entre os quadros 300 e 301.
 	var t := minf(seconds, 299.0 / 30.0) if seconds < 10.0 else seconds
@@ -122,9 +131,8 @@ func pose(seconds: float) -> void:
 		if not actor.visible:
 			continue
 		if _clips.has(actor):
-			# O perseguidor cruza a soleira aos 3 s e recupera terreno no pátio.
-			var delay := 0.6 * smoothstep(0, 2.8, t) * (1.0 - smoothstep(3, 8.5, t))
-			_sample(actor, t - delay if actor == _killer else t)
+			# As passadas e a aproximação foram animadas em um único relógio no Blender.
+			_sample(actor, t)
 		else:
 			_placeholder_pose(actor, t)
 	for i in _suspects.size():
@@ -152,6 +160,8 @@ func _sample(actor: Node3D, t: float) -> void:
 	if actor == _rico:
 		shadow.scale.z = 1.0 if t < 10 else 2.2 + 0.95 * smoothstep(15.8, 16.8, t)
 		shadow.rotation.y = -0.22 if t >= 10 else 0.0
+		if _scuff:
+			_scuff.set_shader_parameter("edge", -rig.position.z - 4.42 if t >= 10 else 0.0)
 		# No arrasto os calcanhares são os únicos apoios até o quadril cair.
 		for bone: int in _heels:
 			var heel := _heels[bone]

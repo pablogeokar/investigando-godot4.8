@@ -19,6 +19,7 @@ var _tick := 0.0
 var _tock := false
 var _started := false
 var output_enabled := DisplayServer.get_name() != "headless"
+var intro_active := false
 var _rng := RandomNumberGenerator.new()
 
 
@@ -110,11 +111,12 @@ func location(id: StringName) -> void:
 func _process(delta: float) -> void:
 	for id: String in layers:
 		var layer := layers[id]
-		var goal := targets[id]
+		# Preserve os alvos da partida para retomá-los mesmo se uma reconexão cortar a cena.
+		var goal := 0.0 if intro_active else targets[id]
 		if output_enabled and goal > 0 and not layer.playing:
 			layer.play()
 		if layer.playing:
-			layer.volume_linear = move_toward(layer.volume_linear, goal, delta * 0.52)
+			layer.volume_linear = move_toward(layer.volume_linear, goal, delta * (1.7 if intro_active else 0.52))
 			if goal == 0 and layer.volume_linear < 0.0001:
 				layer.stop()
 	if _room == &"hall_central":

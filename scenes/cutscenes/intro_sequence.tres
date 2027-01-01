@@ -1,5 +1,17 @@
 [gd_resource type="Animation" format=3]
 
+[ext_resource type="AudioStream" path="res://assets/audio/intro/suspense.ogg" id="1_88vkw"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/chuva.ogg" id="2_uad1j"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/patio.ogg" id="3_tmnjp"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/recuo.ogg" id="4_i1i66"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/cerco.ogg" id="5_y2gk0"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/portoes.ogg" id="6_a55kr"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/saida.ogg" id="7_qdhnm"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/dobradica.ogg" id="8_24lbj"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/arrasto.ogg" id="9_joicd"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/queda.ogg" id="10_xm6pa"]
+[ext_resource type="AudioStream" path="res://assets/audio/intro/folego.ogg" id="11_breath"]
+
 [resource]
 resource_name = "intro_sequence"
 length = 40.0
@@ -9,44 +21,12 @@ markers = [{
 "time": 0.0
 }, {
 "color": Color(1, 1, 1, 1),
-"name": &"Som • Chuva",
-"time": 0.01
-}, {
-"color": Color(1, 1, 1, 1),
-"name": &"Música • Suspense",
-"time": 0.1
-}, {
-"color": Color(1, 1, 1, 1),
-"name": &"Som • Passos no pátio",
-"time": 0.85
-}, {
-"color": Color(1, 1, 1, 1),
-"name": &"Som • Rangido do portão",
-"time": 2.65
-}, {
-"color": Color(1, 1, 1, 1),
 "name": &"02 • O arrasto",
 "time": 10.0
 }, {
 "color": Color(1, 1, 1, 1),
-"name": &"Som • Sapatos no piso",
-"time": 10.1
-}, {
-"color": Color(1, 1, 1, 1),
-"name": &"Som • Queda",
-"time": 16.0
-}, {
-"color": Color(1, 1, 1, 1),
-"name": &"Som • Fuga",
-"time": 18.3
-}, {
-"color": Color(1, 1, 1, 1),
 "name": &"03 • Os suspeitos",
 "time": 21.0
-}, {
-"color": Color(1, 1, 1, 1),
-"name": &"Som • Passos na garagem",
-"time": 21.5
 }, {
 "color": Color(1, 1, 1, 1),
 "name": &"04 • O mistério começa",
@@ -75,6 +55,46 @@ markers = [{
 "color": Color(1, 1, 1, 1),
 "name": &"Saída",
 "time": 39.6
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"Som • Primeira passada",
+"time": 0.033
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"Som • Rico cruza a soleira",
+"time": 0.698
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"Som • Perseguidor no pátio",
+"time": 2.852
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"Som • Arrasto e chuva abafada",
+"time": 10.02
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"Som • Soltura",
+"time": 15.93
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"Som • Queda",
+"time": 16.467
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"Som • Portões se abrem",
+"time": 16.77
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"Som • Fuga",
+"time": 18.53
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"Som • Passos na garagem",
+"time": 21.567
+}, {
+"color": Color(1, 1, 1, 1),
+"name": &"Som • Último passo",
+"time": 26.7
 }]
 tracks/0/type = "value"
 tracks/0/imported = false
@@ -112,3 +132,124 @@ tracks/2/keys = {
 "update": 0,
 "values": [1.0, 0.0, 0.0, 1.0]
 }
+tracks/3/type = "audio"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Som/Musica")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("1_88vkw")
+}],
+"times": PackedFloat32Array(0)
+}
+tracks/3/use_blend = true
+tracks/4/type = "audio"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Som/Chuva")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("2_uad1j")
+}],
+"times": PackedFloat32Array(0)
+}
+tracks/4/use_blend = true
+tracks/5/type = "audio"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Som/Passos")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("3_tmnjp")
+}, {
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("4_i1i66")
+}, {
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("5_y2gk0")
+}],
+"times": PackedFloat32Array(0, 10, 21.4)
+}
+tracks/5/use_blend = true
+tracks/6/type = "audio"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Som/Portoes")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("6_a55kr")
+}, {
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("7_qdhnm")
+}, {
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("8_24lbj")
+}],
+"times": PackedFloat32Array(0.2, 16.33, 25.54)
+}
+tracks/6/use_blend = true
+tracks/7/type = "audio"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Som/Arrasto")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("9_joicd")
+}],
+"times": PackedFloat32Array(10)
+}
+tracks/7/use_blend = true
+tracks/8/type = "audio"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Som/Queda")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("10_xm6pa")
+}],
+"times": PackedFloat32Array(15.79)
+}
+tracks/8/use_blend = true
+tracks/9/type = "audio"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Som/Folego")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"clips": [{
+"end_offset": 0.0,
+"start_offset": 0.0,
+"stream": ExtResource("11_breath")
+}],
+"times": PackedFloat32Array(0)
+}
+tracks/9/use_blend = true

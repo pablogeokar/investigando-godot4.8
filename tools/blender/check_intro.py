@@ -44,6 +44,7 @@ def check_gate(scene, points):
 def check_action(scene):
     rico = scene.objects["Sr_Rico"]
     killer = scene.objects["Assassino_Anonimo"]
+    face = scene.objects["sr_rico"].data.shape_keys.key_blocks
     graph = bpy.context.evaluated_depsgraph_get()
     endpoints = {}
     deviation = 0
@@ -52,6 +53,21 @@ def check_action(scene):
         scene.frame_set(f)
         assert scene.camera.name == ("Cam_Shot01" if f <= 300 else "Cam_Shot02")
         assert not scene.objects["assassino"].hide_render
+        assert face["Olhos_fechados"].value == (1 if f >= 301 else 0), (f, "eyelids")
+        if f >= 301:
+            assert face["Pavor"].value == face["Folego"].value == 0, (f, "facial movement")
+        if f == 120:
+            head = rico.pose.bones["head"]
+            # The face turns back towards the threat while the hips keep moving forward.
+            rotation = rico.matrix_world @ head.matrix @ head.bone.matrix_local.inverted()
+            gaze = rotation.to_3x3() @ Vector((0, 1, 0))
+            assert gaze.y < 0 and face["Pavor"].value > 0.9
+        if f in (120, 219, 300):
+            endpoints[f] = (rico.location - killer.location).xy.length
+        if 295 <= f <= 300:
+            hand = killer.matrix_world @ killer.pose.bones["middle0_0"].head
+            jacket = rico.matrix_world @ rico.pose.bones["arm1"].head
+            assert (hand - jacket).length < 0.12, (f, "missed shoulder")
         for name in ("sr_rico", "assassino"):
             if f > 529 and name == "sr_rico":
                 continue
@@ -73,6 +89,7 @@ def check_action(scene):
                 target = rico.matrix_world @ (shoulder + Vector((0.084 * side, -0.028, 0.06)))
                 deviation = max(deviation, (wrist - target).length)
     assert deviation < 0.006, deviation
+    assert endpoints[120] > endpoints[219] > endpoints[300]
     assert endpoints[465].y - endpoints[301].y > 3.7
     assert endpoints[301].z - endpoints[520].z > 0.20
     assert killer.location.y > 18

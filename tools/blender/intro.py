@@ -3,8 +3,9 @@
 blender -b --factory-startup --python-exit-code 1 -P tools/blender/intro.py
 """
 
+import json
 import sys
-from math import cos, radians, sin
+from math import cos, radians, sin, tan
 from pathlib import Path
 
 import bpy
@@ -124,6 +125,45 @@ def illuminate(scene):
             o.data.energy *= 0.5
 
 
+def frame_leads(cam, shot):
+    """Share the framing with the real-time version. Offsets follow the hips along the floor."""
+    path = HERE.parents[1] / "data/cutscenes/intro_camera.json"
+    previous = None
+    for setup in json.loads(path.read_text()):
+        if (setup["start"] > 300) != (shot == 1):
+            continue
+        for f in range(setup["start"], setup["end"] + 1):
+            if shot == 0:
+                x, y = intro_atuacao.pursuit(f, False)
+            else:
+                travel = intro_atuacao.pull(f)
+                x, y = 0.68 + 0.167 * (travel - 4.03), 4.42 + travel
+            anchor = Vector((x, y, 0))
+            w = ease(setup["start"], setup["end"], f)
+            a, b = setup["eye"]
+            cam.location = anchor + Vector(a).lerp(Vector(b), w)
+            a, b = setup["target"]
+            target = anchor + Vector(a).lerp(Vector(b), w)
+            q = (target - cam.location).to_track_quat("-Z", "Y")
+            if previous is not None:
+                q.make_compatible(previous)
+            previous = q
+            cam.rotation_quaternion = q
+            cam.keyframe_insert("location", frame=f)
+            cam.keyframe_insert("rotation_quaternion", frame=f)
+            cam.data.lens = cam.data.sensor_width / (2 * tan(radians(mix(*setup["fov"], w)) / 2))
+            cam.data.keyframe_insert("lens", frame=f)
+    # No interpolation across a camera cut, even with a subframe shutter.
+    for datablock in (cam, cam.data):
+        for layer in datablock.animation_data.action.layers:
+            for strip in layer.strips:
+                for bag in strip.channelbags:
+                    for fc in bag.fcurves:
+                        for key in fc.keyframe_points:
+                            key.interpolation = "CONSTANT"
+
+
+
 def cameras(scene):
     col = group(scene, "Câmeras • quatro tomadas")
     cams = []
@@ -144,43 +184,13 @@ def cameras(scene):
         marker = scene.timeline_markers.new(title, frame=start)
         marker.camera = cam
         cams.append(cam)
+        if i < 2:
+            frame_leads(cam, i)
+            continue
         prev = None
         for f in sorted({*range(start, end + 1, 3), end}):
             t = (f - start) / (end - start)
-            if i == 0:
-                # Track back through the forecourt. Let both runners overtake the lens.
-                _x, y = intro_atuacao.pursuit(f, False)
-                walkout = ease(8, 80, f)
-                d = mix(7.48, 4.95, walkout)
-                drift = mix(-1.42 * cos(t * 5.3) - 0.88 * sin(t * 3.28), 0.1, ease(203, 244, f))
-                pos = (
-                    drift,
-                    min(32.3, y + d) + 0.026 * sin(0.397 * f),
-                    0.88 + 0.22 * sin(t * 3.1) + 0.023 * sin(0.356 * f),
-                )
-                target = (
-                    0.24 - 0.33 * walkout,
-                    min(y, 28.94),
-                    1.13 - 0.14 * walkout + 0.012 * sin(0.52 * f),
-                )
-                lens = 32 + 6 * walkout
-            elif i == 1:
-                a = ease(301, 485, f)
-                b = ease(492, 596, f)
-                c = ease(584, 630, f)
-                y = 4.42 + intro_atuacao.pull(f)
-                pos = (
-                    2.15 + 0.36 * a - 0.95 * b,
-                    0.32 + 3.23 * a + 0.89 * b,
-                    1.27 + 0.18 * a + 1.36 * b + 0.16 * c,
-                )
-                target = (
-                    0.34 + 0.31 * a - 0.14 * b,
-                    y + 0.28 + 0.55 * b - 0.67 * c,
-                    0.87 - 0.33 * b - 0.25 * c,
-                )
-                lens = 28 + 6 * a - 4 * b + 6 * c
-            elif i == 2:
+            if i == 2:
                 a = ease(631, 960, f)
                 theta = radians(mix(49, -12, a))
                 radius = 3.13 + 1.54 * a

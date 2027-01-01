@@ -25,6 +25,7 @@ const Overlay = preload("res://scripts/cutscenes/intro_overlay.gd")
 
 var _closing := false
 var _was_3d_disabled: bool
+var _last_frame_usec := 0
 
 # Trilhas de intro_sequence. A mesma amostra dirige os clipes, a câmera e a placa.
 var elapsed := 0.0:
@@ -32,7 +33,7 @@ var elapsed := 0.0:
 		elapsed = snappedf(value, 0.0001)
 		var shot := CUTS.bsearch(elapsed, false)
 		_cast.pose(elapsed)
-		_photography.frame(cameras[shot], elapsed, shake_intensity)
+		_photography.frame(cameras[shot], elapsed, shake_intensity, _cast.rico_on_floor())
 		_overlay.set_time(elapsed)
 
 var gate_angle := 66.0:
@@ -51,9 +52,42 @@ func _ready() -> void:
 	resized.connect(_layout)
 	_layout()
 	_overlay.skip_requested.connect(skip)
+	AudioManager.intro_active = true
+	if not AudioManager.output_enabled:
+		for channel: AudioStreamPlayer in $Som.get_children():
+			channel.volume_linear = 0.0
 	cutscene_player.animation_finished.connect(_finish.unbind(1), CONNECT_DEFERRED)
+	if DisplayServer.get_name() != "headless" and Engine.get_write_movie_path().is_empty():
+		# Prepare as malhas e os shaders sob a tela escura antes de disparar o som.
+		elapsed = 0.0
+		cutscene_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		# O SubViewport e sua textura na interface são desenhados em etapas.
+		for frame in 2:
+			await RenderingServer.frame_post_draw
+			if _closing or not is_inside_tree():
+				return
+		_last_frame_usec = Time.get_ticks_usec()
 	cutscene_player.play(SEQUENCE)
 	cutscene_player.advance(0)
+
+
+func _process(_delta: float) -> void:
+	if _last_frame_usec == 0 or _closing:
+		return
+	# O áudio continua avançando mesmo se o motor limitar o delta de um quadro lento.
+	var now := Time.get_ticks_usec()
+	var interval := (now - _last_frame_usec) / 1000000.0
+	_last_frame_usec = now
+	if not cutscene_player.is_playing():
+		return
+	if interval > 2.0:
+		# Ao voltar de uma suspensão, retome os clipes na posição da imagem.
+		cutscene_player.seek(cutscene_player.current_animation_position, true)
+	elif interval > 0.25 and elapsed + interval < cutscene_player.current_animation_length:
+		# Um quadro demorado não deve repetir passos nem atrasar o próximo corte.
+		cutscene_player.seek(elapsed + interval, true)
+	else:
+		cutscene_player.advance(interval)
 
 
 func _layout() -> void:
@@ -80,10 +114,13 @@ func skip() -> void:
 	if _closing:
 		return
 	_closing = true
-	cutscene_player.stop(true)
-	var fade := create_tween().set_trans(Tween.TRANS_SINE)
+	# Congele o quadro e os disparos. stop() cortaria também as vozes em curso.
+	cutscene_player.speed_scale = 0.0
+	var fade := create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
 	fade.tween_property(_fade, "color:a", 1.0, FADE_TIME)
-	fade.tween_callback(_finish)
+	for channel: AudioStreamPlayer in $Som.get_children():
+		fade.tween_property(channel, "volume_linear", 0.0, FADE_TIME)
+	fade.chain().tween_callback(_finish)
 
 
 func _finish() -> void:
@@ -91,11 +128,12 @@ func _finish() -> void:
 	if not is_inside_tree():
 		return
 	_closing = true
+	cutscene_player.stop(true)
 	cutscene_finished.emit()
 	if is_inside_tree() and not next_scene_path.is_empty():
 		get_tree().change_scene_to_file(next_scene_path)
 
 
 func _exit_tree() -> void:
+	AudioManager.intro_active = false
 	get_viewport().disable_3d = _was_3d_disabled
-

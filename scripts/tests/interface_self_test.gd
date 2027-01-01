@@ -141,9 +141,17 @@ func _ready() -> void:
 	app.settings.apply(app.world)
 	press("Toque para iniciar")
 	check(app.screen.get_child(0) is IntroCutscene, "Introdução após a abertura.")
+	var intro := app.screen.get_child(0) as IntroCutscene
+	var music := intro.get_node("Som/Musica") as AudioStreamPlayer
+	music.volume_linear = 1.0
+	var position_before_skip := intro.elapsed
 	press("Pular")
-	await frames(27)
+	await frames(12)
+	check(intro.elapsed == position_before_skip and music.volume_linear > 0.0 and music.volume_linear < 1.0,
+			"Pular deve congelar a animação e diminuir o volume gradualmente.")
+	await frames(15)
 	check(app.screen.get_child(0) is InvestigationMenu, "Pular introdução deve abrir o menu.")
+	check(not AudioManager.intro_active, "Pular deve restaurar o áudio do menu.")
 	await dice()
 	check(not app.screen.get_child(0).can_continue, "Continuar sem partida.")
 	press("Como jogar")

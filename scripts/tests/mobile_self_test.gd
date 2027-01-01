@@ -61,6 +61,53 @@ func _type_in(field: LineEdit, value: String) -> void:
 	viewport.gui_disable_input = true
 
 
+func _check_intro_audio(intro: IntroCutscene) -> void:
+	var sequence := intro.cutscene_player.get_animation(IntroCutscene.SEQUENCE)
+	var buses := {"Musica": &"Music", "Chuva": &"Ambience", "Passos": &"SFX",
+			"Portoes": &"SFX", "Arrasto": &"SFX", "Queda": &"SFX", "Folego": &"SFX"}
+	var cues := {"Musica": [0.0], "Chuva": [0.0], "Passos": [0.0, 10.0, 21.4],
+			"Portoes": [0.2, 16.33, 25.54], "Arrasto": [10.0], "Queda": [15.79], "Folego": [0.0]}
+	check(AudioManager.intro_active, "A música do menu deve ceder lugar à da introdução.")
+	for id: String in buses:
+		var path := NodePath("Som/" + id)
+		var track := sequence.find_track(path, Animation.TYPE_AUDIO)
+		var channel := intro.get_node_or_null(path) as AudioStreamPlayer
+		check(channel != null and channel.bus == buses[id], "Canal de áudio de " + id)
+		if track < 0 or sequence.track_get_key_count(track) != cues[id].size():
+			check(false, "Faltam sons na trilha " + id)
+			continue
+		check(sequence.track_is_enabled(track), "Trilha desativada " + id)
+		for key in sequence.track_get_key_count(track):
+			var time := sequence.track_get_key_time(track, key)
+			var clip := sequence.audio_track_get_key_stream(track, key) as AudioStreamOggVorbis
+			check(is_equal_approx(time, cues[id][key]), "Som fora de sincronia em " + id)
+			check(clip != null and not clip.loop and time + clip.get_length() <= sequence.length + 0.01,
+					"Clipe inválido em " + id)
+			if clip and id in ["Musica", "Chuva"]:
+				check(absf(clip.get_length() - sequence.length) < 0.01, "Duração de " + id)
+			if clip and id == "Folego":
+				check(absf(clip.get_length() - IntroCutscene.CUTS[0]) < 0.01, "Respiração após o corte.")
+
+
+func _check_rico(intro: IntroCutscene) -> void:
+	var actor := intro._cast._rico
+	var mesh := actor.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var eyes := mesh.find_blend_shape_by_name("Olhos_fechados")
+	var breath := mesh.find_blend_shape_by_name("Folego")
+	var fear := mesh.find_blend_shape_by_name("Pavor")
+	if mini(eyes, mini(breath, fear)) < 0:
+		check(false, "O rosto do Sr. Rico perdeu as expressões na exportação.")
+		return
+	for t: float in [4.0, 9.999, 10.0, 14.8, 16.5, 21.0, 31.5, 4.0]:
+		intro.cutscene_player.seek(t, true)
+		if t < 10:
+			check(mesh.get_blend_shape_value(eyes) < 0.01 and mesh.get_blend_shape_value(fear) > 0.9,
+					"Expressão do Sr. Rico na perseguição em %s s." % t)
+		else:
+			check(mesh.get_blend_shape_value(eyes) > 0.99 and mesh.get_blend_shape_value(breath) < 0.01
+					and mesh.get_blend_shape_value(fear) < 0.01, "Rosto inerte no arrasto e no cerco em %s s." % t)
+
+
 func _intro() -> void:
 	var accept := InputEventKey.new()
 	accept.keycode = KEY_SPACE
@@ -77,6 +124,8 @@ func _intro() -> void:
 		app.menu()
 		return
 	var player := intro.cutscene_player
+	_check_intro_audio(intro)
+	_check_rico(intro)
 	check(player.is_playing() and player.current_animation_length == 40, "Duração da introdução.")
 	check(intro._cast._clips.size() == 10 and intro._cast._right != null, "Elenco e garagem importados.")
 	check(viewport.disable_3d and intro._view.own_world_3d, "Isolamento do tabuleiro.")
@@ -106,6 +155,7 @@ func _intro() -> void:
 	await _layout()
 	check(app.screen.get_child_count() == 1 and app.screen.get_child(0) is InvestigationMenu
 			and not viewport.disable_3d, "Fim da introdução deve restaurar o tabuleiro e abrir o menu.")
+	check(not AudioManager.intro_active, "O áudio do menu deve voltar ao terminar a cena.")
 
 
 func _ready() -> void:
