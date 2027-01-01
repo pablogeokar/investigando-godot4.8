@@ -45,10 +45,20 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		add_child(preload("res://scripts/board3d/render_warmup.gd").new())
 	var opening := preload("res://scripts/ui/opening.gd").new()
-	opening.started.connect(menu)
+	opening.started.connect(_start_intro)
 	screen.add_child(opening)
 	if not world.reduce_motion:
 		opening.present()
+
+
+func _start_intro() -> void:
+	if not _splash:
+		return
+	_splash = false
+	U.clear(screen)
+	var intro := preload("res://scripts/ui/intro.gd").new()
+	intro.completed.connect(menu, CONNECT_ONE_SHOT)
+	screen.add_child(intro)
 
 
 func _build_world(preview := false) -> void:
@@ -296,5 +306,6 @@ func _error(reason: String) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _splash and ((event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed) or
-			(event is InputEventKey and event.pressed and event.keycode in [KEY_ENTER, KEY_SPACE])):
-		menu()
+			event.is_action_pressed("ui_accept")):
+		get_viewport().set_input_as_handled()
+		_start_intro()
